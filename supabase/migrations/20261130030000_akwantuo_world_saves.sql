@@ -53,8 +53,7 @@ $$;
 create or replace function public.akwantuo_save_world_save(p_save jsonb)
 returns jsonb
 language plpgsql
-security definer
-set search_path = ''
+security invoker
 as $$
 declare
   v_player uuid := auth.uid();
