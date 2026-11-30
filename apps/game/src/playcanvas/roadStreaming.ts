@@ -1,5 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager, type ChunkBounds } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 
@@ -69,6 +70,10 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
+  const sand = makeMaterial(0.76, 0.66, 0.48);
+  const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
+  const railMaterial = makeMaterial(0.69, 0.66, 0.58);
+  const coast = GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order);
   let disposed = false;
 
   const manager = new WorldChunkManager({
@@ -143,8 +148,45 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
           }
         }
 
-        // Neighbourhood streets, market connectors and residential access roads.
-        for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+        // Stream the schematic Cape-gauge corridor in the shared road chunks.
+        for (const route of GREATER_ACCRA_RAIL_ROUTES) {
+          if (!route.firstRelease) continue;
+          for (let index = 0; index < route.points.length - 1; index++) {
+            const a = route.points[index], b = route.points[index + 1];
+            const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+            if (length < 1) continue;
+            const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+            if (!ownsMidpoint(bounds, mx, mz)) continue;
+            const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+            const nx = Math.cos(yaw * Math.PI / 180), nz = -Math.sin(yaw * Math.PI / 180);
+            for (const side of [-1, 1]) {
+              addBox("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, railMaterial, yaw);
+            }
+            const sleepers = Math.max(1, Math.floor(length / 150));
+            for (let sleeper = 0; sleeper <= sleepers; sleeper++) {
+              const t = sleeper / sleepers;
+              const px = a.x + dx * t, pz = a.z + dz * t;
+              if (ownsMidpoint(bounds, px, pz)) addBox("Rail sleeper", px, 0.14, pz, 2.1, 0.16, 0.34, sleeperMaterial, yaw);
+            }
+          }
+        }
+        for (const node of GREATER_ACCRA_RAIL_NODES) {
+          if (!node.firstRelease || node.kind !== "station" || !ownsMidpoint(bounds, node.position.x, node.position.z)) continue;
+          addBox(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, railMaterial, 0);
+          addBox(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, median, 0);
+        }
+
+        // Coastline berm segments are owned by their midpoint to avoid duplicates.
+        for (let index = 0; index < coast.length - 1; index++) {
+          const a = coast[index], b = coast[index + 1];
+          const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+          if (length < 1) continue;
+          const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+          if (!ownsMidpoint(bounds, x, z)) continue;
+          addBox("Coastal sand berm", x, 0.08, z, 7, 0.16, length, sand, Math.atan2(dx, dz) * 180 / Math.PI);
+        }
+
+
           for (let index = 0; index < street.points.length - 1; index++) {
             const a = street.points[index], b = street.points[index + 1];
             const dx = b.x - a.x, dz = b.z - a.z;
@@ -195,6 +237,9 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
       white.destroy();
       concrete.destroy();
       median.destroy();
+      sand.destroy();
+      sleeperMaterial.destroy();
+      railMaterial.destroy();
     }
   };
 }
