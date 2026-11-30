@@ -290,6 +290,8 @@ async function boot() {
   }).formatToParts(new Date());
   const timePart = (type: string) => Number(accraTimeParts.find((part) => part.type === type)?.value ?? 0);
   let worldClock = timePart("hour") * 3600 + timePart("minute") * 60 + timePart("second");
+  let roadWetness = 0;
+  let weatherMaterialElapsed = 0;
 
   // Drivable sports car. Keep a lightweight fallback until the detailed GLB
   // is ready, then replace only the visual child; the vehicle controller,
@@ -602,6 +604,16 @@ async function boot() {
     // 20-minute shower window. Reuse 24 streaks around the active player.
     const weatherPhase = worldClock % 7200;
     const raining = weatherPhase >= 6000;
+    weatherMaterialElapsed += step;
+    if (weatherMaterialElapsed >= 0.25) {
+      const weatherStep = weatherMaterialElapsed;
+      weatherMaterialElapsed = 0;
+      const targetWetness = raining ? 1 : 0;
+      const response = raining ? 0.18 : 0.055;
+      roadWetness += (targetWetness - roadWetness) * Math.min(1, weatherStep * response);
+      if (Math.abs(targetWetness - roadWetness) < 0.01) roadWetness = targetWetness;
+      world.setRoadWetness(roadWetness);
+    }
     const weatherFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     for (const drop of rainDrops) {
       if (!raining) {
