@@ -11,6 +11,8 @@ import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
+import { loadCloudWorldSave, parseAkwantuoWorldSave, readLocalWorldSave, writeCloudWorldSave, writeLocalWorldSave } from "./worldPersistence";
+import { getAkwantuoSession, signInAkwantuo, signOutAkwantuo, signUpAkwantuo } from "../services/supabase";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -33,10 +35,23 @@ const touchUi = document.querySelector<HTMLElement>(".touch-ui");
 const stick = document.querySelector<HTMLElement>("#stick");
 const stickKnob = document.querySelector<HTMLElement>("#stick-knob");
 const notice = document.querySelector<HTMLElement>("#notice");
+const accountButton = document.querySelector<HTMLButtonElement>("#account-button");
+const accountPanel = document.querySelector<HTMLElement>("#account-panel");
+const accountForm = document.querySelector<HTMLFormElement>("#account-form");
+const accountClose = document.querySelector<HTMLButtonElement>("#account-close");
+const accountSignIn = document.querySelector<HTMLButtonElement>("#account-signin");
+const accountSignUp = document.querySelector<HTMLButtonElement>("#account-signup");
+const accountSignOut = document.querySelector<HTMLButtonElement>("#account-signout");
+const accountStatus = document.querySelector<HTMLElement>("#account-status");
+const accountEmail = document.querySelector<HTMLInputElement>("#account-email");
+const accountPassword = document.querySelector<HTMLInputElement>("#account-password");
+const accountDisplayName = document.querySelector<HTMLInputElement>("#account-display-name");
 const minimap = document.querySelector<HTMLCanvasElement>("#minimap");
 const minimapContext = minimap?.getContext("2d") ?? null;
 
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
+
+let playerHasTakenControl = false;
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const showNotice = (message: string) => {
@@ -393,7 +408,7 @@ async function boot() {
   });
 
   const keys = new Set<string>();
-  window.addEventListener("keydown", (event) => { keys.add(event.code); if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) event.preventDefault(); });
+  window.addEventListener("keydown", (event) => { keys.add(event.code); if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) playerHasTakenControl = true; if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) event.preventDefault(); });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => keys.clear());
 
@@ -406,6 +421,7 @@ async function boot() {
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       vehicleInput[key] = true;
+      playerHasTakenControl = true;
       button.classList.add("pressed");
       button.setPointerCapture(event.pointerId);
     });
@@ -435,6 +451,7 @@ async function boot() {
   vehicleStick?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     vehicleStickPointer = event.pointerId;
+    playerHasTakenControl = true;
     vehicleStick.setPointerCapture(event.pointerId);
     updateVehicleStick(event);
   });
@@ -468,7 +485,7 @@ async function boot() {
     stickY = Math.abs(y / radius) < 0.12 ? 0 : y / radius;
     stickKnob!.style.transform = `translate(${x}px,${y}px)`;
   };
-  stick?.addEventListener("pointerdown", (event) => { stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
+  stick?.addEventListener("pointerdown", (event) => { playerHasTakenControl = true; stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
   stick?.addEventListener("pointermove", (event) => { if (event.pointerId === stickPointer) updateStick(event); });
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
@@ -505,6 +522,160 @@ async function boot() {
     const vehicleCollision = !inVehicle && Math.abs(x - vehiclePosition.x) < 1.55 && Math.abs(z - vehiclePosition.z) < 2.45;
     return buildingCollision || vehicleCollision;
   };
+
+  const applyWorldSave = (save: NonNullable<ReturnType<typeof readLocalWorldSave>>, announce = false) => {
+    player.setPosition(save.player.x, 0, save.player.z);
+    vehicle.setPosition(save.vehicle.x, 0, save.vehicle.z);
+    vehicleYaw = save.vehicle.yaw;
+    worldClock = save.world_clock_seconds;
+    firstJourneyComplete = save.first_journey_complete;
+    cameraYaw = save.camera.yaw;
+    cameraPitch = save.camera.pitch;
+    if (announce) showNotice("Previous journey restored");
+  };
+  const localWorldSave = readLocalWorldSave();
+  if (localWorldSave) applyWorldSave(localWorldSave);
+
+  const startupSessionPromise = getAkwantuoSession();
+  void startupSessionPromise.then((session) => session ? loadCloudWorldSave(session) : null).then((cloudSave) => {
+    if (!cloudSave) {
+      if (localWorldSave) void writeCloudWorldSave(localWorldSave).catch((error) =>
+        console.warn("[AKWANTUO] Initial cloud save sync failed", error));
+      return;
+    }
+    const localTimestamp = localWorldSave ? Date.parse(localWorldSave.saved_at) : Number.NEGATIVE_INFINITY;
+    const cloudTimestamp = Date.parse(cloudSave.saved_at);
+    if (cloudTimestamp > localTimestamp) {
+      if (!playerHasTakenControl) {
+        applyWorldSave(cloudSave, true);
+        writeLocalWorldSave(cloudSave);
+      }
+    } else if (localWorldSave && localTimestamp > cloudTimestamp) {
+      void writeCloudWorldSave(localWorldSave).catch((error) =>
+        console.warn("[AKWANTUO] Local-to-cloud save sync failed", error));
+    }
+  }).catch((error) => console.warn("[AKWANTUO] Cloud save could not be loaded; local/guest play remains available", error));
+
+  let accountHasBeenManuallyChanged = false;
+  const setAccountUi = (email?: string) => {
+    const connected = Boolean(email);
+    if (accountButton) accountButton.textContent = connected ? "ACCOUNT · CONNECTED" : "ACCOUNT";
+    if (accountSignOut) accountSignOut.hidden = !connected;
+    if (accountStatus) accountStatus.textContent = connected
+      ? `Signed in as ${email}. Cloud journey saves are enabled.`
+      : "Guest mode · Your progress is saved on this device. Sign in to sync across devices.";
+  };
+  void startupSessionPromise.then((session) => {
+    if (!accountHasBeenManuallyChanged) setAccountUi(session?.user.email);
+  });
+  accountButton?.addEventListener("click", () => {
+    if (!accountPanel) return;
+    accountPanel.hidden = false;
+    accountPanel.setAttribute("aria-hidden", "false");
+  });
+  const closeAccountPanel = () => {
+    if (!accountPanel) return;
+    accountPanel.hidden = true;
+    accountPanel.setAttribute("aria-hidden", "true");
+  };
+  accountClose?.addEventListener("click", closeAccountPanel);
+  accountPanel?.addEventListener("click", (event) => {
+    if (event.target === accountPanel) closeAccountPanel();
+  });
+
+  const syncAccountWorldSave = async () => {
+    const cloudSave = await loadCloudWorldSave();
+    const localSave = readLocalWorldSave();
+    if (cloudSave && !playerHasTakenControl) {
+      const cloudTimestamp = Date.parse(cloudSave.saved_at);
+      const localTimestamp = localSave ? Date.parse(localSave.saved_at) : Number.NEGATIVE_INFINITY;
+      if (cloudTimestamp > localTimestamp) {
+        applyWorldSave(cloudSave, true);
+        writeLocalWorldSave(cloudSave);
+        return;
+      }
+    }
+    if (localSave && (!cloudSave || Date.parse(localSave.saved_at) > Date.parse(cloudSave.saved_at))) {
+      await writeCloudWorldSave(localSave);
+    }
+  };
+
+  accountForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    accountHasBeenManuallyChanged = true;
+    const email = accountEmail?.value.trim() ?? "";
+    const password = accountPassword?.value ?? "";
+    if (!email || password.length < 8) {
+      if (accountStatus) accountStatus.textContent = "Enter a valid email and a password of at least 8 characters.";
+      return;
+    }
+    if (accountSignIn) accountSignIn.disabled = true;
+    if (accountSignUp) accountSignUp.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Signing in to AKWANTUO…";
+    try {
+      const session = await signInAkwantuo(email, password);
+      await syncAccountWorldSave();
+      setAccountUi(session.user.email ?? email);
+      if (accountPassword) accountPassword.value = "";
+      closeAccountPanel();
+      showNotice("Account connected · cloud saves enabled");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Sign-in failed. Please try again.";
+    } finally {
+      if (accountSignIn) accountSignIn.disabled = false;
+      if (accountSignUp) accountSignUp.disabled = false;
+    }
+  });
+
+  accountSignUp?.addEventListener("click", async () => {
+    if (!accountSignUp) return;
+    accountHasBeenManuallyChanged = true;
+    const email = accountEmail?.value.trim() ?? "";
+    const password = accountPassword?.value ?? "";
+    const displayName = accountDisplayName?.value.trim() ?? "";
+    if (!email || password.length < 8 || !displayName) {
+      if (accountStatus) accountStatus.textContent = "Enter your email, a player name and a password of at least 8 characters.";
+      return;
+    }
+    accountSignUp.disabled = true;
+    if (accountSignIn) accountSignIn.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Creating your AKWANTUO account…";
+    try {
+      const result = await signUpAkwantuo(email, password, displayName);
+      if (!result.session) {
+        if (accountStatus) accountStatus.textContent = "Account created. Confirm your email, then return here to sign in.";
+        return;
+      }
+      await syncAccountWorldSave();
+      setAccountUi(result.session.user.email ?? email);
+      if (accountPassword) accountPassword.value = "";
+      closeAccountPanel();
+      showNotice("Welcome to AKWANTUO · cloud saves enabled");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Account creation failed. Please try again.";
+    } finally {
+      accountSignUp.disabled = false;
+      if (accountSignIn) accountSignIn.disabled = false;
+    }
+  });
+
+  accountSignOut?.addEventListener("click", async () => {
+    if (!accountSignOut) return;
+    accountHasBeenManuallyChanged = true;
+    accountSignOut.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Signing out…";
+    try {
+      await signOutAkwantuo();
+      setAccountUi();
+      if (accountPassword) accountPassword.value = "";
+      showNotice("Signed out · guest saves remain on this device");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Sign-out failed.";
+    } finally {
+      accountSignOut.disabled = false;
+    }
+  });
+
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
     const p = player.getPosition();
@@ -538,6 +709,7 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
+    playerHasTakenControl = true;
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
@@ -550,7 +722,21 @@ async function boot() {
     if (event.code === "Space" && !event.repeat) requestJump();
   });
 
-  let elapsed = 0, mapElapsed = 0;
+  let elapsed = 0, mapElapsed = 0, localSaveElapsed = 0, cloudSaveElapsed = 0;
+  let cloudSaveInFlight = false;
+  const createWorldSaveSnapshot = () => parseAkwantuoWorldSave({
+    schema_version: 1,
+    player: { x: player.getPosition().x, z: player.getPosition().z },
+    vehicle: { x: vehicle.getPosition().x, z: vehicle.getPosition().z, yaw: vehicleYaw },
+    world_clock_seconds: worldClock,
+    first_journey_complete: firstJourneyComplete,
+    camera: { yaw: cameraYaw, pitch: cameraPitch },
+    saved_at: new Date().toISOString()
+  });
+  window.addEventListener("pagehide", () => {
+    const save = createWorldSaveSnapshot();
+    if (save) writeLocalWorldSave(save);
+  });
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     worldClock = (worldClock + step * 60) % 86400;
@@ -806,6 +992,24 @@ async function boot() {
     if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
     if (healthFill) healthFill.style.width = "100%";
     if (healthValue) healthValue.textContent = "100";
+
+    localSaveElapsed += step;
+    cloudSaveElapsed += step;
+    if (localSaveElapsed >= 8) {
+      localSaveElapsed = 0;
+      const save = createWorldSaveSnapshot();
+      if (save) writeLocalWorldSave(save);
+    }
+    if (cloudSaveElapsed >= 45 && !cloudSaveInFlight) {
+      cloudSaveElapsed = 0;
+      const save = createWorldSaveSnapshot();
+      if (save) {
+        cloudSaveInFlight = true;
+        void writeCloudWorldSave(save)
+          .catch((error) => console.warn("[AKWANTUO] Cloud world save failed; local save is retained", error))
+          .finally(() => { cloudSaveInFlight = false; });
+      }
+    }
   });
 
   window.addEventListener("resize", () => app.resizeCanvas());

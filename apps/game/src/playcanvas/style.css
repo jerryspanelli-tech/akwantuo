@@ -119,3 +119,27 @@
   .map-place-button{font-size:9px;min-height:32px;padding:6px}
   .map-route-status{font-size:10px;padding:7px 9px}
 }
+
+/* Lightweight account and cloud-save controls for the active PlayCanvas route. */
+.account-button{pointer-events:auto;min-height:34px;padding:0 11px;border:1px solid #e7b85f88;border-radius:7px;background:#10201de8;color:#f5f0e5;font:700 9px Inter,system-ui,sans-serif;letter-spacing:.1em;cursor:pointer}
+.account-button:focus-visible,.account-panel button:focus-visible,.account-panel input:focus-visible{outline:2px solid #e7b85f;outline-offset:2px}
+.account-panel{position:fixed;z-index:12;inset:0;display:grid;place-items:center;padding:18px;background:#06110fe0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.account-card{width:min(100%,430px);max-height:min(90dvh,680px);overflow:auto;padding:clamp(18px,4vw,28px);border:1px solid #d5b47777;border-radius:14px;background:linear-gradient(145deg,#1d302e,#111c1c);box-shadow:0 24px 80px #0009}
+.account-heading{display:flex;align-items:start;justify-content:space-between;gap:16px}
+.account-heading small{font-size:9px;letter-spacing:.15em;color:#e8bd70}
+.account-heading h2{margin:8px 0 0;font-size:clamp(23px,6vw,30px);font-weight:650}
+#account-close{width:36px;height:36px;border:1px solid #ffffff38;border-radius:7px;background:transparent;color:#fff;font-size:23px;cursor:pointer}
+.account-intro{margin:14px 0 20px;color:#d1d8d0;font-size:12px;line-height:1.6}
+#account-form{display:grid;gap:12px}
+#account-form label{display:grid;gap:6px;color:#e4e7df;font-size:10px;letter-spacing:.08em}
+#account-form label span{display:inline;color:#9da99f;font-size:9px;letter-spacing:0}
+#account-form input{width:100%;min-height:44px;padding:0 12px;border:1px solid #ffffff30;border-radius:7px;background:#0b1715;color:#f5f0e5;font:14px Inter,system-ui,sans-serif}
+.account-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:4px}
+.account-actions button,#account-signout{min-height:44px;padding:0 10px;border:1px solid #d5b47788;border-radius:7px;background:#d5b477;color:#14211d;font:800 9px Inter,system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
+.account-actions button+button{background:transparent;color:#f5f0e5}
+#account-signout{width:100%;background:#5a2824;border-color:#c8796e;color:#fff}
+.account-status{margin:15px 0 0;padding:11px 12px;border:1px solid #ffffff1c;border-radius:8px;background:#0a1513;color:#d8dfd7;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+#account-form button:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.top-hud{left:12px;right:12px}.account-button{min-height:32px;padding:0 8px;font-size:8px}.account-card{padding:18px}.account-actions{grid-template-columns:1fr}}
+
+.account-panel[hidden]{display:none!important}
