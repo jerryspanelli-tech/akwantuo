@@ -9,13 +9,26 @@ create table if not exists public.player_world_saves (
 
 alter table public.player_world_saves enable row level security;
 
+create policy "Players can read their own world save"
+on public.player_world_saves for select to authenticated
+using ((select auth.uid()) = player_id);
+
+create policy "Players can create their own world save"
+on public.player_world_saves for insert to authenticated
+with check ((select auth.uid()) = player_id);
+
+create policy "Players can update their own world save"
+on public.player_world_saves for update to authenticated
+using ((select auth.uid()) = player_id)
+with check ((select auth.uid()) = player_id);
+
 revoke all on public.player_world_saves from anon, authenticated;
+grant select, insert, update on public.player_world_saves to authenticated;
 
 create or replace function public.akwantuo_load_world_save()
 returns jsonb
 language plpgsql
-security definer
-set search_path = ''
+security invoker
 as $$
 declare
   v_player uuid := auth.uid();
@@ -59,7 +72,7 @@ begin
     raise exception 'World save is too large';
   end if;
 
-  if p_save->>'schema_version' <> '1' then
+  if p_save->>'schema_version' is distinct from '1' then
     raise exception 'Unsupported world save version';
   end if;
 
