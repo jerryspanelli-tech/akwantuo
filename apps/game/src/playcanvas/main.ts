@@ -536,7 +536,8 @@ async function boot() {
   const localWorldSave = readLocalWorldSave();
   if (localWorldSave) applyWorldSave(localWorldSave);
 
-  void loadCloudWorldSave().then((cloudSave) => {
+  const startupSessionPromise = getAkwantuoSession();
+  void startupSessionPromise.then((session) => session ? loadCloudWorldSave(session) : null).then((cloudSave) => {
     if (!cloudSave) {
       if (localWorldSave) void writeCloudWorldSave(localWorldSave).catch((error) =>
         console.warn("[AKWANTUO] Initial cloud save sync failed", error));
@@ -563,7 +564,7 @@ async function boot() {
       ? `Signed in as ${email}. Cloud journey saves are enabled.`
       : "Guest mode · Your progress is saved on this device. Sign in to sync across devices.";
   };
-  void getAkwantuoSession().then((session) => setAccountUi(session?.user.email));
+  void startupSessionPromise.then((session) => setAccountUi(session?.user.email));
   accountButton?.addEventListener("click", () => {
     if (!accountPanel) return;
     accountPanel.hidden = false;
