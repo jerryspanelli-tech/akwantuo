@@ -1,7 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
-import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
@@ -163,40 +162,6 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   plane("Gulf of Guinea", centerX, -0.12, -7000, GREATER_ACCRA_MAP_EXTENT.widthM + 1200, 7200, mats.sea);
   plane("Open ocean horizon", centerX, -0.16, -12500, GREATER_ACCRA_MAP_EXTENT.widthM + 4000, 5200, mats.deepSea);
   plane("Greater Accra sandy coastline", centerX, -0.035, -3350, GREATER_ACCRA_MAP_EXTENT.widthM, 520, mats.sand);
-
-  // The 1067 mm Cape-gauge corridor is a schematic game route, not surveyed track.
-  for (const route of GREATER_ACCRA_RAIL_ROUTES.filter((item) => item.firstRelease)) {
-    for (let i = 0; i < route.points.length - 1; i++) {
-      const a = route.points[i], b = route.points[i + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-      if (length < 1) continue;
-      const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-      const nx = Math.cos(yaw * Math.PI / 180), nz = -Math.sin(yaw * Math.PI / 180);
-      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      for (const side of [-1, 1]) {
-        box("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, mats.lightConcrete, yaw);
-      }
-      const sleepers = Math.max(1, Math.floor(length / 150));
-      for (let s = 0; s <= sleepers; s++) {
-        const t = s / sleepers;
-        const px = a.x + dx * t, pz = a.z + dz * t;
-        box("Rail sleeper", px, 0.14, pz, 2.1, 0.16, 0.34, mats.roof, yaw);
-      }
-    }
-  }
-  for (const node of GREATER_ACCRA_RAIL_NODES.filter((item) => item.firstRelease && item.kind === "station")) {
-    box(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, mats.lightConcrete);
-    box(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, mats.green);
-  }
-
-  // Coastline guide follows the shared map points. The coastline is a game-scale approximation.
-  const coast = GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order);
-  for (let i = 0; i < coast.length - 1; i++) {
-    const a = coast[i], b = coast[i + 1];
-    const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-    if (length < 1) continue;
-    box("Coastal sand berm", (a.x + b.x) / 2, 0.08, (a.z + b.z) / 2, 7, 0.16, length, mats.sand, Math.atan2(dx, dz) * 180 / Math.PI);
-  }
 
   // Keep generated district buildings outside every drivable road corridor.
   // Use the full building footprint plus a sidewalk/clearance margin, not just
