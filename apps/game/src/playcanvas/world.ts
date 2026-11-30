@@ -217,9 +217,34 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
         a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
       }));
     });
+  // Road-clearance queries run repeatedly while placing procedural district
+  // buildings. Index the corridor segments spatially so each candidate only
+  // tests nearby roads instead of rescanning the complete Greater Accra network.
+  // The padding covers the largest generated building radius, the widest road
+  // half-width and the existing nine-metre frontage margin.
+  const roadCellSize = 300;
+  const largestDistrictBuildingRadius = Math.hypot(44 / 2, 32 / 2);
+  const widestRoadHalfWidth = Math.max(0, ...roadCorridors.map((segment) => segment.halfRoad));
+  const roadIndexPadding = largestDistrictBuildingRadius + widestRoadHalfWidth + 9;
+  const roadCells = new Map<string, typeof roadCorridors>();
+  const roadCellKey = (x: number, z: number) => `${x}:${z}`;
+  for (const segment of roadCorridors) {
+    const minX = Math.floor((Math.min(segment.a.x, segment.b.x) - roadIndexPadding) / roadCellSize);
+    const maxX = Math.floor((Math.max(segment.a.x, segment.b.x) + roadIndexPadding) / roadCellSize);
+    const minZ = Math.floor((Math.min(segment.a.z, segment.b.z) - roadIndexPadding) / roadCellSize);
+    const maxZ = Math.floor((Math.max(segment.a.z, segment.b.z) + roadIndexPadding) / roadCellSize);
+    for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+      const key = roadCellKey(cx, cz);
+      const bucket = roadCells.get(key);
+      if (bucket) bucket.push(segment); else roadCells.set(key, [segment]);
+    }
+  }
   const roadClearance = (x: number, z: number, radius: number): number => {
     let clearance = Number.POSITIVE_INFINITY;
-    for (const segment of roadCorridors) {
+    const candidates = roadCells.get(roadCellKey(
+      Math.floor(x / roadCellSize), Math.floor(z / roadCellSize)
+    )) ?? [];
+    for (const segment of candidates) {
       const dx = segment.b.x - segment.a.x, dz = segment.b.z - segment.a.z;
       const lengthSq = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - segment.a.x) * dx + (z - segment.a.z) * dz) / lengthSq));
