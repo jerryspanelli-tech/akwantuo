@@ -35,6 +35,7 @@ export type GreaterAccraWorld = {
   spawn: { x: number; z: number };
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
+  setRoadWetness: (wetness: number) => void;
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -697,17 +698,30 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
   }
 
-  addGreaterAccraLocalStreets(app);
+  const setLocalStreetWetness = addGreaterAccraLocalStreets(app);
   addGhanaLandmarkDetails(app);
 
   // Preserve the already-integrated Labadi coastal showcase after the new
   // neighbourhood streets and landmark detail pass.
-  buildAccraCoastalShowcase(app);
+  const setCoastalRoadWetness = buildAccraCoastalShowcase(app);
+
+  const setRoadWetness = (wetness: number) => {
+    const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
+    for (const [roadMaterial, base] of [[mats.road, [0.105, 0.12, 0.125]], [mats.roadFuture, [0.19, 0.20, 0.19]]] as const) {
+      roadMaterial.diffuse = new Color(base[0] * (1 - amount * 0.14), base[1] * (1 - amount * 0.14), base[2] * (1 - amount * 0.14));
+      roadMaterial.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
+      roadMaterial.gloss = 8 + amount * 48;
+      roadMaterial.update();
+    }
+    setLocalStreetWetness(amount);
+    setCoastalRoadWetness(amount);
+  };
 
   return {
     blockers,
     spawn: { x: 1180, z: -1500 },
     taxiSpawn: { x: 1185, z: -1504 },
+    setRoadWetness,
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
