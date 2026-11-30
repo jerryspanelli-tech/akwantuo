@@ -6,7 +6,7 @@ import {
   RESOLUTION_AUTO, Entity
 } from "playcanvas";
 import "./style.css";
-import { createGreaterAccraWorld } from "./world";
+import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
@@ -132,6 +132,7 @@ async function boot() {
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
+  const blockerIndex = createWorldBlockerIndex(blockers);
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
   const player = new Entity("Player");
@@ -497,7 +498,7 @@ async function boot() {
   const overlaps = (x: number, z: number) => {
     // Test each rotated building in its own local footprint. Treating every
     // building as north-facing AABB can create invisible barriers across roads.
-    const buildingCollision = blockers.some((b) => {
+    const buildingCollision = blockerIndex.query(x, z).some((b) => {
       const radians = b.yaw * Math.PI / 180;
       const dx = x - b.x, dz = z - b.z;
       const localX = dx * Math.cos(radians) - dz * Math.sin(radians);
@@ -744,7 +745,7 @@ async function boot() {
       // Draw nearby authored building / landmark footprints from the same
       // collision bounds used by gameplay, so the radar reflects the 3D city.
       map.fillStyle = "#34483d";
-      for (const building of blockers) {
+      for (const building of blockerIndex.query(center.x, center.z, radius / scale + 120)) {
         const p = plot(building.x - center.x, building.z - center.z);
         const footprintWidth = building.hx * 2 * scale;
         const footprintDepth = building.hz * 2 * scale;
