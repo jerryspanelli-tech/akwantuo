@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { loadCloudWorldSave, parseAkwantuoWorldSave, readLocalWorldSave, writeCloudWorldSave, writeLocalWorldSave } from "./worldPersistence";
+import { getAkwantuoSession, signInAkwantuo, signOutAkwantuo, signUpAkwantuo } from "../services/supabase";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -34,6 +35,17 @@ const touchUi = document.querySelector<HTMLElement>(".touch-ui");
 const stick = document.querySelector<HTMLElement>("#stick");
 const stickKnob = document.querySelector<HTMLElement>("#stick-knob");
 const notice = document.querySelector<HTMLElement>("#notice");
+const accountButton = document.querySelector<HTMLButtonElement>("#account-button");
+const accountPanel = document.querySelector<HTMLElement>("#account-panel");
+const accountForm = document.querySelector<HTMLFormElement>("#account-form");
+const accountClose = document.querySelector<HTMLButtonElement>("#account-close");
+const accountSignIn = document.querySelector<HTMLButtonElement>("#account-signin");
+const accountSignUp = document.querySelector<HTMLButtonElement>("#account-signup");
+const accountSignOut = document.querySelector<HTMLButtonElement>("#account-signout");
+const accountStatus = document.querySelector<HTMLElement>("#account-status");
+const accountEmail = document.querySelector<HTMLInputElement>("#account-email");
+const accountPassword = document.querySelector<HTMLInputElement>("#account-password");
+const accountDisplayName = document.querySelector<HTMLInputElement>("#account-display-name");
 const minimap = document.querySelector<HTMLCanvasElement>("#minimap");
 const minimapContext = minimap?.getContext("2d") ?? null;
 
@@ -542,6 +554,118 @@ async function boot() {
         console.warn("[AKWANTUO] Local-to-cloud save sync failed", error));
     }
   }).catch((error) => console.warn("[AKWANTUO] Cloud save could not be loaded; local/guest play remains available", error));
+
+  const setAccountUi = (email?: string) => {
+    const connected = Boolean(email);
+    if (accountButton) accountButton.textContent = connected ? "ACCOUNT · CONNECTED" : "ACCOUNT";
+    if (accountSignOut) accountSignOut.hidden = !connected;
+    if (accountStatus) accountStatus.textContent = connected
+      ? `Signed in as ${email}. Cloud journey saves are enabled.`
+      : "Guest mode · Your progress is saved on this device. Sign in to sync across devices.";
+  };
+  void getAkwantuoSession().then((session) => setAccountUi(session?.user.email));
+  accountButton?.addEventListener("click", () => {
+    if (!accountPanel) return;
+    accountPanel.hidden = false;
+    accountPanel.setAttribute("aria-hidden", "false");
+  });
+  const closeAccountPanel = () => {
+    if (!accountPanel) return;
+    accountPanel.hidden = true;
+    accountPanel.setAttribute("aria-hidden", "true");
+  };
+  accountClose?.addEventListener("click", closeAccountPanel);
+  accountPanel?.addEventListener("click", (event) => {
+    if (event.target === accountPanel) closeAccountPanel();
+  });
+
+  const syncAccountWorldSave = async () => {
+    const cloudSave = await loadCloudWorldSave();
+    const localSave = readLocalWorldSave();
+    if (cloudSave && !playerHasTakenControl) {
+      const cloudTimestamp = Date.parse(cloudSave.saved_at);
+      const localTimestamp = Date.parse(localSave?.saved_at ?? "");
+      if (cloudTimestamp > localTimestamp) {
+        applyWorldSave(cloudSave, true);
+        writeLocalWorldSave(cloudSave);
+        return;
+      }
+    }
+    if (localSave && (!cloudSave || Date.parse(localSave.saved_at) > Date.parse(cloudSave.saved_at))) {
+      await writeCloudWorldSave(localSave);
+    }
+  };
+
+  accountForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = accountEmail?.value.trim() ?? "";
+    const password = accountPassword?.value ?? "";
+    if (!email || password.length < 8) {
+      if (accountStatus) accountStatus.textContent = "Enter a valid email and a password of at least 8 characters.";
+      return;
+    }
+    if (accountSignIn) accountSignIn.disabled = true;
+    if (accountSignUp) accountSignUp.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Signing in to AKWANTUO…";
+    try {
+      const session = await signInAkwantuo(email, password);
+      await syncAccountWorldSave();
+      setAccountUi(session.user.email ?? email);
+      if (accountPassword) accountPassword.value = "";
+      closeAccountPanel();
+      showNotice("Account connected · cloud saves enabled");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Sign-in failed. Please try again.";
+    } finally {
+      if (accountSignIn) accountSignIn.disabled = false;
+      if (accountSignUp) accountSignUp.disabled = false;
+    }
+  });
+
+  accountSignUp?.addEventListener("click", async () => {
+    const email = accountEmail?.value.trim() ?? "";
+    const password = accountPassword?.value ?? "";
+    const displayName = accountDisplayName?.value.trim() ?? "";
+    if (!email || password.length < 8 || !displayName) {
+      if (accountStatus) accountStatus.textContent = "Enter your email, a player name and a password of at least 8 characters.";
+      return;
+    }
+    accountSignUp.disabled = true;
+    if (accountSignIn) accountSignIn.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Creating your AKWANTUO account…";
+    try {
+      const result = await signUpAkwantuo(email, password, displayName);
+      if (!result.session) {
+        if (accountStatus) accountStatus.textContent = "Account created. Confirm your email, then return here to sign in.";
+        return;
+      }
+      await syncAccountWorldSave();
+      setAccountUi(result.session.user.email ?? email);
+      if (accountPassword) accountPassword.value = "";
+      closeAccountPanel();
+      showNotice("Welcome to AKWANTUO · cloud saves enabled");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Account creation failed. Please try again.";
+    } finally {
+      accountSignUp.disabled = false;
+      if (accountSignIn) accountSignIn.disabled = false;
+    }
+  });
+
+  accountSignOut?.addEventListener("click", async () => {
+    accountSignOut.disabled = true;
+    if (accountStatus) accountStatus.textContent = "Signing out…";
+    try {
+      await signOutAkwantuo();
+      setAccountUi();
+      if (accountPassword) accountPassword.value = "";
+      showNotice("Signed out · guest saves remain on this device");
+    } catch (error) {
+      if (accountStatus) accountStatus.textContent = error instanceof Error ? error.message : "Sign-out failed.";
+    } finally {
+      accountSignOut.disabled = false;
+    }
+  });
 
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
