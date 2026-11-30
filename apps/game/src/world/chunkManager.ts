@@ -141,13 +141,15 @@ export class WorldChunkManager {
     }
 
     this.desired = nextDesired;
+    // Rebuild the queue in current distance order on every update. Map#set on
+    // an existing key does not move it to the end, so incrementally retaining
+    // queued entries can leave a now-distant chunk ahead of the player's
+    // nearest destination after a fast turn or vehicle movement.
+    this.queued.clear();
     for (const record of nextDesired.values()) {
       if (!this.loaded.has(record.key) && !this.pending.has(record.key)) {
         this.queued.set(record.key, record);
       }
-    }
-    for (const key of this.queued.keys()) {
-      if (!nextDesired.has(key)) this.queued.delete(key);
     }
     this.pumpQueue();
   }
