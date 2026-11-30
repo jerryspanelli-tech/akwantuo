@@ -1,6 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { WorldChunkManager, type ChunkBounds } from "../world/chunkManager";
-import { GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
+import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -29,6 +29,9 @@ export type LocalStreetStreaming = {
  * slice, not yet full-city world streaming.
  */
 export function createLocalStreetStreaming(app: AppBase): LocalStreetStreaming {
+  if (!isGreaterAccraLocalStreetNetworkValid()) {
+    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
+  }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
