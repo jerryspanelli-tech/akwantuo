@@ -50,7 +50,7 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
   });
 }
 
-export function addGreaterAccraLocalStreets(app: AppBase): void {
+export function addGreaterAccraLocalStreets(app: AppBase): (wetness: number) => void {
   if (!isGreaterAccraLocalStreetNetworkValid()) throw new Error("Invalid Greater Accra local street network");
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
@@ -105,4 +105,12 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
       }
     }
   }
+
+  return (wetness: number) => {
+    const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
+    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
+    asphalt.gloss = 8 + amount * 48;
+    asphalt.update();
+  };
 }
