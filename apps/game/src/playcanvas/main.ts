@@ -126,7 +126,7 @@ async function boot() {
     tyre: mat(0.025, 0.03, 0.03), vehicle: mat(0.78, 0.67, 0.34)
   };
 
-  loadingMessage && (loadingMessage.textContent = "Building Greater Accra roads, districts and coastline…");
+  loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
