@@ -3,6 +3,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/grea
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager, type ChunkBounds } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
+import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
@@ -61,7 +62,7 @@ export type RoadStreaming = {
  * both layers in one manager caps combined construction at one chunk at a time
  * on mobile instead of allowing two independent queues to spike a frame.
  */
-export function createRoadStreaming(app: AppBase): RoadStreaming {
+export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
   if (!isGreaterAccraLocalStreetNetworkValid()) {
     throw new Error("Cannot stream an invalid Greater Accra local-street network.");
   }
@@ -74,6 +75,12 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
   const coast = GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order);
+  const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
+  for (const visual of districtVisuals) {
+    const key = `${Math.floor(visual.x / 600)}:${Math.floor(visual.z / 600)}`;
+    const bucket = districtVisualsByChunk.get(key);
+    if (bucket) bucket.push(visual); else districtVisualsByChunk.set(key, [visual]);
+  }
   let disposed = false;
 
   const manager = new WorldChunkManager({
@@ -101,6 +108,13 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
       };
 
       try {
+        // District building visuals share this manager's queue with roads.
+        // Their collision footprints remain in the persistent world index.
+        for (const visual of districtVisualsByChunk.get(key) ?? []) {
+          addBox(visual.name, visual.x, visual.y, visual.z,
+            visual.sx, visual.sy, visual.sz, visual.material, visual.yaw);
+        }
+
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
         for (const path of GREATER_ACCRA_ROAD_PATHS) {
