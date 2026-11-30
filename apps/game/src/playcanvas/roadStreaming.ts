@@ -187,6 +187,8 @@ export function createRoadStreaming(app: AppBase): RoadStreaming {
         }
 
 
+        // Neighbourhood streets, market connectors and residential access roads.
+        for (const street of GREATER_ACCRA_LOCAL_STREETS) {
           for (let index = 0; index < street.points.length - 1; index++) {
             const a = street.points[index], b = street.points[index + 1];
             const dx = b.x - a.x, dz = b.z - a.z;
