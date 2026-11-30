@@ -141,3 +141,5 @@
 .account-status{margin:15px 0 0;padding:11px 12px;border:1px solid #ffffff1c;border-radius:8px;background:#0a1513;color:#d8dfd7;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 #account-form button:disabled{opacity:.55;cursor:wait}
 @media(max-width:520px){.top-hud{left:12px;right:12px}.account-button{min-height:32px;padding:0 8px;font-size:8px}.account-card{padding:18px}.account-actions{grid-template-columns:1fr}}
+
+.account-panel[hidden]{display:none!important}
