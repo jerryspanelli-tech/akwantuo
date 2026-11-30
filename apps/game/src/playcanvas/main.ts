@@ -11,6 +11,7 @@ import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
+import { loadCloudWorldSave, parseAkwantuoWorldSave, readLocalWorldSave, writeCloudWorldSave, writeLocalWorldSave } from "./worldPersistence";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -37,6 +38,8 @@ const minimap = document.querySelector<HTMLCanvasElement>("#minimap");
 const minimapContext = minimap?.getContext("2d") ?? null;
 
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
+
+let playerHasTakenControl = false;
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const showNotice = (message: string) => {
@@ -393,7 +396,7 @@ async function boot() {
   });
 
   const keys = new Set<string>();
-  window.addEventListener("keydown", (event) => { keys.add(event.code); if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) event.preventDefault(); });
+  window.addEventListener("keydown", (event) => { keys.add(event.code); if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) playerHasTakenControl = true; if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(event.code)) event.preventDefault(); });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => keys.clear());
 
@@ -406,6 +409,7 @@ async function boot() {
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       vehicleInput[key] = true;
+      playerHasTakenControl = true;
       button.classList.add("pressed");
       button.setPointerCapture(event.pointerId);
     });
@@ -435,6 +439,7 @@ async function boot() {
   vehicleStick?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     vehicleStickPointer = event.pointerId;
+    playerHasTakenControl = true;
     vehicleStick.setPointerCapture(event.pointerId);
     updateVehicleStick(event);
   });
@@ -468,7 +473,7 @@ async function boot() {
     stickY = Math.abs(y / radius) < 0.12 ? 0 : y / radius;
     stickKnob!.style.transform = `translate(${x}px,${y}px)`;
   };
-  stick?.addEventListener("pointerdown", (event) => { stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
+  stick?.addEventListener("pointerdown", (event) => { playerHasTakenControl = true; stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
   stick?.addEventListener("pointermove", (event) => { if (event.pointerId === stickPointer) updateStick(event); });
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
@@ -505,6 +510,39 @@ async function boot() {
     const vehicleCollision = !inVehicle && Math.abs(x - vehiclePosition.x) < 1.55 && Math.abs(z - vehiclePosition.z) < 2.45;
     return buildingCollision || vehicleCollision;
   };
+
+  const applyWorldSave = (save: NonNullable<ReturnType<typeof readLocalWorldSave>>, announce = false) => {
+    player.setPosition(save.player.x, 0, save.player.z);
+    vehicle.setPosition(save.vehicle.x, 0, save.vehicle.z);
+    vehicleYaw = save.vehicle.yaw;
+    worldClock = save.world_clock_seconds;
+    firstJourneyComplete = save.first_journey_complete;
+    cameraYaw = save.camera.yaw;
+    cameraPitch = save.camera.pitch;
+    if (announce) showNotice("Previous journey restored");
+  };
+  const localWorldSave = readLocalWorldSave();
+  if (localWorldSave) applyWorldSave(localWorldSave);
+
+  void loadCloudWorldSave().then((cloudSave) => {
+    if (!cloudSave) {
+      if (localWorldSave) void writeCloudWorldSave(localWorldSave).catch((error) =>
+        console.warn("[AKWANTUO] Initial cloud save sync failed", error));
+      return;
+    }
+    const localTimestamp = Date.parse(localWorldSave?.saved_at ?? "");
+    const cloudTimestamp = Date.parse(cloudSave.saved_at);
+    if (cloudTimestamp > localTimestamp) {
+      if (!playerHasTakenControl) {
+        applyWorldSave(cloudSave, true);
+        writeLocalWorldSave(cloudSave);
+      }
+    } else if (localWorldSave && localTimestamp > cloudTimestamp) {
+      void writeCloudWorldSave(localWorldSave).catch((error) =>
+        console.warn("[AKWANTUO] Local-to-cloud save sync failed", error));
+    }
+  }).catch((error) => console.warn("[AKWANTUO] Cloud save could not be loaded; local/guest play remains available", error));
+
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
     const p = player.getPosition();
@@ -538,6 +576,7 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
+    playerHasTakenControl = true;
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
@@ -550,7 +589,21 @@ async function boot() {
     if (event.code === "Space" && !event.repeat) requestJump();
   });
 
-  let elapsed = 0, mapElapsed = 0;
+  let elapsed = 0, mapElapsed = 0, localSaveElapsed = 0, cloudSaveElapsed = 0;
+  let cloudSaveInFlight = false;
+  const createWorldSaveSnapshot = () => parseAkwantuoWorldSave({
+    schema_version: 1,
+    player: { x: player.getPosition().x, z: player.getPosition().z },
+    vehicle: { x: vehicle.getPosition().x, z: vehicle.getPosition().z, yaw: vehicleYaw },
+    world_clock_seconds: worldClock,
+    first_journey_complete: firstJourneyComplete,
+    camera: { yaw: cameraYaw, pitch: cameraPitch },
+    saved_at: new Date().toISOString()
+  });
+  window.addEventListener("pagehide", () => {
+    const save = createWorldSaveSnapshot();
+    if (save) writeLocalWorldSave(save);
+  });
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     worldClock = (worldClock + step * 60) % 86400;
@@ -806,6 +859,24 @@ async function boot() {
     if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
     if (healthFill) healthFill.style.width = "100%";
     if (healthValue) healthValue.textContent = "100";
+
+    localSaveElapsed += step;
+    cloudSaveElapsed += step;
+    if (localSaveElapsed >= 8) {
+      localSaveElapsed = 0;
+      const save = createWorldSaveSnapshot();
+      if (save) writeLocalWorldSave(save);
+    }
+    if (cloudSaveElapsed >= 45 && !cloudSaveInFlight) {
+      cloudSaveElapsed = 0;
+      const save = createWorldSaveSnapshot();
+      if (save) {
+        cloudSaveInFlight = true;
+        void writeCloudWorldSave(save)
+          .catch((error) => console.warn("[AKWANTUO] Cloud world save failed; local save is retained", error))
+          .finally(() => { cloudSaveInFlight = false; });
+      }
+    }
   });
 
   window.addEventListener("resize", () => app.resizeCanvas());
