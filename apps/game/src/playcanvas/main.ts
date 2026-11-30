@@ -542,7 +542,7 @@ async function boot() {
         console.warn("[AKWANTUO] Initial cloud save sync failed", error));
       return;
     }
-    const localTimestamp = Date.parse(localWorldSave?.saved_at ?? "");
+    const localTimestamp = localWorldSave ? Date.parse(localWorldSave.saved_at) : Number.NEGATIVE_INFINITY;
     const cloudTimestamp = Date.parse(cloudSave.saved_at);
     if (cloudTimestamp > localTimestamp) {
       if (!playerHasTakenControl) {
@@ -584,7 +584,7 @@ async function boot() {
     const localSave = readLocalWorldSave();
     if (cloudSave && !playerHasTakenControl) {
       const cloudTimestamp = Date.parse(cloudSave.saved_at);
-      const localTimestamp = Date.parse(localSave?.saved_at ?? "");
+      const localTimestamp = localSave ? Date.parse(localSave.saved_at) : Number.NEGATIVE_INFINITY;
       if (cloudTimestamp > localTimestamp) {
         applyWorldSave(cloudSave, true);
         writeLocalWorldSave(cloudSave);
