@@ -211,3 +211,27 @@ export async function purchaseGameAsset(
     body: JSON.stringify({ p_asset_id: assetId })
   }, session.access_token);
 }
+
+export interface AkwantuoWorldSaveEnvelope {
+  save_data: Record<string, unknown>;
+  updated_at: string;
+}
+
+export async function loadAkwantuoWorldSave(session: AkwantuoSession): Promise<AkwantuoWorldSaveEnvelope | null> {
+  return request<AkwantuoWorldSaveEnvelope | null>(
+    "/rest/v1/rpc/akwantuo_load_world_save",
+    { method: "POST", body: "{}" },
+    session.access_token
+  );
+}
+
+export async function saveAkwantuoWorldSave(
+  session: AkwantuoSession,
+  save: Record<string, unknown>
+): Promise<{ saved: boolean; updated_at: string }> {
+  return request<{ saved: boolean; updated_at: string }>(
+    "/rest/v1/rpc/akwantuo_save_world_save",
+    { method: "POST", body: JSON.stringify({ p_save: save }) },
+    session.access_token
+  );
+}
