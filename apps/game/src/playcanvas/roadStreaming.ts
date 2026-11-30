@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { WorldChunkManager, type ChunkBounds } from "../world/chunkManager";
-import { GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
+import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
@@ -61,8 +61,8 @@ export type RoadStreaming = {
  * on mobile instead of allowing two independent queues to spike a frame.
  */
 export function createRoadStreaming(app: AppBase): RoadStreaming {
-  if (GREATER_ACCRA_LOCAL_STREETS.length === 0) {
-    throw new Error("Cannot stream an empty Greater Accra local-street network.");
+  if (!isGreaterAccraLocalStreetNetworkValid()) {
+    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
   }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
