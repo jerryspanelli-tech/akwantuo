@@ -5,7 +5,7 @@ import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
  * geometry. The shoreline is stylised to the current Greater Accra map.
  * Water motion is lightweight and runs in the scene update loop.
  */
-export function buildAccraCoastalShowcase(app: AppBase): void {
+export function buildAccraCoastalShowcase(app: AppBase): (wetness: number) => void {
   const mat = (r: number, g: number, b: number) => {
     const value = new StandardMaterial();
     value.diffuse = new Color(r, g, b);
@@ -189,4 +189,12 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
       boat.root.setEulerAngles(1.2 * bob, Math.sin(elapsed * 0.3 + boat.phase) * 2.2, 0);
     }
   });
+
+  return (wetness: number) => {
+    const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
+    asphalt.diffuse = new Color(0.10 * (1 - amount * 0.14), 0.12 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.specular = new Color(0.08 + amount * 0.16, 0.08 + amount * 0.16, 0.08 + amount * 0.16);
+    asphalt.gloss = 18 + amount * 42;
+    asphalt.update();
+  };
 }
