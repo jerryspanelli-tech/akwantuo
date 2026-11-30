@@ -6,6 +6,7 @@ import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
 export type DistrictVisualDescriptor = {
+  kind: "box" | "plane" | "cylinder";
   name: string; x: number; y: number; z: number;
   sx: number; sy: number; sz: number; material: StandardMaterial; yaw: number;
   castShadows: boolean;
@@ -131,7 +132,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
     if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
     if (captureDistrictVisuals) {
-      districtVisuals.push({ name, x, y, z, sx, sy, sz, material: mat, yaw, castShadows: solid });
+      districtVisuals.push({ kind: "box", name, x, y, z, sx, sy, sz, material: mat, yaw, castShadows: solid });
       return null;
     }
     const entity = new Entity(name);
@@ -143,6 +144,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     return entity;
   };
   const plane = (name: string, x: number, y: number, z: number, width: number, depth: number, mat: StandardMaterial) => {
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ kind: "plane", name, x, y, z, sx: width, sy: 1, sz: depth, material: mat, yaw: 0, castShadows: false });
+      return new Entity(name);
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material: mat, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -151,6 +156,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     return entity;
   };
   const cylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, mat: StandardMaterial) => {
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ kind: "cylinder", name, x, y, z, sx: radius * 2, sy: height, sz: radius * 2, material: mat, yaw: 0, castShadows: false });
+      return new Entity(name);
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material: mat, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -530,6 +539,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   box("Labadi marina jetty", 2800, 0.22, -3900, 7, 0.44, 150, mats.roof);
   box("Marina service building", 2800, 5, -3800, 35, 10, 28, mats.concrete, 0, true);
 
+  captureDistrictVisuals = true;
+
   // Expanded Ghana-inspired street frontage and residential blocks.
   const storefront = (label: string, x: number, z: number, w: number, d: number, h: number, facade: StandardMaterial) => {
     box(label + " shop structure", x, h/2, z, w, h, d, facade, 0, true);
@@ -673,6 +684,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     cylinder("Accra roadside shade tree trunk", tree.x, 2.5, tree.z, 0.28, 5, mats.roof);
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
   }
+
+  captureDistrictVisuals = false;
 
   addGhanaLandmarkDetails(app);
 
