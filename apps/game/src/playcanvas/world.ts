@@ -8,6 +8,7 @@ export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: 
 export type DistrictVisualDescriptor = {
   name: string; x: number; y: number; z: number;
   sx: number; sy: number; sz: number; material: StandardMaterial; yaw: number;
+  castShadows: boolean;
 };
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
@@ -130,7 +131,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
     if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
     if (captureDistrictVisuals) {
-      districtVisuals.push({ name, x, y, z, sx, sy, sz, material: mat, yaw });
+      districtVisuals.push({ name, x, y, z, sx, sy, sz, material: mat, yaw, castShadows: solid });
       return null;
     }
     const entity = new Entity(name);
