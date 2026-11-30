@@ -1,3 +1,4 @@
+import type { AkwantuoSession } from "../services/supabase";
 import {
   getAkwantuoSession,
   loadAkwantuoWorldSave,
@@ -63,10 +64,10 @@ export function writeLocalWorldSave(value: AkwantuoWorldSave): void {
   }
 }
 
-export async function loadCloudWorldSave(): Promise<AkwantuoWorldSave | null> {
-  const session = await getAkwantuoSession();
-  if (!session) return null;
-  const envelope = await loadAkwantuoWorldSave(session);
+export async function loadCloudWorldSave(session?: AkwantuoSession): Promise<AkwantuoWorldSave | null> {
+  const activeSession = session ?? await getAkwantuoSession();
+  if (!activeSession) return null;
+  const envelope = await loadAkwantuoWorldSave(activeSession);
   if (!envelope?.save_data) return null;
   const parsed = parseAkwantuoWorldSave(envelope.save_data);
   if (!parsed) return null;
