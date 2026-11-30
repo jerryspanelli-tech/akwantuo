@@ -5,6 +5,10 @@ import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
+export type DistrictVisualDescriptor = {
+  name: string; x: number; y: number; z: number;
+  sx: number; sy: number; sz: number; material: StandardMaterial; yaw: number;
+};
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
 /** Smooth authored road centrelines so junction approaches do not become
@@ -65,6 +69,7 @@ export type GreaterAccraWorld = {
   spawn: { x: number; z: number };
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
+  districtVisuals: DistrictVisualDescriptor[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -77,6 +82,8 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
 
 export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const blockers: WorldBlocker[] = [];
+  const districtVisuals: DistrictVisualDescriptor[] = [];
+  let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
     road: material(0.105, 0.12, 0.125), roadFuture: material(0.19, 0.20, 0.19),
@@ -121,13 +128,17 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
+    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ name, x, y, z, sx, sy, sz, material: mat, yaw });
+      return null;
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "box", material: mat, castShadows: solid, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(sx, sy, sz);
     if (yaw) entity.setEulerAngles(0, yaw, 0);
     app.root.addChild(entity);
-    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
     return entity;
   };
   const plane = (name: string, x: number, y: number, z: number, width: number, depth: number, mat: StandardMaterial) => {
@@ -277,6 +288,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     "achimota": "ACHIMOTA", "osu": "OSU", "labadi": "LABADI",
     "dansoman": "DANSOMAN", "kaneshie": "KANESHIE", "spintex": "SPINTEX", "tema": "TEMA"
   };
+  captureDistrictVisuals = true;
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
     if (anchor.regionId === "greater-accra") continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
@@ -335,6 +347,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
       }
     }
   }
+
+  captureDistrictVisuals = false;
 
   // Ghana-style route-number and destination signs.
   const routeSigns = [
@@ -667,6 +681,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   return {
     blockers,
+    districtVisuals,
     spawn: { x: 1180, z: -1500 },
     taxiSpawn: { x: 1185, z: -1504 },
     interactables: [
