@@ -95,11 +95,11 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const addBox = (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
-        material: StandardMaterial, yaw: number
+        material: StandardMaterial, yaw: number, castShadows = false
       ) => {
         const entity = new Entity(name);
         entity.addComponent("render", {
-          type: "box", material, castShadows: false, receiveShadows: true
+          type: "box", material, castShadows, receiveShadows: true
         });
         entity.setPosition(x, y, z);
         entity.setLocalScale(sx, sy, sz);
@@ -112,7 +112,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
           addBox(visual.name, visual.x, visual.y, visual.z,
-            visual.sx, visual.sy, visual.sz, visual.material, visual.yaw);
+            visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
         }
 
         // Main arterial network: preserve divided motorway carriageways,
