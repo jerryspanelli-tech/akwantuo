@@ -111,8 +111,19 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // District building visuals share this manager's queue with roads.
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
-          addBox(visual.name, visual.x, visual.y, visual.z,
-            visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
+          if (visual.kind === "box") {
+            addBox(visual.name, visual.x, visual.y, visual.z,
+              visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
+          } else {
+            const entity = new Entity(visual.name);
+            entity.addComponent("render", {
+              type: visual.kind, material: visual.material,
+              castShadows: visual.castShadows, receiveShadows: true
+            });
+            entity.setPosition(visual.x, visual.y, visual.z);
+            entity.setLocalScale(visual.sx, visual.sy, visual.sz);
+            root.addChild(entity);
+          }
         }
 
         // Main arterial network: preserve divided motorway carriageways,
