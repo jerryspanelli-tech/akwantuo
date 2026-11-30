@@ -164,65 +164,6 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   plane("Open ocean horizon", centerX, -0.16, -12500, GREATER_ACCRA_MAP_EXTENT.widthM + 4000, 5200, mats.deepSea);
   plane("Greater Accra sandy coastline", centerX, -0.035, -3350, GREATER_ACCRA_MAP_EXTENT.widthM, 520, mats.sand);
 
-  // Road geometry is generated from the shared, validated Greater Accra map data.
-  // Main N1/N4/N6 corridors are divided; urban connectors remain single carriageway.
-  for (const path of GREATER_ACCRA_ROAD_PATHS) {
-    if (!path.playableInFirstRelease) continue;
-    const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-    const roadWidth = path.roadSegmentId.startsWith("n1-tema") ? 23 :
-      path.roadSegmentId.startsWith("n1") ? 19 :
-      path.roadSegmentId.startsWith("n6") ? 19 :
-      path.roadSegmentId.startsWith("n4") ? 17 :
-      path.roadSegmentId.includes("spintex") ? 14 :
-      path.roadSegmentId.includes("ring-road") ? 13 :
-      path.roadSegmentId === "la-beach-road" ? 10 : 12;
-    const roadPoints = smoothRoadCentreline(path.points);
-    for (let index = 0; index < roadPoints.length - 1; index++) {
-      const a = roadPoints[index], b = roadPoints[index + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-      if (length < 1) continue;
-      const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      if (isMotorway) {
-        const carriageWidth = roadWidth * 0.42;
-        const offset = roadWidth * 0.255;
-        const nx = Math.cos(yaw * Math.PI / 180) * offset;
-        const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-        box(path.roadSegmentId + " west carriageway", mx - nx, 0.045, mz - nz, carriageWidth, 0.18, length + 1, mats.road, yaw);
-        box(path.roadSegmentId + " east carriageway", mx + nx, 0.045, mz + nz, carriageWidth, 0.18, length + 1, mats.road, yaw);
-        box(path.roadSegmentId + " planted median", mx, 0.12, mz, 2.3, 0.34, length + 1, mats.median, yaw);
-        for (const side of [-1, 1]) {
-          const edgeOffset = offset + carriageWidth / 2 - 0.35;
-          box("Motorway edge marking", mx + nx * side + Math.sin(yaw * Math.PI / 180) * edgeOffset, 0.15, mz + nz * side - Math.cos(yaw * Math.PI / 180) * edgeOffset, 0.22, 0.025, length, mats.white, yaw);
-        }
-      } else {
-        box(path.roadSegmentId + " road surface", mx, 0.04, mz, roadWidth, 0.16, length + 1, mats.road, yaw);
-        // Broken yellow centre markings are laid out along the full road
-        // segment, rather than one oversized dash at its midpoint.
-        for (let mark = 12; mark < length - 4; mark += 34) {
-          const t = mark / length;
-          box(path.roadSegmentId + " broken yellow centre marking",
-            a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, mats.yellow, yaw);
-        }
-        for (const side of [-1, 1]) {
-          const offset = side * (roadWidth / 2 - 0.28);
-          const nx = Math.cos(yaw * Math.PI / 180) * offset;
-          const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-          box("Urban road edge marking", mx + nx, 0.14, mz + nz, 0.12, 0.025, length, mats.white, yaw);
-        }
-      }
-      // Raised kerbs at major urban links, with shared materials and no per-frame work.
-      if (!isMotorway && roadWidth <= 14) {
-        for (const side of [-1, 1]) {
-          const offset = side * (roadWidth / 2 + 0.18);
-          const nx = Math.cos(yaw * Math.PI / 180) * offset;
-          const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-          box("Roadside kerb", mx + nx, 0.13, mz + nz, 0.3, 0.24, length, mats.kerb, yaw);
-        }
-      }
-    }
-  }
-
   // The 1067 mm Cape-gauge corridor is a schematic game route, not surveyed track.
   for (const route of GREATER_ACCRA_RAIL_ROUTES.filter((item) => item.firstRelease)) {
     for (let i = 0; i < route.points.length - 1; i++) {
