@@ -28,6 +28,38 @@ function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
   }
   return result;
 }
+/** Spatial lookup for persistent collision footprints. This keeps collision
+ * authoritative while visual district geometry is progressively streamed. */
+export function createWorldBlockerIndex(blockers: readonly WorldBlocker[], cellSize = 300) {
+  const cells = new Map<string, WorldBlocker[]>();
+  const key = (x: number, z: number) => `${x}:${z}`;
+  for (const blocker of blockers) {
+    const extent = Math.hypot(blocker.hx, blocker.hz) + 1;
+    const minX = Math.floor((blocker.x - extent) / cellSize);
+    const maxX = Math.floor((blocker.x + extent) / cellSize);
+    const minZ = Math.floor((blocker.z - extent) / cellSize);
+    const maxZ = Math.floor((blocker.z + extent) / cellSize);
+    for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+      const id = key(cx, cz);
+      const bucket = cells.get(id);
+      if (bucket) bucket.push(blocker); else cells.set(id, [blocker]);
+    }
+  }
+  return {
+    query(x: number, z: number, radius = 0): WorldBlocker[] {
+      const minX = Math.floor((x - radius) / cellSize);
+      const maxX = Math.floor((x + radius) / cellSize);
+      const minZ = Math.floor((z - radius) / cellSize);
+      const maxZ = Math.floor((z + radius) / cellSize);
+      const found = new Set<WorldBlocker>();
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        for (const blocker of cells.get(key(cx, cz)) ?? []) found.add(blocker);
+      }
+      return [...found];
+    }
+  };
+}
+
 export type GreaterAccraWorld = {
   blockers: WorldBlocker[];
   spawn: { x: number; z: number };
