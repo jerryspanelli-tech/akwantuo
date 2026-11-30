@@ -556,6 +556,7 @@ async function boot() {
     }
   }).catch((error) => console.warn("[AKWANTUO] Cloud save could not be loaded; local/guest play remains available", error));
 
+  let accountHasBeenManuallyChanged = false;
   const setAccountUi = (email?: string) => {
     const connected = Boolean(email);
     if (accountButton) accountButton.textContent = connected ? "ACCOUNT · CONNECTED" : "ACCOUNT";
@@ -564,7 +565,9 @@ async function boot() {
       ? `Signed in as ${email}. Cloud journey saves are enabled.`
       : "Guest mode · Your progress is saved on this device. Sign in to sync across devices.";
   };
-  void startupSessionPromise.then((session) => setAccountUi(session?.user.email));
+  void startupSessionPromise.then((session) => {
+    if (!accountHasBeenManuallyChanged) setAccountUi(session?.user.email);
+  });
   accountButton?.addEventListener("click", () => {
     if (!accountPanel) return;
     accountPanel.hidden = false;
@@ -599,6 +602,7 @@ async function boot() {
 
   accountForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    accountHasBeenManuallyChanged = true;
     const email = accountEmail?.value.trim() ?? "";
     const password = accountPassword?.value ?? "";
     if (!email || password.length < 8) {
@@ -624,6 +628,7 @@ async function boot() {
   });
 
   accountSignUp?.addEventListener("click", async () => {
+    accountHasBeenManuallyChanged = true;
     const email = accountEmail?.value.trim() ?? "";
     const password = accountPassword?.value ?? "";
     const displayName = accountDisplayName?.value.trim() ?? "";
@@ -654,6 +659,7 @@ async function boot() {
   });
 
   accountSignOut?.addEventListener("click", async () => {
+    accountHasBeenManuallyChanged = true;
     accountSignOut.disabled = true;
     if (accountStatus) accountStatus.textContent = "Signing out…";
     try {
