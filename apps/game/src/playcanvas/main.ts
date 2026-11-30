@@ -628,6 +628,7 @@ async function boot() {
   });
 
   accountSignUp?.addEventListener("click", async () => {
+    if (!accountSignUp) return;
     accountHasBeenManuallyChanged = true;
     const email = accountEmail?.value.trim() ?? "";
     const password = accountPassword?.value ?? "";
@@ -659,6 +660,7 @@ async function boot() {
   });
 
   accountSignOut?.addEventListener("click", async () => {
+    if (!accountSignOut) return;
     accountHasBeenManuallyChanged = true;
     accountSignOut.disabled = true;
     if (accountStatus) accountStatus.textContent = "Signing out…";
