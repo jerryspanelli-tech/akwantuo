@@ -58,7 +58,8 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
   { id: "osu-castle-residential", roadIds: ["Osu Castle seafront approach", "Osu residential connector"], point: { x: 1421.4, z: -1450 } },
   { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } },
   { id: "osu-oxford-la-beach-road", roadIds: ["Osu Oxford Street", "la-beach-road"], point: { x: 1783.333, z: -1600 } },
-  { id: "labadi-beach-teshie-connector", roadIds: ["Labadi beach road local", "Teshie Nungua connector"], point: { x: 3387.5, z: -2250 } }
+  { id: "labadi-beach-teshie-connector", roadIds: ["Labadi beach road local", "Teshie Nungua connector"], point: { x: 3387.5, z: -2250 } },
+  { id: "labone-la-beach-road", roadIds: ["la-beach-road", "Labone neighbourhood street"], point: { x: 1850, z: -1650 } }
 ] as const;
 
 function hasValidRoadCrossingAudit(): boolean {
