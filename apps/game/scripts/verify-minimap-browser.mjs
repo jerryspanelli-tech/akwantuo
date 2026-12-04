@@ -102,13 +102,18 @@ try {
       throw new Error(target.name + ": minimap camera-heading rendering did not change after camera drag");
     }
 
-    const beforeMove = await pixelSnapshot();
+    const updatesBeforeMove = Number(await page.evaluate(() =>
+      document.documentElement.dataset.akwantuoMinimapUpdateCount ?? 0));
     await page.evaluate(() => window.__akwantuoTestHooks?.movePlayerTo(3000, -1500));
-    await page.waitForFunction(() => (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("5:-3"),
+    await page.waitForFunction(() =>
+      (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("5:-3"),
       null, { timeout: 30000 });
-    await page.waitForTimeout(250);
-    const afterMove = await pixelSnapshot();
-    if (afterMove === beforeMove) throw new Error(target.name + ": minimap did not redraw after player relocation/chunk streaming");
+    await page.waitForFunction(() => {
+      const data = document.documentElement.dataset;
+      return Number(data.akwantuoMinimapUpdateCount ?? 0) > updatesBeforeMove &&
+        Math.abs(Number(data.akwantuoMinimapFocusX ?? NaN) - 3000) < 1 &&
+        Math.abs(Number(data.akwantuoMinimapFocusZ ?? NaN) + 1500) < 1;
+    }, null, { timeout: 10000 });
     const moved = await inspect();
     if (moved.width !== target.expected || moved.opaque < 500) throw new Error(target.name + ": minimap became invalid after moving: " + JSON.stringify(moved));
 
