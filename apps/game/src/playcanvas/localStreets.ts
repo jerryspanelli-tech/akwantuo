@@ -137,6 +137,50 @@ function hasValidRoadCrossingAudit(): boolean {
   return true;
 }
 
+function hasClearRoadLandmarkSeparation(): boolean {
+  const primaryRoads = GREATER_ACCRA_ROAD_PATHS.filter((road) => road.playableInFirstRelease).map((road) => ({
+    name: road.roadSegmentId,
+    width: road.roadSegmentId.startsWith("n1") || road.roadSegmentId.startsWith("n6") ? 19 :
+      road.roadSegmentId.startsWith("n4") ? 17 :
+      road.roadSegmentId.includes("spintex") ? 14 :
+      road.roadSegmentId.includes("ring-road") ? 13 :
+      road.roadSegmentId === "la-beach-road" ? 10 : 12,
+    points: road.points
+  }));
+  const allRoads = [...primaryRoads, ...GREATER_ACCRA_LOCAL_STREETS];
+  const segmentIntersectsExpandedFootprint = (a: Point, b: Point, footprint: typeof GREATER_ACCRA_LANDMARK_FOOTPRINTS[number], padding: number): boolean => {
+    const minX = footprint.minX - padding, maxX = footprint.maxX + padding;
+    const minZ = footprint.minZ - padding, maxZ = footprint.maxZ + padding;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    let enter = 0, leave = 1;
+    for (const [p, q] of [
+      [-dx, a.x - minX], [dx, maxX - a.x],
+      [-dz, a.z - minZ], [dz, maxZ - a.z]
+    ]) {
+      if (Math.abs(p) < 1e-9) {
+        if (q < 0) return false;
+        continue;
+      }
+      const t = q / p;
+      if (p < 0) {
+        if (t > leave) return false;
+        enter = Math.max(enter, t);
+      } else {
+        if (t < enter) return false;
+        leave = Math.min(leave, t);
+      }
+    }
+    return enter <= leave;
+  };
+  return allRoads.every((road) => road.points.every((point, index) => {
+    if (index === 0) return true;
+    const previous = road.points[index - 1];
+    return GREATER_ACCRA_LANDMARK_FOOTPRINTS.every((footprint) =>
+      !segmentIntersectsExpandedFootprint(previous, point, footprint, road.width / 2)
+    );
+  }));
+}
+
 function hasClearArtsCentreRoadAccess(): boolean {
   const footprint = GREATER_ACCRA_LANDMARK_FOOTPRINTS.find((item) => item.id === "accra-arts-centre");
   const throughRoad = GREATER_ACCRA_LOCAL_STREETS.find((street) => street.name === "Accra Arts Centre market link");
@@ -183,7 +227,8 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
-  return streetGeometryValid && hasValidRoadCrossingAudit() && hasClearArtsCentreRoadAccess();
+  return streetGeometryValid && hasValidRoadCrossingAudit() &&
+    hasClearRoadLandmarkSeparation() && hasClearArtsCentreRoadAccess();
 }
 
 export function addGreaterAccraLocalStreets(app: AppBase): void {
