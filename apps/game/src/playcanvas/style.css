@@ -92,3 +92,31 @@
   }
 }
 
+
+
+/* Small, non-interactive local radar. It follows the player and camera without
+   competing with the left-side mission/health HUD or bottom touch controls. */
+.game-minimap{
+  position:fixed;
+  z-index:2;
+  top:calc(env(safe-area-inset-top,0px) + 58px);
+  right:12px;
+  width:104px;
+  height:104px;
+  border-radius:50%;
+  pointer-events:none;
+  opacity:.94;
+  filter:drop-shadow(0 4px 12px rgba(0,0,0,.38));
+}
+@media(min-width:800px){
+  .game-minimap{top:74px;right:24px;width:120px;height:120px}
+}
+@media(max-height:520px){
+  .game-minimap{top:calc(env(safe-area-inset-top,0px) + 48px);width:88px;height:88px}
+}
+@media(max-width:360px){
+  .game-minimap{right:8px;width:92px;height:92px}
+}
+@media(prefers-reduced-transparency:reduce){
+  .game-minimap{opacity:1;filter:none}
+}
