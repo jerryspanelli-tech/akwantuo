@@ -140,7 +140,8 @@ function hasValidRoadCrossingAudit(): boolean {
 function hasClearRoadLandmarkSeparation(): boolean {
   const primaryRoads = GREATER_ACCRA_ROAD_PATHS.filter((road) => road.playableInFirstRelease).map((road) => ({
     name: road.roadSegmentId,
-    width: road.roadSegmentId.startsWith("n1") || road.roadSegmentId.startsWith("n6") ? 19 :
+    width: road.roadSegmentId.startsWith("n1-tema") ? 23 :
+      road.roadSegmentId.startsWith("n1") || road.roadSegmentId.startsWith("n6") ? 19 :
       road.roadSegmentId.startsWith("n4") ? 17 :
       road.roadSegmentId.includes("spintex") ? 14 :
       road.roadSegmentId.includes("ring-road") ? 13 :
