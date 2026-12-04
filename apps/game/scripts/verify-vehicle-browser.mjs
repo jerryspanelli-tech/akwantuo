@@ -173,9 +173,22 @@ try {
       throw new Error(target.name + ": accelerator failed to build road speed: " +
         JSON.stringify({ initial, accelerated, inputDiagnostic }));
     }
-    const shownSpeed = Number(await speedDisplay.textContent());
-    if (Math.abs(shownSpeed - Math.round(Math.abs(accelerated.speed) * 3.6)) > 1) {
-      throw new Error(target.name + ": speedometer does not match actual vehicle speed: " + JSON.stringify({ shownSpeed, accelerated }));
+    // The simulation clock can cross the hold target between rendered frames.
+    // Wait for the HUD's next render to catch up, then compare it with the live
+    // physics state rather than a potentially one-frame-old DOM sample.
+    await page.waitForFunction(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      const display = Number(document.querySelector("#vehicle-speed")?.textContent ?? NaN);
+      return !!state && Number.isFinite(display) &&
+        Math.abs(display - Math.round(Math.abs(state.speed) * 3.6)) <= 1;
+    }, null, { timeout: 3000 });
+    const speedometerCheck = await page.evaluate(() => ({
+      shownSpeed: Number(document.querySelector("#vehicle-speed")?.textContent ?? NaN),
+      vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null
+    }));
+    if (!speedometerCheck.vehicle || !Number.isFinite(speedometerCheck.shownSpeed) ||
+        Math.abs(speedometerCheck.shownSpeed - Math.round(Math.abs(speedometerCheck.vehicle.speed) * 3.6)) > 1) {
+      throw new Error(target.name + ": speedometer does not match live vehicle speed: " + JSON.stringify(speedometerCheck));
     }
     const yawBefore = accelerated.yaw;
     // Use the actual in-game steering stick on both viewport types.
