@@ -69,6 +69,7 @@ function roadWidth(roadId: string): number {
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
   setRoadWetness(wetness: number): void;
+  setNightLevel(night: number): void;
   getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[] };
   dispose(): void;
 };
@@ -88,6 +89,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
+  const streetlightEntities: Entity[] = [];
+  let nightLevel = 0;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
     asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
@@ -201,6 +204,30 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         root.addChild(entity);
       };
 
+      const addStreetlight = (x: number, z: number, yaw: number, side: number) => {
+        // Ghanaian urban streetlight: tapered-looking steel mast, short outreach
+        // arm and a warm LED head. Actual point-light output follows the day cycle.
+        const radians = yaw * Math.PI / 180;
+        const nx = Math.cos(radians) * side;
+        const nz = -Math.sin(radians) * side;
+        const px = x + nx * 5.2;
+        const pz = z + nz * 5.2;
+        addBox("Streetlight steel pole", px, 3.35, pz, 0.16, 6.7, 0.16, concrete, yaw);
+        addBox("Streetlight outreach arm", px - nx * 1.15, 6.55, pz - nz * 1.15, 2.5, 0.12, 0.14, concrete, yaw + side * 90);
+        const lamp = new Entity("Warm LED streetlight");
+        lamp.addComponent("light", {
+          type: "omni",
+          color: new Color(1, 0.78, 0.48),
+          intensity: 0,
+          range: 30,
+          castShadows: false
+        });
+        lamp.setPosition(px - nx * 2.15, 6.35, pz - nz * 2.15);
+        root.addChild(lamp);
+        streetlightEntities.push(lamp);
+        if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
+      };
+
       try {
         // District building visuals share this manager's queue with roads.
         // Their collision footprints remain in the persistent world index.
@@ -222,7 +249,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
-        for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
+        const arterialSegments = arterialSegmentsByChunk.get(key) ?? [];
+        for (let segmentIndex = 0; segmentIndex < arterialSegments.length; segmentIndex++) {
+            const segment = arterialSegments[segmentIndex];
             const { roadSegmentId, motorway, width, a, b } = segment;
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
@@ -258,6 +287,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
+            if (!motorway && segmentIndex % 3 === 1) addStreetlight(x, z, yaw, segmentIndex % 2 ? 1 : -1);
         }
 
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
@@ -289,7 +319,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
 
         // Neighbourhood streets, market connectors and residential access roads.
-        for (const street of localStreetSegmentsByChunk.get(key) ?? []) {
+        const localSegments = localStreetSegmentsByChunk.get(key) ?? [];
+        for (let streetIndex = 0; streetIndex < localSegments.length; streetIndex++) {
+          const street = localSegments[streetIndex];
           const { a, b, name, width } = street;
           const dx = b.x - a.x, dz = b.z - a.z;
           const length = Math.hypot(dx, dz);
@@ -314,6 +346,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
             }
           }
+          if (streetIndex % 3 === 1) addStreetlight(x, z, yaw, streetIndex % 2 ? 1 : -1);
         }
       } catch (error) {
         root.destroy();
@@ -331,6 +364,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);
     },
+    setNightLevel(night) {
+      if (disposed) return;
+      nightLevel = Math.max(0, Math.min(1, Number.isFinite(night) ? night : 0));
+      for (const lamp of streetlightEntities) {
+        if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
+      }
+    },
     getDebugState() {
       return {
         loadedChunks: manager.getLoadedChunkKeys().length,
@@ -342,6 +382,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       if (disposed) return;
       disposed = true;
       manager.dispose();
+      streetlightEntities.length = 0;
       asphalt.destroy();
       yellow.destroy();
       white.destroy();
