@@ -108,6 +108,20 @@ try {
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === false);
     const mapDestinations = await page.locator("#map-destinations button").count();
     if (mapDestinations < 1) throw new Error(target.name + ": world map has no destination buttons");
+    await page.locator("#map-destinations button").first().click();
+    const mapInteraction = await page.locator("#map-route-status").textContent();
+    if (!mapInteraction || mapInteraction.includes("Choose a district")) {
+      throw new Error(target.name + ": choosing a map destination did not update route guidance");
+    }
+    if (target.isMobile) {
+      const mapFits = await page.evaluate(() => {
+        const panel = document.querySelector("#world-map-panel");
+        const rect = panel?.getBoundingClientRect();
+        return !!rect && rect.left >= 0 && rect.right <= window.innerWidth + 1 &&
+          document.documentElement.scrollWidth <= window.innerWidth + 1;
+      });
+      if (!mapFits) throw new Error(target.name + ": world map causes horizontal overflow on the phone viewport");
+    }
     await page.locator("#map-close").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
 
