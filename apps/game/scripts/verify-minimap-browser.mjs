@@ -41,14 +41,16 @@ try {
       const data = document.documentElement.dataset;
       return Number(data.akwantuoStreetLights ?? 0) > 0 &&
         Number(data.akwantuoTrafficVehicles ?? 0) >= 8 &&
-        Number(data.akwantuoPedestrians ?? 0) >= 6;
+        Number(data.akwantuoPedestrians ?? 0) >= 6 &&
+        Number(data.akwantuoTrafficSignals ?? 0) >= 6;
     }, null, { timeout: 20000 });
     const worldSystems = await page.evaluate(() => ({
       streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
       trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
-      pedestrians: Number(document.documentElement.dataset.akwantuoPedestrians ?? 0)
+      pedestrians: Number(document.documentElement.dataset.akwantuoPedestrians ?? 0),
+      trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0)
     }));
-    if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6) {
+    if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6 || worldSystems.trafficSignals < 6) {
       throw new Error(target.name + ": streamed world systems are incomplete: " + JSON.stringify(worldSystems));
     }
 
