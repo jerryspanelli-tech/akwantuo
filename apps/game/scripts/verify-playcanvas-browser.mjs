@@ -401,17 +401,29 @@ try {
         " end=" + JSON.stringify(vehicleEnd) + " throttle=" + JSON.stringify(throttleDiagnostic));
     }
     // Verify steering changes the live vehicle heading while the car is moving.
-    const vehicleYawBefore = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
+    const vehicleYawBefore = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState().yaw ?? 0);
     const steering = await page.locator("#vehicle-stick").boundingBox();
     if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
+    await page.evaluate(() => {
+      const control = document.querySelector("#vehicle-stick");
+      if (control) control.addEventListener("pointerdown", () => {
+        document.documentElement.dataset.akwantuoTestSteeringPointerDown = "true";
+      }, { once: true });
+    });
     await drag(
       { x: steering.x + steering.width / 2, y: steering.y + steering.height / 2 },
       { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 }
     );
     await page.waitForTimeout(650);
-    const vehicleYawAfter = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
+    const vehicleStateAfter = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    const vehicleYawAfter = vehicleStateAfter?.yaw ?? 0;
     if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
-      throw new Error(target.name + ": vehicle steering input did not change its heading.");
+      throw new Error(target.name + ": vehicle steering input did not change its heading: " +
+        JSON.stringify({
+          before: vehicleYawBefore,
+          after: vehicleStateAfter,
+          pointerDown: document.documentElement?.dataset?.akwantuoTestSteeringPointerDown ?? "false"
+        }));
     }
     await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
