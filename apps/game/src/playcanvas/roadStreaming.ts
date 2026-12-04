@@ -68,6 +68,7 @@ function roadWidth(roadId: string): number {
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
   setRoadWetness(wetness: number): void;
+  getStats(): { loadedChunks: string[]; pendingChunks: string[] };
   dispose(): void;
 };
 
@@ -327,6 +328,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     },
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);
+    },
+    getStats() {
+      return {
+        loadedChunks: manager.getLoadedChunkKeys(),
+        pendingChunks: manager.getPendingChunkKeys()
+      };
     },
     dispose() {
       if (disposed) return;
