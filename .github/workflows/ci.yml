@@ -82,3 +82,45 @@ jobs:
           name: akwantuo-compact-minimap-browser
           path: artifacts/
           if-no-files-found: ignore
+
+  vehicle-driving-browser:
+    name: Vehicle graphics and driving verification
+    runs-on: ubuntu-latest
+    needs: game-client
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build game client
+        run: npm run build
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Start production preview
+        run: |
+          npm exec --workspace @akwantuo/game -- vite preview --host 127.0.0.1 --port 4173 > /tmp/akwantuo-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/playcanvas.html > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/akwantuo-preview.log
+          exit 1
+      - name: Verify vehicle graphics and driving behaviour
+        run: |
+          mkdir -p artifacts
+          node apps/game/scripts/verify-vehicle-browser.mjs
+      - name: Upload vehicle verification screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: akwantuo-vehicle-driving-browser
+          path: artifacts/
+          if-no-files-found: ignore
