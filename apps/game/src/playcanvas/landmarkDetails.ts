@@ -139,6 +139,19 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
   // departure canopy, air-traffic control tower and apron-side service wing.
   {
     const p = at("kotoka-airport");
+    // Compact runway and apron-side taxi strip. These are stylised gameplay
+    // surfaces contained by the registered airport footprint, not surveyed
+    // runway bearings, dimensions or operational airport data.
+    box("Kotoka runway asphalt", p.x, 0.035, p.z - 55, 390, 0.07, 26, mats.dark);
+    box("Kotoka runway centreline", p.x, 0.078, p.z - 55, 350, 0.018, 0.28, mats.white);
+    for (const side of [-1, 1]) {
+      box("Kotoka runway threshold bar " + side, p.x + side * 177, 0.08, p.z - 55, 1.2, 0.02, 18, mats.white);
+      for (let mark = 0; mark < 6; mark++) {
+        box("Kotoka runway threshold marking " + side + " " + mark, p.x + side * (148 + mark * 4.2), 0.082, p.z - 55, 2.4, 0.02, 0.65, mats.white);
+      }
+    }
+    box("Kotoka runway designation west", p.x - 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
+    box("Kotoka runway designation east", p.x + 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
     box("Kotoka terminal main building", p.x, 8, p.z + 8, 390, 16, 96, mats.concrete);
     box("Kotoka terminal main concourse", p.x, 13, p.z + 18, 370, 10, 38, mats.pale);
     box("Kotoka terminal glass curtain wall", p.x, 10.5, p.z + 38, 350, 7, 0.5, mats.blueGlass);
