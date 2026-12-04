@@ -173,15 +173,24 @@ try {
     if (!gas) throw new Error(target.name + ": accelerator control has no bounds");
     await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
     await page.mouse.down();
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(700);
+    const throttleDiagnostic = await page.evaluate(() => ({
+      accelerating: document.documentElement.dataset.akwantuoAccelerating,
+      speed: Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0)
+    }));
+    await page.waitForTimeout(900);
     await page.mouse.up();
     await page.waitForTimeout(700);
     const vehicleEnd = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
     }));
+    if (throttleDiagnostic.accelerating !== "true" || throttleDiagnostic.speed <= 0) {
+      throw new Error(target.name + ": accelerator pointer did not register throttle input: " + JSON.stringify(throttleDiagnostic));
+    }
     if (Math.hypot(vehicleEnd.x - vehicleStart.x, vehicleEnd.z - vehicleStart.z) < 0.05) {
-      throw new Error(target.name + ": vehicle accelerator did not move the vehicle");
+      throw new Error(target.name + ": vehicle received throttle but did not move; start=" + JSON.stringify(vehicleStart) +
+        " end=" + JSON.stringify(vehicleEnd) + " throttle=" + JSON.stringify(throttleDiagnostic));
     }
     await page.locator("#exit").click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
