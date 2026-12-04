@@ -20,13 +20,25 @@ async function hold(page, context, locator, durationMs, mobile) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
     await page.waitForTimeout(durationMs);
+    const heldState = await page.evaluate(() => ({
+      vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
+      accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
+      pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
+    }));
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await cdp.detach();
+    return heldState;
   } else {
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
     await page.waitForTimeout(durationMs);
+    const heldState = await page.evaluate(() => ({
+      vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
+      accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
+      pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
+    }));
     await page.mouse.up();
+    return heldState;
   }
 }
 
@@ -120,9 +132,9 @@ try {
     if (await speedDisplay.textContent() !== "0") throw new Error(target.name + ": speedometer did not start at zero");
     const initial = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     // Exercise the same visible accelerator control on desktop and touch devices.
-    await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
-    const accelerated = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
-    if (!accelerated || accelerated.speed < 5) {
+    const acceleratorHold = await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
+    const accelerated = acceleratorHold?.vehicle ?? null;
+    if (!accelerated || accelerated.speed < 5 || acceleratorHold.accelerating !== "true" || !acceleratorHold.pressed) {
       const inputDiagnostic = await page.evaluate(() => {
         const button = document.querySelector("#accelerate");
         const rect = button?.getBoundingClientRect();
