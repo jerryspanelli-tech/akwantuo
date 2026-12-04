@@ -78,11 +78,12 @@ try {
     });
     const page = await context.newPage();
     const tap = locator => target.isMobile ? locator.tap() : locator.click();
-    const drag = async (from, to) => {
+    const drag = async (from, to, holdMs = 0) => {
       if (!target.isMobile) {
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
         await page.mouse.move(to.x, to.y, { steps: 6 });
+        if (holdMs > 0) await page.waitForTimeout(holdMs);
         await page.mouse.up();
         return;
       }
@@ -101,6 +102,7 @@ try {
           }]
         });
       }
+      if (holdMs > 0) await page.waitForTimeout(holdMs);
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await cdp.detach();
     };
@@ -296,9 +298,10 @@ try {
     // Left + down on the on-screen stick moves toward the parked taxi.
     await drag(
       { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 },
-      { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 }
+      { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 },
+      900
     );
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(400);
     await page.evaluate(() => {
       const button = document.querySelector("#jump");
       if (button) button.addEventListener("pointerdown", () => {
@@ -412,9 +415,9 @@ try {
     });
     await drag(
       { x: steering.x + steering.width / 2, y: steering.y + steering.height / 2 },
-      { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 }
+      { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 },
+      700
     );
-    await page.waitForTimeout(650);
     const vehicleDiagnostics = await page.evaluate(() => ({
       state: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       pointerDown: document.documentElement.dataset.akwantuoTestSteeringPointerDown ?? "false"
