@@ -35,6 +35,9 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     white: makeMaterial(0.82, 0.83, 0.79),
     blue: makeMaterial(0.12, 0.28, 0.48),
     red: makeMaterial(0.58, 0.15, 0.12),
+    signalRed: makeMaterial(0.95, 0.035, 0.025),
+    signalAmber: makeMaterial(1, 0.58, 0.035),
+    signalGreen: makeMaterial(0.06, 0.82, 0.18),
     silver: makeMaterial(0.48, 0.52, 0.53),
     skin1: makeMaterial(0.31, 0.17, 0.1),
     skin2: makeMaterial(0.43, 0.25, 0.16),
@@ -185,9 +188,9 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     app.root.addChild(root);
     part(root, name + " signal mast", "box", materials.black, [0, 4.2, 0], [0.18, 8.4, 0.18]);
     part(root, name + " signal head", "box", materials.black, [0, 7.8, 0.25], [0.8, 1.9, 0.55]);
-    const red = part(root, name + " red lamp", "sphere", materials.red, [0, 8.35, 0.55], [0.34, 0.34, 0.18]);
-    const amber = part(root, name + " amber lamp", "sphere", materials.trotroStripe, [0, 7.8, 0.55], [0.34, 0.34, 0.18]);
-    const green = part(root, name + " green lamp", "sphere", materials.green, [0, 7.25, 0.55], [0.34, 0.34, 0.18]);
+    const red = part(root, name + " red lamp", "sphere", materials.signalRed, [0, 8.35, 0.55], [0.34, 0.34, 0.18]);
+    const amber = part(root, name + " amber lamp", "sphere", materials.signalAmber, [0, 7.8, 0.55], [0.34, 0.34, 0.18]);
+    const green = part(root, name + " green lamp", "sphere", materials.signalGreen, [0, 7.25, 0.55], [0.34, 0.34, 0.18]);
     root.setPosition(x, 0, z);
     signals.push({ red, amber, green, offset });
   };
