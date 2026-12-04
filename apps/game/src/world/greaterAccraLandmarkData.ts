@@ -36,10 +36,10 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "Accra Mall",
     "x": 3290,
     "z": 2240,
-    "minX": 3190,
-    "maxX": 3390,
-    "minZ": 2140,
-    "maxZ": 2340
+    "minX": 3180,
+    "maxX": 3400,
+    "minZ": 2090,
+    "maxZ": 2390
   },
   {
     "id": "kotoka-airport",
@@ -96,10 +96,10 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "Black Star Square / Independence Square",
     "x": -250,
     "z": -1550,
-    "minX": -330,
-    "maxX": -170,
-    "minZ": -1690,
-    "maxZ": -1610
+    "minX": -375,
+    "maxX": -125,
+    "minZ": -1665,
+    "maxZ": -1435
   },
   {
     "id": "jamestown-lighthouse",
@@ -127,10 +127,10 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "Accra Arts Centre",
     "x": -1250,
     "z": 250,
-    "minX": -1280,
-    "maxX": -1220,
-    "minZ": 210,
-    "maxZ": 290
+    "minX": -1340,
+    "maxX": -1160,
+    "minZ": 185,
+    "maxZ": 315
   }
 
 ];
