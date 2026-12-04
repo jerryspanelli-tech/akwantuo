@@ -125,10 +125,14 @@ try {
     };
     const sameOriginFailures = [];
     const pageErrors = [];
+    const consoleErrors = [];
     let playerAssetStatus = null, playerAssetBytes = null;
     let vehicleAssetStatus = null;
     const decoderStatuses = [];
     page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
     page.on("requestfailed", request => {
       if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
     });
@@ -466,10 +470,14 @@ try {
     if (pageErrors.length || sameOriginFailures.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; same-origin asset failures=" + JSON.stringify(sameOriginFailures));
     }
+    const vehicleMaterials = await page.locator("html").evaluate(el => {
+      try { return JSON.parse(el.dataset.akwantuoVehicleMaterials ?? "[]"); }
+      catch { return []; }
+    });
     console.log(target.name + ": PlayCanvas audit passed", {
       boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
-      vehicleModel, vehicleAssetStatus, decoderStatuses, vehicleStart, vehicleEnd,
-      vehicleYawBefore, vehicleYawAfter
+      vehicleModel, vehicleAssetStatus, decoderStatuses, vehicleMaterials,
+      consoleErrors, vehicleStart, vehicleEnd, vehicleYawBefore, vehicleYawAfter
     });
     await context.close();
   }
