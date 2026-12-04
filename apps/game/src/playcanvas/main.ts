@@ -524,6 +524,7 @@ async function boot() {
     lastY = event.clientY;
     try { canvas.setPointerCapture(event.pointerId); } catch { /* window listeners remain as fallback */ }
     document.documentElement.dataset.akwantuoCameraDragActive = "true";
+    document.documentElement.dataset.akwantuoCameraPointerDown = `${event.pointerId}:${event.pointerType}:${event.target === canvas}`;
   });
   const updateCameraDrag = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
@@ -537,6 +538,7 @@ async function boot() {
     // throttled world telemetry tick.
     document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
+    document.documentElement.dataset.akwantuoCameraPointerMove = `${event.pointerId}:${dx.toFixed(1)}:${dy.toFixed(1)}`;
   };
   canvas.addEventListener("pointermove", updateCameraDrag);
   window.addEventListener("pointermove", updateCameraDrag);
