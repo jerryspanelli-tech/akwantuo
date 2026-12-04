@@ -1,0 +1,123 @@
+import { chromium } from "playwright";
+
+const origin = "http://127.0.0.1:4173";
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
+});
+
+const targets = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false, touch: false, expected: 120 },
+  { name: "iphone-8-plus", viewport: { width: 414, height: 736 }, mobile: true, touch: true, dpr: 3, expected: 104,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1" },
+  { name: "iphone-compact", viewport: { width: 375, height: 667 }, mobile: true, touch: true, dpr: 2, expected: 104,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1" }
+];
+
+try {
+  for (const target of targets) {
+    const context = await browser.newContext({
+      viewport: target.viewport, isMobile: target.mobile, hasTouch: target.touch,
+      deviceScaleFactor: target.dpr ?? 1, userAgent: target.userAgent
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.goto(origin + "/playcanvas.html?akwantuoTestWeather=rain", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoPlayCanvasReady === "true" ||
+      document.documentElement.dataset.akwantuoPlayCanvasReady === "false", null, { timeout: 60000 });
+    const boot = await page.evaluate(() => ({
+      ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+      status: document.querySelector("#world-status")?.textContent ?? "",
+      canvas: !!document.querySelector("#application")
+    }));
+    if (boot.ready !== "true" || !boot.canvas) throw new Error(target.name + ": PlayCanvas did not start: " + JSON.stringify(boot));
+    await page.waitForFunction(() => {
+      const el = document.querySelector("#loading");
+      return !!el && el.classList.contains("done") &&
+        Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0) > 0;
+    }, null, { timeout: 45000 });
+    await page.waitForTimeout(350);
+
+    const inspect = () => page.evaluate(() => {
+      const canvas = document.querySelector("#minimap");
+      if (!(canvas instanceof HTMLCanvasElement)) return { exists: false };
+      const rect = canvas.getBoundingClientRect();
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return { exists: true, context: false };
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let opaque = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) opaque++;
+      return {
+        exists: true, context: true, width: rect.width, height: rect.height,
+        backingWidth: canvas.width, backingHeight: canvas.height, opaque,
+        right: rect.right, top: rect.top, pointerEvents: getComputedStyle(canvas).pointerEvents,
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+        centre: [...ctx.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data]
+      };
+    });
+    const initial = await inspect();
+    if (!initial.exists || !initial.context || initial.width !== target.expected ||
+        initial.height !== target.expected || initial.opaque < 500 ||
+        initial.pointerEvents !== "none" || initial.right > target.viewport.width + 1 ||
+        initial.top < 0 || initial.scrollWidth > target.viewport.width + 1) {
+      throw new Error(target.name + ": minimap size/visibility/placement failed: " + JSON.stringify(initial));
+    }
+
+    const pixelSnapshot = () => page.evaluate(() => {
+      const canvas = document.querySelector("#minimap");
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return "";
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 2166136261;
+      for (let i = 0; i < data.length; i += 7) hash = Math.imul(hash ^ data[i], 16777619);
+      return String(hash >>> 0);
+    });
+    const beforeCamera = await pixelSnapshot();
+    const cameraBefore = Number(await page.evaluate(() => document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    const game = await page.locator("#application").boundingBox();
+    if (!game) throw new Error(target.name + ": game canvas has no bounds");
+    const from = { x: game.x + game.width * .65, y: game.y + game.height * .55 };
+    const to = { x: from.x + 70, y: from.y };
+    if (target.mobile) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y, id: 1 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: to.x, y: to.y, id: 1 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 6 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(350);
+    const cameraAfter = Number(await page.evaluate(() => document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    const afterCamera = await pixelSnapshot();
+    if (Math.abs(cameraAfter - cameraBefore) < .2) {
+      throw new Error(target.name + ": camera drag did not update live camera yaw");
+    }
+    if (afterCamera === beforeCamera) {
+      throw new Error(target.name + ": minimap camera-heading rendering did not change after camera drag");
+    }
+
+    const beforeMove = await pixelSnapshot();
+    await page.evaluate(() => window.__akwantuoTestHooks?.movePlayerTo(3000, -1500));
+    await page.waitForFunction(() => (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("5:-3"),
+      null, { timeout: 30000 });
+    await page.waitForTimeout(250);
+    const afterMove = await pixelSnapshot();
+    if (afterMove === beforeMove) throw new Error(target.name + ": minimap did not redraw after player relocation/chunk streaming");
+    const moved = await inspect();
+    if (moved.width !== target.expected || moved.opaque < 500) throw new Error(target.name + ": minimap became invalid after moving: " + JSON.stringify(moved));
+
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-compact-minimap.png", fullPage: false });
+    if (pageErrors.length) throw new Error(target.name + ": browser runtime errors: " + pageErrors.join("; "));
+    console.log(target.name + ": compact minimap passed", { initial, cameraBefore, cameraAfter, moved });
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log("Compact minimap visual, sizing, camera-follow and redraw checks passed.");
