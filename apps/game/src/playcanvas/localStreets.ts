@@ -61,7 +61,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
     const material = new StandardMaterial();
     material.diffuse = new Color(r, g, b);
     material.specular = new Color(0.035, 0.035, 0.035);
-    material.gloss = 8;
+    material.gloss = 0.16;
     material.update();
     return material;
   }
