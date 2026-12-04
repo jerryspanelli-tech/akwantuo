@@ -25,7 +25,7 @@ The default `apps/game/index.html` route redirects to `/playcanvas.html`, which 
 
 ## Current PlayCanvas work
 
-The active route includes a Greater Accra world scene, a generated player GLB, third-person movement and camera controls, touch controls, vehicle controls, a local minimap, a selectable world map and an initial exploration objective.
+The active route includes a Greater Accra world scene, a generated player GLB, third-person movement and camera controls, touch controls, vehicle controls, and an initial exploration objective.
 
 The current environment-streaming work moves authored arterial roads, neighbourhood streets, selected district visuals, schematic rail sections and coastline berms into nearby 600m chunks. A shared queue prioritises nearby chunks and unloads distant visuals. This is a first streaming slice, not complete city streaming: some world foundations, landmarks and other props still load outside that chunk lifecycle.
 
