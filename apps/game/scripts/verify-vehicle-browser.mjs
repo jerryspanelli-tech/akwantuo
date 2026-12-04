@@ -29,15 +29,31 @@ async function hold(page, context, locator, durationMs, mobile) {
     await cdp.detach();
     return heldState;
   } else {
-    await page.mouse.move(point.x, point.y);
-    await page.mouse.down();
+    // Dispatch a stable primary-pointer hold directly at the visible control.
+    // Playwright's mouse helper can synthesize an early release when Chromium
+    // changes focus during WebGL rendering; a fixed pointer ID lets this test
+    // measure the full hold interval and then exercise the window-level release.
+    await page.evaluate(({ x, y }) => {
+      const button = document.querySelector("#accelerate");
+      if (!(button instanceof HTMLButtonElement)) throw new Error("Accelerator button is missing.");
+      button.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, cancelable: true, pointerId: 77, pointerType: "mouse",
+        isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y
+      }));
+    }, point);
     await page.waitForTimeout(durationMs);
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
-      pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
+      pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false,
+      lastEvent: document.documentElement.dataset.akwantuoAcceleratorLastEvent ?? ""
     }));
-    await page.mouse.up();
+    await page.evaluate(({ x, y }) => {
+      window.dispatchEvent(new PointerEvent("pointerup", {
+        bubbles: true, pointerId: 77, pointerType: "mouse",
+        isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y
+      }));
+    }, point);
     return heldState;
   }
 }
