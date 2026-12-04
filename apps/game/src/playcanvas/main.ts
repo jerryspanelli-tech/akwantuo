@@ -581,6 +581,7 @@ async function boot() {
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
+  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
@@ -608,6 +609,11 @@ async function boot() {
     document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPointerMove = `${event.pointerId}:${dx.toFixed(1)}:${dy.toFixed(1)}`;
+    // Keep the minimap field-of-view indicator in lockstep with touch/mouse
+    // camera input instead of waiting for the next throttled simulation tick.
+    const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+    const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
+    minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
   };
   canvas.addEventListener("pointermove", updateCameraDrag);
   window.addEventListener("pointermove", updateCameraDrag);
@@ -628,7 +634,6 @@ async function boot() {
   const vehicleMaxReverseSpeed = 8; // about 29 km/h
   const vehicleEngineAcceleration = 5.2;
   const vehicleBrakeDeceleration = 13.5;
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   const vehicleSpeedDisplay = document.querySelector<HTMLElement>("#vehicle-speed");
   const vehicleGearDisplay = document.querySelector<HTMLElement>("#vehicle-gear");
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
