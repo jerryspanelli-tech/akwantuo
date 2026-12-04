@@ -19,8 +19,8 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Independence Square approach", width: 13, points: [{ x: 1450, z: -1350 }, { x: 1000, z: -1500 }, { x: 450, z: -1600 }, { x: -250, z: -1550 }] },
   { name: "Jamestown coastal connector", width: 11, points: [{ x: -250, z: -1550 }, { x: -900, z: -1600 }, { x: -1600, z: -1700 }, { x: -2300, z: -1850 }] },
   { name: "Osu Castle seafront approach", width: 11, points: [{ x: 1450, z: -1350 }, { x: 1350, z: -1700 }, { x: 1150, z: -2100 }] },
-  { name: "Osu residential connector", width: 12, points: [{ x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }, { x: 1450, z: -1350 }] },
-  { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1350 }, { x: 1450, z: -1600 }, { x: 1700, z: -1600 }] },
+  { name: "Osu residential connector", width: 12, points: [{ x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }] },
+  { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1700, z: -1600 }] },
   { name: "Cantonments residential link", width: 10, points: [{ x: 1250, z: -350 }, { x: 1600, z: -650 }, { x: 1950, z: -900 }, { x: 1850, z: -1650 }] },
   { name: "Labone neighbourhood street", width: 10, points: [{ x: 1850, z: -1650 }, { x: 2150, z: -1450 }, { x: 2550, z: -1450 }, { x: 2750, z: -1750 }] },
   { name: "Labadi beach road local", width: 12, points: [{ x: 2300, z: -1900 }, { x: 2450, z: -2250 }, { x: 3200, z: -2250 }] },
@@ -94,8 +94,24 @@ function hasValidRoadCrossingAudit(): boolean {
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     const first = lines[i], second = lines[j];
     for (let a = 0; a < first.points.length - 1; a++) for (let b = 0; b < second.points.length - 1; b++) {
-      const point = intersect(first.points[a], first.points[a + 1], second.points[b], second.points[b + 1]);
-      if (!point) continue;
+      const a0 = first.points[a], a1 = first.points[a + 1], b0 = second.points[b], b1 = second.points[b + 1];
+      const point = intersect(a0, a1, b0, b1);
+      if (!point) {
+        // Parallel, collinear road paths must not run on top of one another.
+        // A shared endpoint is fine; a shared stretch creates duplicate asphalt.
+        const dx = a1.x - a0.x, dz = a1.z - a0.z, length = Math.hypot(dx, dz);
+        if (length > 1e-6) {
+          const offset = (p: Point) => ((p.x - a0.x) * dz - (p.z - a0.z) * dx) / length;
+          const along = (p: Point) => ((p.x - a0.x) * dx + (p.z - a0.z) * dz) / length;
+          const bStart = offset(b0), bEnd = offset(b1);
+          if (Math.abs(bStart) <= 0.1 && Math.abs(bEnd) <= 0.1) {
+            const overlap = Math.min(length, Math.max(along(b0), along(b1))) -
+              Math.max(0, Math.min(along(b0), along(b1)));
+            if (overlap > 2) return false;
+          }
+        }
+        continue;
+      }
       const sharedEndpoint = first.points.some((p) => Math.hypot(p.x - point.x, p.z - point.z) <= 0.01) &&
         second.points.some((p) => Math.hypot(p.x - point.x, p.z - point.z) <= 0.01);
       if (!sharedEndpoint && !audited(first.id, second.id, point)) return false;
