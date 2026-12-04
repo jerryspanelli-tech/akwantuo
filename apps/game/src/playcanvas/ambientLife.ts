@@ -51,7 +51,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     const material = new StandardMaterial();
     material.diffuse = new Color(r, g, b);
     material.specular = new Color(0.08, 0.08, 0.08);
-    material.gloss = 18;
+    material.gloss = 0.18;
     material.update();
     return material;
   }
@@ -83,25 +83,50 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return root;
   }
 
-  const coastRoad: Point[] = [
-    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 }, { x: 1450, z: -1350 },
-    { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }, { x: 1450, z: -1350 },
-    { x: 1450, z: -1050 }, { x: 1450, z: -700 }
+  // Traffic follows the authored playable road corridors in the compressed
+  // Greater Accra game coordinate system. Each loop includes a return leg so
+  // vehicles remain on the road network instead of wandering off-map.
+  const n1Road: Point[] = [
+    { x: -6100, z: -700 }, { x: -4700, z: -500 }, { x: -3550, z: -350 },
+    { x: -2850, z: -250 }, { x: -1900, z: 0 }, { x: -1050, z: 250 },
+    { x: -450, z: 450 }, { x: 1600, z: 250 }, { x: 3650, z: 50 },
+    { x: 5900, z: -250 }, { x: 7600, z: -550 }, { x: 9000, z: -750 },
+    { x: 7600, z: -550 }, { x: 5900, z: -250 }, { x: 3650, z: 50 },
+    { x: 1600, z: 250 }, { x: -450, z: 450 }, { x: -1050, z: 250 },
+    { x: -1900, z: 0 }, { x: -2850, z: -250 }, { x: -3550, z: -350 },
+    { x: -4700, z: -500 }
   ];
-  const beachRoad: Point[] = [
-    { x: 1450, z: -1350 }, { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }
+  const n4Road: Point[] = [
+    { x: 3650, z: 1750 }, { x: 4150, z: 1800 }, { x: 4600, z: 1775 },
+    { x: 5000, z: 1750 }, { x: 5550, z: 1550 }, { x: 6100, z: 1250 },
+    { x: 6550, z: 950 }, { x: 6100, z: 1250 }, { x: 5550, z: 1550 },
+    { x: 5000, z: 1750 }, { x: 4600, z: 1775 }, { x: 4150, z: 1800 }
   ];
-  const spawnRoad: Point[] = [
-    { x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 },
-    { x: 1450, z: -1350 }, { x: 1450, z: -1450 }, { x: 1180, z: -1450 }
+  const n6Road: Point[] = [
+    { x: -1750, z: 2100 }, { x: -1900, z: 2750 }, { x: -2050, z: 3400 },
+    { x: -2150, z: 3950 }, { x: -2050, z: 3400 }, { x: -1900, z: 2750 }
+  ];
+  const spintexRoad: Point[] = [
+    { x: 3650, z: 1750 }, { x: 4150, z: 1050 }, { x: 4750, z: 100 },
+    { x: 5600, z: -1150 }, { x: 6800, z: -1000 }, { x: 7900, z: -900 },
+    { x: 9000, z: -750 }, { x: 7900, z: -900 }, { x: 6800, z: -1000 },
+    { x: 5600, z: -1150 }, { x: 4750, z: 100 }, { x: 4150, z: 1050 }
+  ];
+  const centralRoad: Point[] = [
+    { x: -450, z: 450 }, { x: 150, z: 200 }, { x: 750, z: -50 },
+    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 },
+    { x: 1450, z: -1350 }, { x: 1450, z: -1050 }, { x: 1450, z: -700 },
+    { x: 1250, z: -350 }, { x: 750, z: -50 }, { x: 150, z: 200 }
   ];
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.15, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.38, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 1, progress: 0.2, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.62, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2 },
+    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3 },
+    { root: createVehicle("N4 private saloon", materials.silver, 1.9, 4.2, 1.4), route: n4Road, segment: 1, progress: 0.2, speed: 9.2, lane: -2.2 },
+    { root: createVehicle("Spintex delivery pickup", materials.blue, 2, 4.8, 1.65), route: spintexRoad, segment: 2, progress: 0.62, speed: 8.1, lane: -2.2 },
+    { root: createVehicle("Achimota Ofankor taxi", materials.taxi, 1.9, 4.1, 1.45), route: n6Road, segment: 0, progress: 0.55, speed: 8.8, lane: -2.1 },
+    { root: createVehicle("Madina Adenta trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n4Road.slice().reverse(), segment: 4, progress: 0.3, speed: 7.2, lane: 2.25 },
+    { root: createVehicle("Circle to Osu saloon", materials.silver, 1.9, 4.2, 1.4), route: centralRoad, segment: 1, progress: 0.7, speed: 7.8, lane: -2.15 },
+    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2 }
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
