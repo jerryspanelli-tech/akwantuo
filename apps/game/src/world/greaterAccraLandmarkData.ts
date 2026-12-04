@@ -138,9 +138,10 @@ export function isGreaterAccraLandmarkFootprintRegistryValid(): boolean {
   const ids = new Set<string>();
   const labels = new Set<string>();
   for (const item of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
+    const normalizedId = item.id.trim().toLocaleLowerCase();
     const normalizedLabel = item.label.trim().toLocaleLowerCase();
-    if (!item.id.trim() || ids.has(item.id) || !normalizedLabel || labels.has(normalizedLabel)) return false;
-    ids.add(item.id);
+    if (!normalizedId || ids.has(normalizedId) || !normalizedLabel || labels.has(normalizedLabel)) return false;
+    ids.add(normalizedId);
     labels.add(normalizedLabel);
     if (![item.x, item.z, item.minX, item.maxX, item.minZ, item.maxZ].every(Number.isFinite)) return false;
     if (item.maxX <= item.minX || item.maxZ <= item.minZ) return false;
