@@ -120,3 +120,12 @@
 @media(prefers-reduced-transparency:reduce){
   .game-minimap{opacity:1;filter:none}
 }
+
+/* Clear, compact driving telemetry shared by touch and desktop controls. */
+.vehicle-speedometer{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);min-width:92px;display:grid;grid-template-columns:auto auto;align-items:baseline;justify-content:center;column-gap:5px;padding:9px 13px 8px;border:1px solid #ffffff55;border-radius:13px;background:linear-gradient(145deg,#14231fe8,#0a1513e8);box-shadow:0 6px 22px #0007;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);font-variant-numeric:tabular-nums;pointer-events:none}
+.vehicle-speedometer strong{font-size:25px;line-height:1;font-weight:850;letter-spacing:-.05em;color:#fff}
+.vehicle-speedometer span{font-size:8px;font-weight:900;letter-spacing:.1em;color:#e8bd70}
+.vehicle-speedometer small{grid-column:1/-1;margin-top:4px;text-align:center;font-size:8px;font-weight:900;letter-spacing:.18em;color:#b8c8bc}
+@media(max-width:799px){.vehicle-speedometer{bottom:14px;min-width:74px;padding:7px 9px 6px}.vehicle-speedometer strong{font-size:21px}}
+@media(max-width:390px){.vehicle-speedometer{bottom:12px;min-width:66px}.vehicle-speedometer strong{font-size:19px}}
+@media(max-height:500px){.vehicle-speedometer{bottom:8px;padding:5px 8px}.vehicle-speedometer strong{font-size:18px}}
