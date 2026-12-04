@@ -139,7 +139,7 @@ try {
         playerAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
       }
       if (response.url().includes("/models/supercar/v2/lod1.glb")) vehicleAssetStatus = response.status();
-      if (response.url().includes("meshopt_decoder.mjs") || response.url().includes("basis.wasm")) {
+      if (response.url().includes("meshopt_decoder.mjs") || response.url().toLowerCase().includes("basis")) {
         decoderStatuses.push({ url: response.url(), status: response.status() });
       }
     });
