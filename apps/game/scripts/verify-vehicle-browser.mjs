@@ -81,6 +81,17 @@ try {
     if (model.type !== "sports-car-3d" || model.meshes < 1 || !model.dimensions) {
       throw new Error(target.name + ": detailed vehicle model/mesh bounds failed: " + JSON.stringify(model));
     }
+    // Put the test character within the real taxi interaction radius.
+    // This changes only the localhost test hook, not normal gameplay spawns.
+    await page.evaluate(() => {
+      const data = document.documentElement.dataset;
+      const taxiX = Number(data.akwantuoTaxiX);
+      const taxiZ = Number(data.akwantuoTaxiZ);
+      if (!Number.isFinite(taxiX) || !Number.isFinite(taxiZ) || !window.__akwantuoTestHooks) {
+        throw new Error("Taxi spawn diagnostics or test movement hook are missing.");
+      }
+      window.__akwantuoTestHooks.movePlayerTo(taxiX - 2.4, taxiZ);
+    });
     await page.waitForFunction(() => {
       const button = document.querySelector("#interact");
       return button instanceof HTMLButtonElement && !button.hidden;
