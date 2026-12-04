@@ -587,6 +587,8 @@ async function boot() {
       document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
       document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
       document.documentElement.dataset.akwantuoInVehicle = String(inVehicle);
+      document.documentElement.dataset.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
+      document.documentElement.dataset.akwantuoAccelerating = String(vehicleInput.accelerate);
       document.documentElement.dataset.akwantuoRoadWetness = roadWetness.toFixed(3);
       document.documentElement.dataset.akwantuoWeatherRaining = String(worldClock % 7200 >= 6000);
     }
