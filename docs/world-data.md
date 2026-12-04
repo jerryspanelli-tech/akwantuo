@@ -715,3 +715,8 @@ The Osu Oxford Street local segment now terminates at its schematic intersection
 ### Labadi beach-road connection
 
 The Labadi local beach-road segment extends to its geometric intersection with the Teshie–Nungua connector at approximately `(3387.5, -2250)` in game-space coordinates. The join is registered as a planned local junction so the streamed road surfaces can meet. This is a schematic gameplay connection only; it does not represent a surveyed alignment or confirm a specific real-world access junction.
+
+
+### Makola market street termination
+
+The Makola market street now terminates at its calculated intersection with Ring Road Central, approximately (438, 80) in game-space coordinates. This removes the former 212-unit continuation beyond the arterial crossing, which had no authored onward connection. The existing makola-market-ring-road junction declaration remains the explicit at-grade join. This is a schematic gameplay connection, not a surveyed street alignment.
