@@ -171,12 +171,23 @@ try {
     }));
     const gas = await page.locator("#accelerate").boundingBox();
     if (!gas) throw new Error(target.name + ": accelerator control has no bounds");
+    await page.evaluate(() => {
+      const button = document.querySelector("#accelerate");
+      if (button) button.addEventListener("pointerdown", () => {
+        document.documentElement.dataset.akwantuoTestAcceleratorPointerDown = "true";
+      });
+    });
     await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
+    const gasHit = await page.evaluate(({ x, y }) => {
+      const element = document.elementFromPoint(x, y);
+      return { id: element?.id ?? "", tag: element?.tagName ?? "", pointerEvents: element ? getComputedStyle(element).pointerEvents : "" };
+    }, { x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 });
     await page.mouse.down();
     await page.waitForTimeout(700);
     const throttleDiagnostic = await page.evaluate(() => ({
       accelerating: document.documentElement.dataset.akwantuoAccelerating,
-      speed: Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0)
+      speed: Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0),
+      pointerDownSeen: document.documentElement.dataset.akwantuoTestAcceleratorPointerDown === "true"
     }));
     await page.waitForTimeout(900);
     await page.mouse.up();
@@ -186,7 +197,7 @@ try {
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
     }));
     if (throttleDiagnostic.accelerating !== "true" || throttleDiagnostic.speed <= 0) {
-      throw new Error(target.name + ": accelerator pointer did not register throttle input: " + JSON.stringify(throttleDiagnostic));
+      throw new Error(target.name + ": accelerator pointer did not register throttle input: " + JSON.stringify({ throttleDiagnostic, gasHit, gasBounds: gas }));
     }
     if (Math.hypot(vehicleEnd.x - vehicleStart.x, vehicleEnd.z - vehicleStart.z) < 0.05) {
       throw new Error(target.name + ": vehicle received throttle but did not move; start=" + JSON.stringify(vehicleStart) +
