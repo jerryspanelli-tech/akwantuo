@@ -11,7 +11,8 @@ function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
   material.diffuse = new Color(r, g, b);
   material.specular = new Color(0.035, 0.035, 0.035);
-  material.gloss = 8;
+  // PlayCanvas gloss is normalized to 0–1; most road markings and props are matte.
+  material.gloss = 0.22;
   material.update();
   return material;
 }
