@@ -187,7 +187,9 @@ try {
     const throttleDiagnostic = await page.evaluate(() => ({
       accelerating: document.documentElement.dataset.akwantuoAccelerating,
       speed: Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0),
-      pointerDownSeen: document.documentElement.dataset.akwantuoTestAcceleratorPointerDown === "true"
+      pointerDownSeen: document.documentElement.dataset.akwantuoTestAcceleratorPointerDown === "true",
+      lastEvent: document.documentElement.dataset.akwantuoAcceleratorLastEvent ?? "",
+      pressedClass: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
     }));
     await page.waitForTimeout(900);
     await page.mouse.up();
