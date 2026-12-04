@@ -94,6 +94,8 @@ for (const target of targets) {
     }
   });
 
+  const activate = locator => target.mobile ? locator.tap() : locator.click();
+
   try {
     // The public root must lead to the active PlayCanvas entry, not the retired UI.
     await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -133,15 +135,15 @@ for (const target of targets) {
     }
 
     // Test the full Greater Accra map, destination list and route feedback.
-    await page.locator("#map-toggle").tap();
+    await activate(page.locator("#map-toggle"));
     await page.locator("#world-map-panel").waitFor({ state: "visible" });
     const destinationCount = await page.locator("#map-destinations button").count();
     if (destinationCount < 10) {
       throw new Error(target.name + ": map destination list is unexpectedly short: " + destinationCount);
     }
-    await page.getByRole("button", { name: "LABADI", exact: true }).tap();
+    await activate(page.getByRole("button", { name: "LABADI", exact: true }));
     await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("LABADI"));
-    await page.locator("#map-close").tap();
+    await activate(page.locator("#map-close"));
     await page.locator("#world-map-panel").waitFor({ state: "hidden" });
 
     // Test touch movement on touch viewports and keyboard movement on desktop.
@@ -153,7 +155,7 @@ for (const target of targets) {
       await page.mouse.move(cx, cy);
       await page.mouse.down();
       await page.mouse.move(cx, cy - stick.height * 0.28, { steps: 5 });
-      await page.waitForTimeout(1100);
+      await page.waitForTimeout(500);
       await page.mouse.up();
     } else {
       await page.keyboard.down("KeyW");
@@ -181,7 +183,7 @@ for (const target of targets) {
     }
 
     // Local-only spawn places the player next to the drivable taxi.
-    await page.locator("#interact").tap();
+    await activate(page.locator("#interact"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
     await page.locator("#vehicle-controls").waitFor({ state: "visible" });
     const beforeDrive = await readDiagnostics(page);
@@ -207,7 +209,7 @@ for (const target of targets) {
     await page.mouse.move(sx + steering.width * 0.22, sy, { steps: 4 });
     await page.waitForTimeout(650);
     await page.mouse.up();
-    await page.locator("#exit").tap();
+    await activate(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
 
     // Rain is forced only on localhost by the test flag. Check that the weather
