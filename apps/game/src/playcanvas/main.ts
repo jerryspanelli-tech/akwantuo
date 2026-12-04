@@ -709,6 +709,7 @@ async function boot() {
       const activePosition = inVehicle ? vehicle.getPosition() : player.getPosition();
       document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
       document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
+      document.documentElement.dataset.akwantuoStreetLights = String(chunks.streetLights);
       document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
       document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
       document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
