@@ -40,6 +40,9 @@ const minimapContext = minimap?.getContext("2d") ?? null;
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+const isBrowserTest = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+const browserTestParams = new URLSearchParams(window.location.search);
 const showNotice = (message: string) => {
   if (!notice) return;
   notice.textContent = message;
@@ -58,6 +61,9 @@ const mat = (r: number, g: number, b: number) => {
 
 async function boot() {
   // The external sports-car GLB uses compressed geometry and textures.
+  // The player and vehicle GLBs may use compressed geometry/textures.
+  // The PlayCanvas device factory automatically falls back to WebGL 2 when
+  // WebGPU is unavailable (including older iPhones).
   meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs" });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
@@ -66,9 +72,17 @@ async function boot() {
     numWorkers: 1
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] });
-  // Conservative default for older iPhones. Desktop can use a higher cap.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6);
+  const device = await createGraphicsDevice(canvas, {
+    deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2],
+    powerPreference: isCoarsePointer ? "low-power" : "high-performance",
+    antialias: !isCoarsePointer
+  });
+  // Older iPhones have a small GPU memory budget. A 1x backing buffer and no
+  // MSAA avoid multiplying the already-large full-screen render target.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 1 : 1.5);
+  document.documentElement.dataset.akwantuoRenderer = device.deviceType;
+  document.documentElement.dataset.akwantuoWebGL2 = String(device.isWebGL2);
+  document.documentElement.dataset.akwantuoPixelRatio = String(device.maxPixelRatio);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -136,7 +150,12 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
   const player = new Entity("Player");
-  player.setPosition(world.spawn.x, 0, world.spawn.z);
+  const testVehicleSpawn = isBrowserTest && browserTestParams.get("akwantuoTestVehicle") === "1";
+  player.setPosition(
+    testVehicleSpawn ? world.taxiSpawn.x - 2.4 : world.spawn.x,
+    0,
+    testVehicleSpawn ? world.taxiSpawn.z + 0.5 : world.spawn.z
+  );
   app.root.addChild(player);
 
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
@@ -236,7 +255,7 @@ async function boot() {
   camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: true, shadowDistance: 70, shadowResolution: 512 });
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !isCoarsePointer, shadowDistance: 70, shadowResolution: 512 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
@@ -279,7 +298,7 @@ async function boot() {
   // during gameplay and the count stays bounded for mobile GPUs.
   const rainMaterial = mat(0.48, 0.66, 0.78);
   const rainDrops: Entity[] = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < (isCoarsePointer ? 12 : 24); i++) {
     const drop = new Entity("Accra tropical rain streak");
     drop.addComponent("render", { type: "box", material: rainMaterial, castShadows: false, receiveShadows: false });
     drop.setLocalScale(0.035, 1.05, 0.035);
@@ -554,7 +573,7 @@ async function boot() {
     if (event.code === "Space" && !event.repeat) requestJump();
   });
 
-  let elapsed = 0, mapElapsed = 0;
+  let elapsed = 0, mapElapsed = 0, diagnosticsElapsed = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   roadStreaming.setRoadWetness(roadWetness);
@@ -610,7 +629,7 @@ async function boot() {
     // Tropical showers cycle slowly: one 2-hour in-game weather cycle, with a
     // 20-minute shower window. Reuse 24 streaks around the active player.
     const weatherPhase = worldClock % 7200;
-    const raining = weatherPhase >= 6000;
+    const raining = (isBrowserTest && browserTestParams.get("akwantuoTestWeather") === "rain") || weatherPhase >= 6000;
     weatherMaterialElapsed += step;
     if (weatherMaterialElapsed >= 0.25) {
       const weatherStep = weatherMaterialElapsed;
@@ -825,6 +844,29 @@ async function boot() {
     if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
     if (healthFill) healthFill.style.width = "100%";
     if (healthValue) healthValue.textContent = "100";
+
+    diagnosticsElapsed += step;
+    if (diagnosticsElapsed >= 0.25) {
+      diagnosticsElapsed = 0;
+      const playerPosition = player.getPosition();
+      const vehiclePosition = vehicle.getPosition();
+      const chunks = roadStreaming.getStats();
+      const root = document.documentElement.dataset;
+      root.akwantuoPlayerX = playerPosition.x.toFixed(2);
+      root.akwantuoPlayerZ = playerPosition.z.toFixed(2);
+      root.akwantuoVehicleX = vehiclePosition.x.toFixed(2);
+      root.akwantuoVehicleZ = vehiclePosition.z.toFixed(2);
+      root.akwantuoInVehicle = String(inVehicle);
+      root.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
+      root.akwantuoWeather = raining ? "rain" : "dry";
+      root.akwantuoRoadWetness = roadWetness.toFixed(3);
+      root.akwantuoLoadedChunks = String(chunks.loadedChunks.length);
+      root.akwantuoPendingChunks = String(chunks.pendingChunks.length);
+      root.akwantuoChunkKeys = chunks.loadedChunks.join(",");
+      root.akwantuoCameraYaw = cameraYaw.toFixed(2);
+      const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+      if (memory) root.akwantuoJsHeapMb = (memory.usedJSHeapSize / 1048576).toFixed(1);
+    }
   });
 
   window.addEventListener("resize", () => app.resizeCanvas());
@@ -839,4 +881,5 @@ boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
   loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
+  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
 });
