@@ -123,7 +123,7 @@ export function createCompactMinimap(canvas: HTMLCanvasElement) {
 
     // Camera field-of-view points in the same direction as the third-person
     // camera yaw. The player marker remains tied to the actual player/vehicle.
-    const cameraAngle = -state.cameraYaw * Math.PI / 180;
+    const cameraAngle = state.cameraYaw * Math.PI / 180;
     context.save();
     context.translate(half, half);
     context.rotate(cameraAngle);
@@ -168,7 +168,7 @@ export function createCompactMinimap(canvas: HTMLCanvasElement) {
     // Small live camera-heading pip at the rim.
     context.save();
     context.translate(half, half);
-    context.rotate(-state.cameraYaw * Math.PI / 180);
+    context.rotate(state.cameraYaw * Math.PI / 180);
     context.beginPath();
     context.moveTo(0, -radius + 8);
     context.lineTo(-3, -radius + 14);
