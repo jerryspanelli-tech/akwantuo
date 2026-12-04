@@ -685,6 +685,8 @@ The local-street validator now checks intersections across all playable primary-
 
 The current register contains two unresolved motorway crossings and twelve planned local-road junctions. Some planned joins are shared endpoints; others are interior geometric intersections. Junction geometry remains stylised; the audit establishes consistency of authored game data, not real-world engineering correctness.
 
+The local-street catalogue also records intentional unconnected road termini in `GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI`. The current entries cover the Kaneshie market street, Arts Centre entrance spur, Jamestown and Osu Castle landmark approaches, Spintex commercial and warehouse access stubs, Tema community streets, the Achimota Taifa connector, the Nima–Mamobi connector and both ends of the Legon campus avenue. Each entry must match an actual first/last point of its named street, have a unique ID and include a reason. This is an explicit guard against automatically joining every visually isolated endpoint: some are access stubs or neighbourhood/campus termini, and uncertain motorway or local continuations must remain unresolved until better map evidence is available. The register is not a claim that every real-world street has been mapped.
+
 
 
 Landmark footprint safety: world creation validates the 12-entry footprint registry before building collision blockers. IDs must be unique, bounds finite and ordered, and each landmark centre must lie inside its registered bounds.
