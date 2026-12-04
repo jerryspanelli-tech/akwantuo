@@ -300,8 +300,10 @@ try {
     );
     await page.waitForTimeout(2600);
     await tap(page.locator("#jump"));
-    await page.waitForTimeout(600);
-    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, undefined, { timeout: 3000 });
+    await page.waitForFunction(() => {
+      const hooks = window.__akwantuoTestHooks;
+      return Boolean(hooks) && hooks.getPlayerY() > 0.1;
+    }, undefined, { timeout: 3000 });
     const afterMove = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
