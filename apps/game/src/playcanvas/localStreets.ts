@@ -87,6 +87,21 @@ export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI = [
 function hasValidIntentionalRoadTermini(): boolean {
   const ids = new Set<string>();
   const endpoints = new Set<string>();
+  const allRoads = [
+    ...GREATER_ACCRA_ROAD_PATHS.filter((path) => path.playableInFirstRelease).map((path) => ({
+      id: path.roadSegmentId, points: path.points
+    })),
+    ...GREATER_ACCRA_LOCAL_STREETS.map((street) => ({ id: street.name, points: street.points }))
+  ];
+  const distanceToSegment = (point: Point, a: Point, b: Point): number => {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const lengthSquared = dx * dx + dz * dz;
+    if (lengthSquared <= 1e-8) return Math.hypot(point.x - a.x, point.z - a.z);
+    const t = Math.max(0, Math.min(1,
+      ((point.x - a.x) * dx + (point.z - a.z) * dz) / lengthSquared
+    ));
+    return Math.hypot(point.x - (a.x + t * dx), point.z - (a.z + t * dz));
+  };
   for (const terminal of GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI) {
     const street = GREATER_ACCRA_LOCAL_STREETS.find((item) => item.name === terminal.roadId);
     if (!terminal.id.trim() || ids.has(terminal.id) || !terminal.reason.trim() || !street) return false;
@@ -98,6 +113,15 @@ function hasValidIntentionalRoadTermini(): boolean {
     const key = terminal.roadId + ":" + terminal.point.x + ":" + terminal.point.z;
     if (!isEndpoint || endpoints.has(key)) return false;
     endpoints.add(key);
+
+    // A declared dead end must not secretly sit on another playable road.
+    // Use a small centreline tolerance; nearby but unconnected roads remain valid.
+    for (const road of allRoads) {
+      if (road.id === terminal.roadId) continue;
+      for (let i = 0; i < road.points.length - 1; i++) {
+        if (distanceToSegment(terminal.point, road.points[i], road.points[i + 1]) <= 8) return false;
+      }
+    }
   }
   return true;
 }
