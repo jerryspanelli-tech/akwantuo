@@ -325,7 +325,6 @@ async function boot() {
   const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
   vehicle.addChild(vehicleVisualPivot);
-  let vehicleVisual: Entity | null = null;
   let vehicleBodyRoll = 0;
   let vehicleBodyPitch = 0;
   // Do not show box/cylinder stand-ins: the drivable vehicle visual is the imported sports-car GLB.
@@ -370,7 +369,6 @@ async function boot() {
     const sportsCar = container.instantiateRenderEntity({ castShadows: true });
     sportsCar.name = "Detailed pearl-orange mid-engine sports car";
     sportsCar.enabled = true;
-    vehicleVisual = sportsCar;
     vehicleVisualPivot.addChild(sportsCar);
     sportsCar.syncHierarchy();
 
