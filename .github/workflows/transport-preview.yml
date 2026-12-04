@@ -59,6 +59,7 @@ on:
       - "apps/game/src/world/roadNavigation.ts"
       - "apps/game/src/vehicles/passengerCamera.ts"
       - "apps/game/scripts/verify-transport-browser.mjs"
+      - "apps/game/scripts/verify-playcanvas-browser.mjs"
       - "apps/game/src/world/publicTransportOperations.ts"
       - "apps/game/src/world/publicTransportRoutes.ts"
       - "apps/game/station-preview.css"
@@ -115,7 +116,7 @@ jobs:
       - name: Verify main game transport startup on desktop and mobile
         run: |
           mkdir -p artifacts
-          node apps/game/scripts/verify-transport-browser.mjs
+          node apps/game/scripts/verify-playcanvas-browser.mjs
       - name: Verify Greater Accra road-network map preview
         run: node apps/game/scripts/verify-greater-accra-map.mjs
       - name: Capture transport preview screenshot
