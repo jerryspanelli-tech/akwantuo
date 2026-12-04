@@ -59,7 +59,13 @@ const mat = (r: number, g: number, b: number) => {
 };
 
 async function boot() {
-  // The external sports-car GLB uses compressed geometry and textures.
+  // Resolve device capabilities before configuring worker counts. Keeping the
+  // coarse-pointer check ahead of decoder initialization avoids a temporal
+  // dead-zone ReferenceError on every device.
+  const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+  // The external sports-car GLB uses Meshopt-compressed geometry.
   meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs", numWorkers: coarsePointer ? 1 : 2 });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
@@ -72,9 +78,6 @@ async function boot() {
   // Older iPhones (including iPhone 8 / iOS 16) do not expose WebGPU. Prefer
   // the broadly supported WebGL2 path on Apple touch devices rather than
   // attempting an unsupported WebGPU adapter first.
-  const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
   const requestedDeviceTypes = appleTouchDevice
     ? [DEVICETYPE_WEBGL2]
     : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2];
