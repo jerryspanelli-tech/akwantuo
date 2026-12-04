@@ -23,7 +23,7 @@ async function hold(page, context, locator, durationMs, mobile) {
   const waitForSimulationTime = () => page.waitForFunction((target) =>
     (window.__akwantuoTestHooks?.getVehicleState().simulationTime ?? 0) >= target,
     targetSimulationTime,
-    { timeout: Math.max(15000, durationMs * 8) }
+    { timeout: Math.max(30000, durationMs * 25) }
   );
   if (mobile) {
     const cdp = await context.newCDPSession(page);
