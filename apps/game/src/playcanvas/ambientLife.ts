@@ -176,6 +176,9 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return { root, route, segment: 0, progress: 0, speed, leftLeg, rightLeg, leftArm, rightArm, phase };
   }
 
+  document.documentElement.dataset.akwantuoTrafficVehicles = String(traffic.length);
+  document.documentElement.dataset.akwantuoPedestrians = "6";
+
   const walkers: Walker[] = [
     createWalker("Osu pedestrian 01", { x: 1020, z: -1432 }, [{ x: 1020, z: -1432 }, { x: 1330, z: -1432 }, { x: 1020, z: -1432 }], 0.78, materials.skin1, materials.shirt1, materials.trousers, 0.2),
     createWalker("Osu pedestrian 02", { x: 1320, z: -1468 }, [{ x: 1320, z: -1468 }, { x: 1000, z: -1468 }, { x: 1320, z: -1468 }], 0.72, materials.skin2, materials.shirt2, materials.skirt, 1.2),
