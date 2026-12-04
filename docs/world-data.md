@@ -724,4 +724,4 @@ The Makola market street now terminates at its calculated intersection with Ring
 
 ### Labone neighbourhood connection
 
-The Labone neighbourhood street begins at the authored La Beach Road alignment vertex `(1850, -1650)`. This shared endpoint is now explicitly registered as `labone-la-beach-road`, allowing the streamed road surfaces and crossing validator to treat it as a planned at-grade connection rather than an unregistered crossing. The connection is schematic game-space geometry, not a surveyed junction or verified driveway location.
+The Labone neighbourhood street begins at the authored La Beach Road alignment vertex `(1850, -1650)` and now continues south-east to meet the same arterial at its `(2750, -2100)` endpoint. This creates a connected local loop back to La Beach Road rather than leaving the Labone street as a dead end. The northern shared endpoint is explicitly registered as `labone-la-beach-road`; the southern shared endpoint is recognised by the shared-endpoint crossing check. These are schematic game-space connections, not surveyed junctions or verified driveway locations.
