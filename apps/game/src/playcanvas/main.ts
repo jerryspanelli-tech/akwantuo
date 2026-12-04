@@ -72,13 +72,7 @@ async function boot() {
     wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
     fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
     numWorkers: 1,
-    lazyInit: true,
-    // The vehicle's alpha-bearing Basis maps were transcoded to ASTC by the
-    // default priority. Prefer ETC2 first: it is core in WebGL2 and avoids
-    // SwiftShader/older-driver ASTC rendering artifacts while retaining ASTC
-    // as a fallback on devices that do not expose ETC2.
-    rgbPriority: ["etc2", "etc1", "astc", "dxt", "pvr", "atc"],
-    rgbaPriority: ["etc2", "astc", "dxt", "pvr", "atc"]
+    lazyInit: true
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
   // Older iPhones (including iPhone 8 / iOS 16) do not expose WebGPU. Prefer
