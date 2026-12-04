@@ -260,7 +260,9 @@ async function boot() {
     markPlayerUnavailable("The GLB request or container parse failed.", loadError);
   });
   const camera = new Entity("Third person camera");
-  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 60, farClip: 280, toneMapping: TONEMAP_ACES2, gammaCorrection: GAMMA_SRGB, exposure: 1.05 });
+  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 60, farClip: 280, toneMapping: TONEMAP_ACES2, gammaCorrection: GAMMA_SRGB });
+  // Exposure is a Scene setting in PlayCanvas 2.24, not a CameraComponent option.
+  app.scene.exposure = 1.05;
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
   sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
