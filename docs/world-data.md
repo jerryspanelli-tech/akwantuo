@@ -705,3 +705,8 @@ The local-street network validator now applies a segment-versus-expanded-footpri
 
 
 The Adenta community connector now terminates at the east end of Madina commercial street, creating an explicit local-street junction rather than leaving the connector's final segment isolated. The junction is registered as `madina-adenta-community-link` so the crossing audit and streamed junction-pad generation both recognise the connection.
+
+
+### Osu Oxford Street connection
+
+The Osu Oxford Street local segment now terminates at its schematic intersection with the La Beach Road alignment (approximately `1783.3, -1600` in game-space coordinates). This is registered as a planned local-to-urban-road junction so the streamed road surface can close the join. It is a gameplay layout connection, not a surveyed street centreline or confirmed real-world junction location.
