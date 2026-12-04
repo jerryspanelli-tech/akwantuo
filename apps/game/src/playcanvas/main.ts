@@ -40,6 +40,8 @@ const minimapContext = minimap?.getContext("2d") ?? null;
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const isBrowserTest = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+const browserTestParams = new URLSearchParams(window.location.search);
 const showNotice = (message: string) => {
   if (!notice) return;
   notice.textContent = message;
@@ -57,18 +59,41 @@ const mat = (r: number, g: number, b: number) => {
 };
 
 async function boot() {
-  // The external sports-car GLB uses compressed geometry and textures.
-  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs" });
+  // Resolve device capabilities before configuring worker counts. Keeping the
+  // coarse-pointer check ahead of decoder initialization avoids a temporal
+  // dead-zone ReferenceError on every device.
+  const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+  // The external sports-car GLB uses Meshopt-compressed geometry.
+  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs", numWorkers: coarsePointer ? 1 : 2 });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
     wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
     fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
-    numWorkers: 1
+    numWorkers: 1,
+    lazyInit: true
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] });
-  // Conservative default for older iPhones. Desktop can use a higher cap.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6);
+  // Older iPhones (including iPhone 8 / iOS 16) do not expose WebGPU. Prefer
+  // the broadly supported WebGL2 path on Apple touch devices rather than
+  // attempting an unsupported WebGPU adapter first.
+  const requestedDeviceTypes = appleTouchDevice
+    ? [DEVICETYPE_WEBGL2]
+    : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2];
+  const device = await createGraphicsDevice(canvas, {
+    deviceTypes: requestedDeviceTypes,
+    powerPreference: coarsePointer ? "low-power" : "high-performance",
+    antialias: !coarsePointer
+  });
+  // Keep render-target memory and fill-rate conservative on mobile. A 1x
+  // backing buffer is materially lighter on older 2x/3x-density iPhones.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1 : 1.5);
+  document.documentElement.dataset.akwantuoRenderer = device.constructor?.name ?? "unknown";
+  document.documentElement.dataset.akwantuoRequestedRenderer = appleTouchDevice ? "webgl2" : "webgpu-webgl2-fallback";
+  document.documentElement.dataset.akwantuoPixelRatioCap = String(device.maxPixelRatio);
+  document.documentElement.dataset.akwantuoDeviceType = device.deviceType;
+  document.documentElement.dataset.akwantuoIsWebGL2 = String(device.isWebGL2);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -236,7 +261,7 @@ async function boot() {
   camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: true, shadowDistance: 70, shadowResolution: 512 });
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: 512 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
@@ -279,7 +304,7 @@ async function boot() {
   // during gameplay and the count stays bounded for mobile GPUs.
   const rainMaterial = mat(0.48, 0.66, 0.78);
   const rainDrops: Entity[] = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < (coarsePointer ? 12 : 24); i++) {
     const drop = new Entity("Accra tropical rain streak");
     drop.addComponent("render", { type: "box", material: rainMaterial, castShadows: false, receiveShadows: false });
     drop.setLocalScale(0.035, 1.05, 0.035);
@@ -361,6 +386,34 @@ async function boot() {
       throw new Error("Sports car GLB contains no visible render meshes.");
     }
 
+    if (isBrowserTest) {
+      // Test-only inspection: ensure the external GLB retains its imported
+      // material maps and record their GPU formats without production overhead.
+      const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+      const textureInfo = (texture: any) => texture ? {
+        name: texture.name ?? "",
+        width: texture.width ?? null,
+        height: texture.height ?? null,
+        format: texture.format ?? null,
+        type: texture.type ?? null,
+        compressed: texture.compressed ?? null,
+        mipmaps: texture.mipmaps?.length ?? null
+      } : null;
+      const materialDiagnostics = importedMaterials.map((material: any) => ({
+        name: material.name ?? "unnamed",
+        diffuse: [material.diffuse?.r ?? null, material.diffuse?.g ?? null, material.diffuse?.b ?? null],
+        diffuseMap: textureInfo(material.diffuseMap),
+        normalMap: textureInfo(material.normalMap),
+        metalnessMap: textureInfo(material.metalnessMap),
+        specularMap: textureInfo(material.specularMap),
+        opacityMap: textureInfo(material.opacityMap),
+        emissiveMap: textureInfo(material.emissiveMap),
+        opacity: material.opacity ?? null
+      }));
+      document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
+      console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
+    }
+
     // Mesh AABBs are measured after hierarchy sync. Center the model over the
     // vehicle controller and lift/lower it by its actual lowest mesh point.
     let minX = Number.POSITIVE_INFINITY, maxX = Number.NEGATIVE_INFINITY;
@@ -406,16 +459,30 @@ async function boot() {
   const vehicleInput = { accelerate: false, reverse: false };
   const bindHold = (button: HTMLButtonElement | null, key: keyof typeof vehicleInput) => {
     if (!button) return;
-    const release = (event: PointerEvent) => { event.preventDefault(); vehicleInput[key] = false; button.classList.remove("pressed"); };
+    const diagnosticKey = key === "accelerate" ? "akwantuoAcceleratorLastEvent" : "akwantuoReverseLastEvent";
+    const release = (event: PointerEvent) => {
+      event.preventDefault();
+      vehicleInput[key] = false;
+      button.classList.remove("pressed");
+      document.documentElement.dataset[diagnosticKey] = event.type;
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
+    };
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       vehicleInput[key] = true;
       button.classList.add("pressed");
+      document.documentElement.dataset[diagnosticKey] = "pointerdown";
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "true";
       button.setPointerCapture(event.pointerId);
     });
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
-    button.addEventListener("lostpointercapture", () => { vehicleInput[key] = false; button.classList.remove("pressed"); });
+    button.addEventListener("lostpointercapture", () => {
+      vehicleInput[key] = false;
+      button.classList.remove("pressed");
+      document.documentElement.dataset[diagnosticKey] = "lostpointercapture";
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
+    });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   };
   bindHold(accelerateButton, "accelerate");
@@ -478,9 +545,41 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
-  canvas.addEventListener("pointerdown", (event) => { dragPointer = event.pointerId; lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointermove", (event) => { if (dragPointer !== event.pointerId) return; cameraYaw -= (event.clientX - lastX) * 0.22; cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30); lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
+  document.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("button,.stick,.vehicle-stick,.map-toggle,.world-map-panel")) return;
+    dragPointer = event.pointerId;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    document.documentElement.dataset.akwantuoCameraDragActive = "true";
+    document.documentElement.dataset.akwantuoCameraPointerDown = `${event.pointerId}:${event.pointerType}:${target === canvas}`;
+  }, true);
+  const updateCameraDrag = (event: PointerEvent) => {
+    if (dragPointer !== event.pointerId) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    cameraYaw -= dx * 0.22;
+    cameraPitch = clamp(cameraPitch + dy * 0.12, -2, 30);
+    lastX = event.clientX;
+    lastY = event.clientY;
+    // Publish immediately so input diagnostics do not wait for the next
+    // throttled world telemetry tick.
+    document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
+    document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
+    document.documentElement.dataset.akwantuoCameraPointerMove = `${event.pointerId}:${dx.toFixed(1)}:${dy.toFixed(1)}`;
+  };
+  canvas.addEventListener("pointermove", updateCameraDrag);
+  window.addEventListener("pointermove", updateCameraDrag);
+  const finishCameraDrag = (event: PointerEvent) => {
+    if (dragPointer !== event.pointerId) return;
+    dragPointer = null;
+    document.documentElement.dataset.akwantuoCameraDragActive = "false";
+  };
+  document.addEventListener("pointerup", finishCameraDrag);
+  document.addEventListener("pointercancel", finishCameraDrag);
+  window.addEventListener("pointerup", finishCameraDrag);
+  window.addEventListener("pointercancel", finishCameraDrag);
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
@@ -557,11 +656,36 @@ async function boot() {
   let elapsed = 0, mapElapsed = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
+  let diagnosticElapsed = 0;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    diagnosticElapsed += dt;
+    if (diagnosticElapsed >= 0.5) {
+      diagnosticElapsed = 0;
+      const chunks = roadStreaming.getDebugState();
+      const activePosition = inVehicle ? vehicle.getPosition() : player.getPosition();
+      document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
+      document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
+      document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
+      document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
+      document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
+      document.documentElement.dataset.akwantuoPlayerY = activePosition.y.toFixed(2);
+      const vehiclePosition = vehicle.getPosition();
+      document.documentElement.dataset.akwantuoVehicleX = vehiclePosition.x.toFixed(2);
+      document.documentElement.dataset.akwantuoVehicleZ = vehiclePosition.z.toFixed(2);
+      document.documentElement.dataset.akwantuoVehicleYaw = vehicleYaw.toFixed(3);
+      document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
+      document.documentElement.dataset.akwantuoInVehicle = String(inVehicle);
+      document.documentElement.dataset.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
+      document.documentElement.dataset.akwantuoAccelerating = String(vehicleInput.accelerate);
+      document.documentElement.dataset.akwantuoRoadWetness = roadWetness.toFixed(3);
+      document.documentElement.dataset.akwantuoWeatherRaining = String(
+        (isBrowserTest && browserTestParams.get("akwantuoTestWeather") === "rain") || worldClock % 7200 >= 6000
+      );
+    }
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
@@ -610,7 +734,7 @@ async function boot() {
     // Tropical showers cycle slowly: one 2-hour in-game weather cycle, with a
     // 20-minute shower window. Reuse 24 streaks around the active player.
     const weatherPhase = worldClock % 7200;
-    const raining = weatherPhase >= 6000;
+    const raining = (isBrowserTest && browserTestParams.get("akwantuoTestWeather") === "rain") || weatherPhase >= 6000;
     weatherMaterialElapsed += step;
     if (weatherMaterialElapsed >= 0.25) {
       const weatherStep = weatherMaterialElapsed;
@@ -827,10 +951,31 @@ async function boot() {
     if (healthValue) healthValue.textContent = "100";
   });
 
+  if (isBrowserTest) {
+    (window as Window & {
+      __akwantuoTestHooks?: {
+        movePlayerTo: (x: number, z: number) => void;
+        getPlayerY: () => number;
+        getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
+        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number };
+      };
+    }).__akwantuoTestHooks = {
+      movePlayerTo: (x, z) => {
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+        player.setPosition(x, 0, z);
+        roadStreaming.update({ x, z });
+      },
+      getPlayerY: () => player.getPosition().y,
+      getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed })
+    };
+  }
   window.addEventListener("resize", () => app.resizeCanvas());
   if (status) status.textContent = "GREATER ACCRA · GHANA";
   loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
   window.setTimeout(() => loading?.classList.add("done"), 400);
+  document.documentElement.dataset.akwantuoTaxiX = String(world.taxiSpawn.x);
+  document.documentElement.dataset.akwantuoTaxiZ = String(world.taxiSpawn.z);
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
@@ -839,4 +984,5 @@ boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
   loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
+  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
 });
