@@ -104,14 +104,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
   for (const path of GREATER_ACCRA_ROAD_PATHS) {
     if (!path.playableInFirstRelease) continue;
-    const motorway = /^(n1|n4|n6)-/.test(roadSegmentId);
-    const width = roadWidth(roadSegmentId);
+    const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
+    const width = roadWidth(path.roadSegmentId);
     const points = smoothRoadCentreline(path.points);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
-      const segment = { roadSegmentId: roadSegmentId, motorway, width, a, b };
+      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
