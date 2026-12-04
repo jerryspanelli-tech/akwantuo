@@ -62,6 +62,46 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
   { id: "labone-la-beach-road", roadIds: ["la-beach-road", "Labone neighbourhood street"], point: { x: 1850, z: -1650 } }
 ] as const;
 
+/**
+ * Authored road ends that are intentionally not connected to another street.
+ * These are landmark, market, campus or neighbourhood access termini in the
+ * compressed game-space layout, not claims about surveyed real-world roads.
+ * Registering them prevents a future endpoint cleanup from blindly extending
+ * a road through a landmark or across a controlled-access arterial.
+ */
+export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI = [
+  { id: "kaneshie-market-terminus", roadId: "Kaneshie market street", point: { x: -2200, z: -470 }, reason: "Neighbourhood market-street terminus; no verified continuation authored." },
+  { id: "arts-centre-entrance-terminus", roadId: "Accra Arts Centre entrance spur", point: { x: -1250, z: 322 }, reason: "Short access spur stops outside the market footprint; not a surveyed driveway." },
+  { id: "jamestown-lighthouse-terminus", roadId: "Jamestown coastal connector", point: { x: -2258, z: -1850 }, reason: "Coastal landmark approach terminates near the lighthouse area." },
+  { id: "osu-castle-approach-terminus", roadId: "Osu Castle seafront approach", point: { x: 1185, z: -2030 }, reason: "Landmark access approach ends outside the castle footprint." },
+  { id: "spintex-commercial-terminus", roadId: "Spintex commercial street", point: { x: 6200, z: -1450 }, reason: "Local commercial-street end; no verified safe connection across the arterial." },
+  { id: "spintex-warehouse-terminus", roadId: "Spintex warehouse access", point: { x: 6800, z: -1000 }, reason: "Warehouse access stub; no verified junction to the primary corridor." },
+  { id: "tema-community-street-terminus", roadId: "Tema community street", point: { x: 9500, z: -1100 }, reason: "Community street terminus pending verified neighbourhood continuation." },
+  { id: "tema-community-inner-terminus", roadId: "Tema community inner road", point: { x: 10000, z: -250 }, reason: "Inner-road neighbourhood terminus pending verified continuation." },
+  { id: "achimota-taifa-terminus", roadId: "Achimota Taifa connector", point: { x: -500, z: 2850 }, reason: "Northern community connector terminus; no verified next street segment." },
+  { id: "legon-campus-avenue-north-terminus", roadId: "Legon campus avenue", point: { x: 3560, z: 3550 }, reason: "Campus avenue endpoint; do not extend beyond the authored campus area without a verified campus layout." },
+  { id: "legon-campus-avenue-east-terminus", roadId: "Legon campus avenue", point: { x: 3900, z: 3100 }, reason: "Campus avenue endpoint; its connection to the access road is intentionally explicit at the opposite end." },
+  { id: "nima-mamobi-terminus", roadId: "Nima Mamobi connector", point: { x: -1250, z: 1350 }, reason: "Neighbourhood connector terminus; no verified street continuation." }
+] as const;
+
+function hasValidIntentionalRoadTermini(): boolean {
+  const ids = new Set<string>();
+  const endpoints = new Set<string>();
+  for (const terminal of GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI) {
+    const street = GREATER_ACCRA_LOCAL_STREETS.find((item) => item.name === terminal.roadId);
+    if (!terminal.id.trim() || ids.has(terminal.id) || !terminal.reason.trim() || !street) return false;
+    ids.add(terminal.id);
+    const first = street.points[0], last = street.points[street.points.length - 1];
+    const isEndpoint = [first, last].some((point) =>
+      Math.hypot(point.x - terminal.point.x, point.z - terminal.point.z) <= 0.01
+    );
+    const key = terminal.roadId + ":" + terminal.point.x + ":" + terminal.point.z;
+    if (!isEndpoint || endpoints.has(key)) return false;
+    endpoints.add(key);
+  }
+  return true;
+}
+
 function hasValidRoadCrossingAudit(): boolean {
   type Line = { id: string; points: readonly Point[] };
   const lines: Line[] = [
