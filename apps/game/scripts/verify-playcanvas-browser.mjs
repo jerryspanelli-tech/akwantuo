@@ -415,15 +415,15 @@ try {
       { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 }
     );
     await page.waitForTimeout(650);
-    const vehicleStateAfter = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    const vehicleDiagnostics = await page.evaluate(() => ({
+      state: window.__akwantuoTestHooks?.getVehicleState() ?? null,
+      pointerDown: document.documentElement.dataset.akwantuoTestSteeringPointerDown ?? "false"
+    }));
+    const vehicleStateAfter = vehicleDiagnostics.state;
     const vehicleYawAfter = vehicleStateAfter?.yaw ?? 0;
     if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
       throw new Error(target.name + ": vehicle steering input did not change its heading: " +
-        JSON.stringify({
-          before: vehicleYawBefore,
-          after: vehicleStateAfter,
-          pointerDown: document.documentElement?.dataset?.akwantuoTestSteeringPointerDown ?? "false"
-        }));
+        JSON.stringify({ before: vehicleYawBefore, ...vehicleDiagnostics }));
     }
     await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
