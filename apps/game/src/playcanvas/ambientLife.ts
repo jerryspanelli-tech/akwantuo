@@ -20,6 +20,8 @@ type TrafficUnit = {
   progress: number;
   speed: number;
   lane: number;
+  signalStop?: Point;
+  signalOffset: number;
 };
 
 export function createAmbientLife(app: AppBase): (container: any) => void {
@@ -119,14 +121,14 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     { x: 1250, z: -350 }, { x: 750, z: -50 }, { x: 150, z: 200 }
   ];
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2 },
-    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3 },
-    { root: createVehicle("N4 private saloon", materials.silver, 1.9, 4.2, 1.4), route: n4Road, segment: 1, progress: 0.2, speed: 9.2, lane: -2.2 },
-    { root: createVehicle("Spintex delivery pickup", materials.blue, 2, 4.8, 1.65), route: spintexRoad, segment: 2, progress: 0.62, speed: 8.1, lane: -2.2 },
-    { root: createVehicle("Achimota Ofankor taxi", materials.taxi, 1.9, 4.1, 1.45), route: n6Road, segment: 0, progress: 0.55, speed: 8.8, lane: -2.1 },
-    { root: createVehicle("Madina Adenta trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n4Road.slice().reverse(), segment: 4, progress: 0.3, speed: 7.2, lane: 2.25 },
-    { root: createVehicle("Circle to Osu saloon", materials.silver, 1.9, 4.2, 1.4), route: centralRoad, segment: 1, progress: 0.7, speed: 7.8, lane: -2.15 },
-    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2 }
+    { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2, signalStop: { x: -520, z: 427 }, signalOffset: 0 },
+    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3, signalStop: { x: -350, z: 417 }, signalOffset: 16 },
+    { root: createVehicle("N4 private saloon", materials.silver, 1.9, 4.2, 1.4), route: n4Road, segment: 1, progress: 0.2, speed: 9.2, lane: -2.2, signalStop: { x: 4920, z: 1740 }, signalOffset: 4 },
+    { root: createVehicle("Spintex delivery pickup", materials.blue, 2, 4.8, 1.65), route: spintexRoad, segment: 2, progress: 0.62, speed: 8.1, lane: -2.2, signalStop: { x: 5530, z: -1040 }, signalOffset: 8 },
+    { root: createVehicle("Achimota Ofankor taxi", materials.taxi, 1.9, 4.1, 1.45), route: n6Road, segment: 0, progress: 0.55, speed: 8.8, lane: -2.1, signalStop: { x: -2120, z: 3820 }, signalOffset: 12 },
+    { root: createVehicle("Madina Adenta trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n4Road.slice().reverse(), segment: 4, progress: 0.3, speed: 7.2, lane: 2.25, signalStop: { x: 5080, z: 1760 }, signalOffset: 20 },
+    { root: createVehicle("Circle to Osu saloon", materials.silver, 1.9, 4.2, 1.4), route: centralRoad, segment: 1, progress: 0.7, speed: 7.8, lane: -2.15, signalStop: { x: 1190, z: -320 }, signalOffset: 24 },
+    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2, signalStop: { x: 5700, z: -1260 }, signalOffset: 28 }
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -176,6 +178,26 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return { root, route, segment: 0, progress: 0, speed, leftLeg, rightLeg, leftArm, rightArm, phase };
   }
 
+  type SignalVisual = { red: Entity; amber: Entity; green: Entity; offset: number };
+  const signals: SignalVisual[] = [];
+  const createSignal = (name: string, x: number, z: number, offset: number) => {
+    const root = new Entity(name + " traffic signal");
+    app.root.addChild(root);
+    part(root, name + " signal mast", "box", materials.black, [0, 4.2, 0], [0.18, 8.4, 0.18]);
+    part(root, name + " signal head", "box", materials.black, [0, 7.8, 0.25], [0.8, 1.9, 0.55]);
+    const red = part(root, name + " red lamp", "sphere", materials.red, [0, 8.35, 0.55], [0.34, 0.34, 0.18]);
+    const amber = part(root, name + " amber lamp", "sphere", materials.trotroStripe, [0, 7.8, 0.55], [0.34, 0.34, 0.18]);
+    const green = part(root, name + " green lamp", "sphere", materials.green, [0, 7.25, 0.55], [0.34, 0.34, 0.18]);
+    root.setPosition(x, 0, z);
+    signals.push({ red, amber, green, offset });
+  };
+  createSignal("Circle", -450, 450, 0);
+  createSignal("37 Ridge", 1250, -350, 6);
+  createSignal("Tetteh Quarshie", 3650, 1750, 12);
+  createSignal("Madina", 5000, 1750, 18);
+  createSignal("Spintex", 5600, -1150, 24);
+  createSignal("Osu", 1450, -1350, 30);
+  document.documentElement.dataset.akwantuoTrafficSignals = String(signals.length);
   document.documentElement.dataset.akwantuoTrafficVehicles = String(traffic.length);
   document.documentElement.dataset.akwantuoPedestrians = "6";
 
@@ -239,13 +261,32 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
+    for (const signal of signals) {
+      const phase = (clock + signal.offset) % 32;
+      signal.red.enabled = phase >= 18;
+      signal.amber.enabled = phase >= 14 && phase < 18;
+      signal.green.enabled = phase < 14;
+    }
     for (const unit of traffic) {
       const a = unit.route[unit.segment];
       const b = unit.route[(unit.segment + 1) % unit.route.length];
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const length = Math.max(1, Math.hypot(dx, dz));
-      unit.progress += (unit.speed * step) / length;
+      const currentX = a.x + dx * unit.progress + (dz / length) * unit.lane;
+      const currentZ = a.z + dz * unit.progress + (-dx / length) * unit.lane;
+      let trafficSpeed = unit.speed;
+      if (unit.signalStop) {
+        const ahead = (unit.signalStop.x - currentX) * (dx / length) +
+          (unit.signalStop.z - currentZ) * (dz / length);
+        const crossTrack = Math.abs((unit.signalStop.x - currentX) * (-dz / length) +
+          (unit.signalStop.z - currentZ) * (dx / length));
+        const signalPhase = (clock + unit.signalOffset) % 32;
+        if (ahead >= 0 && ahead < 42 && crossTrack < 8 && signalPhase >= 14) {
+          trafficSpeed = Math.min(trafficSpeed, Math.max(0, (ahead - 7) * 0.72));
+        }
+      }
+      unit.progress += (trafficSpeed * step) / length;
       if (unit.progress >= 1) {
         unit.progress -= 1;
         unit.segment = (unit.segment + 1) % unit.route.length;
