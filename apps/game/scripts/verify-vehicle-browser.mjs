@@ -29,18 +29,16 @@ async function hold(page, context, locator, durationMs, mobile) {
     await cdp.detach();
     return heldState;
   } else {
-    // Dispatch a stable primary-pointer hold directly at the visible control.
-    // Playwright's mouse helper can synthesize an early release when Chromium
-    // changes focus during WebGL rendering; a fixed pointer ID lets this test
-    // measure the full hold interval and then exercise the window-level release.
-    await page.evaluate(({ x, y }) => {
-      const button = document.querySelector("#accelerate");
-      if (!(button instanceof HTMLButtonElement)) throw new Error("Accelerator button is missing.");
-      button.dispatchEvent(new PointerEvent("pointerdown", {
-        bubbles: true, cancelable: true, pointerId: 77, pointerType: "mouse",
-        isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y
-      }));
-    }, point);
+    // Use Chromium's input pipeline rather than dispatching a synthetic DOM
+    // PointerEvent. This exercises the same trusted pointer lifecycle as a
+    // real mouse hold and keeps the pedal down for the entire measurement.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved", x: point.x, y: point.y, button: "none", buttons: 0
+    });
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mousePressed", x: point.x, y: point.y, button: "left", buttons: 1, clickCount: 1
+    });
     await page.waitForTimeout(durationMs);
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
@@ -48,12 +46,10 @@ async function hold(page, context, locator, durationMs, mobile) {
       pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false,
       lastEvent: document.documentElement.dataset.akwantuoAcceleratorLastEvent ?? ""
     }));
-    await page.evaluate(({ x, y }) => {
-      window.dispatchEvent(new PointerEvent("pointerup", {
-        bubbles: true, pointerId: 77, pointerType: "mouse",
-        isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y
-      }));
-    }, point);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", x: point.x, y: point.y, button: "left", buttons: 0, clickCount: 1
+    });
+    await cdp.detach();
     return heldState;
   }
 }
