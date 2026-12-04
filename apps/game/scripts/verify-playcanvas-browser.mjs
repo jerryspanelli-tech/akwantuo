@@ -326,9 +326,10 @@ try {
       const element = document.elementFromPoint(x, y);
       return { id: element?.id ?? "", tag: element?.tagName ?? "", pointerEvents: element ? getComputedStyle(element).pointerEvents : "" };
     }, gasPoint);
+    let gasTouchSession = null;
     if (target.isMobile) {
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: gasPoint.x, y: gasPoint.y, id: 2 }] });
+      gasTouchSession = await context.newCDPSession(page);
+      await gasTouchSession.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: gasPoint.x, y: gasPoint.y, id: 2 }] });
     } else {
       await page.mouse.move(gasPoint.x, gasPoint.y);
       await page.mouse.down();
@@ -349,10 +350,9 @@ try {
       pressedClass: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
     }));
     await page.waitForTimeout(900);
-    if (target.isMobile) {
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await cdp.detach();
+    if (gasTouchSession) {
+      await gasTouchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await gasTouchSession.detach();
     } else {
       await page.mouse.up();
     }
