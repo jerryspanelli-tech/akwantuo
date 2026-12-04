@@ -231,10 +231,14 @@ export function isGreaterAccraMapLayoutValid(): boolean {
     return !!from && !!to &&
       first.x === from.x && first.z === from.z &&
       last.x === to.x && last.z === to.z &&
-      path.points.every((point) =>
+      path.points.every((point, index) =>
         Number.isFinite(point.x) && Number.isFinite(point.z) &&
         point.x >= GREATER_ACCRA_MAP_EXTENT.minX && point.x <= GREATER_ACCRA_MAP_EXTENT.maxX &&
-        point.z >= GREATER_ACCRA_MAP_EXTENT.minZ && point.z <= GREATER_ACCRA_MAP_EXTENT.maxZ
+        point.z >= GREATER_ACCRA_MAP_EXTENT.minZ && point.z <= GREATER_ACCRA_MAP_EXTENT.maxZ &&
+        (index === 0 || Math.hypot(
+          point.x - path.points[index - 1].x,
+          point.z - path.points[index - 1].z
+        ) >= 2)
       ) &&
       path.playableInFirstRelease === !segment.futureExpansion;
   });
