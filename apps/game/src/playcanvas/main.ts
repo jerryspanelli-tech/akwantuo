@@ -322,7 +322,12 @@ async function boot() {
   // collision footprint, enter/exit and camera remain unchanged.
   const vehicle = new Entity("AKWANTUO Sports Car");
   const vehiclePlaceholder = new Entity("Sports car loading fallback");
+  const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
+  vehicle.addChild(vehicleVisualPivot);
+  let vehicleVisual: Entity | null = null;
+  let vehicleBodyRoll = 0;
+  let vehicleBodyPitch = 0;
   // Do not show box/cylinder stand-ins: the drivable vehicle visual is the imported sports-car GLB.
   vehiclePlaceholder.enabled = true;
   const vehicleBody = new Entity("Fallback sports car body");
@@ -365,7 +370,8 @@ async function boot() {
     const sportsCar = container.instantiateRenderEntity({ castShadows: true });
     sportsCar.name = "Detailed pearl-orange mid-engine sports car";
     sportsCar.enabled = true;
-    vehicle.addChild(sportsCar);
+    vehicleVisual = sportsCar;
+    vehicleVisualPivot.addChild(sportsCar);
     sportsCar.syncHierarchy();
 
     const meshInstances: any[] = [];
@@ -387,6 +393,15 @@ async function boot() {
       // Test-only inspection: ensure the external GLB retains its imported
       // material maps and record their GPU formats without production overhead.
       const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+      // Add a restrained clear-coat to painted body panels while preserving
+      // the GLB's original base-colour, roughness and normal texture maps.
+      for (const material of importedMaterials as any[]) {
+        if (/paint|body|exterior|car.?shell/i.test(material.name ?? "")) {
+          material.clearCoat = Math.max(Number(material.clearCoat ?? 0), 0.28);
+          material.clearCoatGloss = Math.max(Number(material.clearCoatGloss ?? 0), 0.82);
+          material.update();
+        }
+      }
       const textureInfo = (texture: any) => texture ? {
         name: texture.name ?? "",
         width: texture.width ?? null,
@@ -581,7 +596,15 @@ async function boot() {
   window.addEventListener("pointercancel", finishCameraDrag);
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
+  // Vehicle speed is metres/second internally; the HUD reports km/h.
+  // Tuned for a quick but controllable road car rather than instant arcade launch.
+  const vehicleMaxForwardSpeed = 31; // about 112 km/h
+  const vehicleMaxReverseSpeed = 8; // about 29 km/h
+  const vehicleEngineAcceleration = 5.2;
+  const vehicleBrakeDeceleration = 13.5;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
+  const vehicleSpeedDisplay = document.querySelector<HTMLElement>("#vehicle-speed");
+  const vehicleGearDisplay = document.querySelector<HTMLElement>("#vehicle-gear");
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
   let firstJourneyComplete = false;
   let nearbyInteraction: { id: string; label: string; x: number; z: number; radius: number } | null = null;
@@ -772,21 +795,53 @@ async function boot() {
       const reversing = vehicleInput.reverse || keys.has("KeyS") || keys.has("ArrowDown");
       const keyboardSteer = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
       const steer = clamp(vehicleStickX + keyboardSteer, -1, 1);
-      const throttle = accelerating === reversing ? 0 : accelerating ? 1 : -1;
-      const acceleration = throttle > 0 ? 10.5 : throttle < 0 ? 7.5 : 0;
-      vehicleSpeed = clamp(vehicleSpeed + throttle * acceleration * step, -6.5, 16);
-      // Coasting drag, with stronger resistance near a standstill.
-      if (throttle === 0) {
-        vehicleSpeed *= Math.max(0, 1 - step * (Math.abs(vehicleSpeed) < 0.45 ? 5 : 0.68));
+      // The opposite pedal brakes first; reverse only engages after the car
+      // has slowed to a near stop. This prevents instant direction changes.
+      if (accelerating && !reversing) {
+        if (vehicleSpeed < 0) {
+          vehicleSpeed = Math.min(0, vehicleSpeed + vehicleBrakeDeceleration * step);
+        } else {
+          const speedRatio = clamp(vehicleSpeed / vehicleMaxForwardSpeed, 0, 1);
+          const powerFade = 1 - 0.72 * speedRatio * speedRatio;
+          vehicleSpeed = Math.min(vehicleMaxForwardSpeed,
+            vehicleSpeed + vehicleEngineAcceleration * powerFade * step);
+        }
+      } else if (reversing && !accelerating) {
+        if (vehicleSpeed > 0) {
+          vehicleSpeed = Math.max(0, vehicleSpeed - vehicleBrakeDeceleration * step);
+        } else {
+          vehicleSpeed = Math.max(-vehicleMaxReverseSpeed, vehicleSpeed - 3.8 * step);
+        }
+      } else {
+        // Rolling resistance and aerodynamic drag gently bring the car to rest.
+        const coastDeceleration = (0.55 + Math.abs(vehicleSpeed) * 0.035) * step;
+        vehicleSpeed = Math.abs(vehicleSpeed) <= coastDeceleration
+          ? 0
+          : vehicleSpeed - Math.sign(vehicleSpeed) * coastDeceleration;
       }
-      const steeringGrip = 0.3 + Math.min(Math.abs(vehicleSpeed) / 8, 1) * 0.7;
-      // Proportional analog steering: small thumb movements make gentle turns.
-      vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
+      // Steering authority rises with road speed, so the car cannot spin in
+      // place. Wet roads reduce available grip slightly but never disable input.
+      const speedForSteering = clamp(Math.abs(vehicleSpeed) / 7, 0, 1);
+      const wetGrip = 1 - roadWetness * 0.28;
+      const yawRate = steer * speedForSteering * 1.22 * wetGrip * (vehicleSpeed >= 0 ? 1 : -1);
+      vehicleYaw += yawRate * step;
       const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
+      // Subtle chassis movement communicates suspension and weight transfer
+      // without adding physics bodies or expensive per-frame allocations.
+      const rollTarget = -steer * clamp(Math.abs(vehicleSpeed) / 18, 0, 1) * 3.2;
+      const pitchTarget = accelerating && !reversing ? -1.1 :
+        reversing && !accelerating && vehicleSpeed < 0 ? 0.7 :
+        reversing && !accelerating && vehicleSpeed > 0 ? 1.0 : 0;
+      vehicleBodyRoll += (rollTarget - vehicleBodyRoll) * Math.min(1, step * 7);
+      vehicleBodyPitch += (pitchTarget - vehicleBodyPitch) * Math.min(1, step * 5);
+      vehicleVisualPivot.setLocalEulerAngles(vehicleBodyPitch, 0, vehicleBodyRoll);
       const vehiclePosition = vehicle.getPosition();
+      if (vehicleSpeedDisplay) vehicleSpeedDisplay.textContent = String(Math.round(Math.abs(vehicleSpeed) * 3.6));
+      if (vehicleGearDisplay) vehicleGearDisplay.textContent =
+        vehicleSpeed < -0.15 ? "REVERSE" : Math.abs(vehicleSpeed) < 0.15 && !accelerating ? "PARK" : "DRIVE";
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
       if (!firstJourneyComplete && Math.hypot(vehiclePosition.x - firstJourneyDestination.x, vehiclePosition.z - firstJourneyDestination.z) <= firstJourneyDestination.radius) {
         firstJourneyComplete = true;
