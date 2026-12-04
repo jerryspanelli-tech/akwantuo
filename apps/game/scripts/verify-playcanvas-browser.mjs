@@ -299,11 +299,25 @@ try {
       { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 }
     );
     await page.waitForTimeout(2600);
+    await page.evaluate(() => {
+      const button = document.querySelector("#jump");
+      if (button) button.addEventListener("pointerdown", () => {
+        document.documentElement.dataset.akwantuoTestJumpPointerDown = "true";
+      }, { once: true });
+    });
     await tap(page.locator("#jump"));
-    await page.waitForFunction(() => {
-      const hooks = window.__akwantuoTestHooks;
-      return Boolean(hooks) && hooks.getPlayerY() > 0.1;
-    }, undefined, { timeout: 3000 });
+    try {
+      await page.waitForFunction(() => {
+        const hooks = window.__akwantuoTestHooks;
+        return Boolean(hooks) && hooks.getPlayerY() > 0.1;
+      }, undefined, { timeout: 3000 });
+    } catch {
+      const jumpDiagnostic = await page.evaluate(() => ({
+        pointerDown: document.documentElement.dataset.akwantuoTestJumpPointerDown ?? "false",
+        state: window.__akwantuoTestHooks?.getJumpState?.() ?? null
+      }));
+      throw new Error(target.name + ": jump input did not lift the player: " + JSON.stringify(jumpDiagnostic));
+    }
     const afterMove = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
