@@ -16,11 +16,6 @@ function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   return material;
 }
 
-function ownsMidpoint(bounds: ChunkBounds, x: number, z: number): boolean {
-  // Half-open bounds assign every small road piece to exactly one chunk.
-  return x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ;
-}
-
 function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
   if (points.length < 3) return [...points];
   const result: RoadPoint[] = [points[0]];
@@ -96,7 +91,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const chunkKey = (x: number, z: number) => `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
   type Segment = { a: RoadPoint; b: RoadPoint };
   const railSegmentsByChunk = new Map<string, Segment[]>();
-  const railSleepersByChunk = new Map<string, RoadPoint[]>();
+  const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
   const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
@@ -119,7 +114,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       for (let sleeper = 0; sleeper <= sleepers; sleeper++) {
         const t = sleeper / sleepers;
         const point = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-        addToBucket(railSleepersByChunk, chunkKey(point.x, point.z), point);
+        addToBucket(railSleepersByChunk, chunkKey(point.x, point.z), { ...point, yaw: Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI });
       }
     }
   }
@@ -176,7 +171,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     loadRadius: 850,
     unloadRadius: 1250,
     maxConcurrentLoads: 1,
-    loadChunk: (key, bounds) => {
+    loadChunk: (key) => {
       if (disposed) return;
       const root = new Entity("Greater Accra road chunk " + key);
       app.root.addChild(root);
@@ -266,7 +261,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           }
         }
         for (const point of railSleepersByChunk.get(key) ?? []) {
-          addBox("Rail sleeper", point.x, 0.14, point.z, 2.1, 0.16, 0.34, sleeperMaterial, 0);
+          addBox("Rail sleeper", point.x, 0.14, point.z, 2.1, 0.16, 0.34, sleeperMaterial, point.yaw);
         }
         for (const node of stationsByChunk.get(key) ?? []) {
           addBox(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, railMaterial, 0);
