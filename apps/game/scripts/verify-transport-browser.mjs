@@ -40,9 +40,13 @@ async function waitForReady(page, label) {
   if (startup.renderer !== "webgl2" || startup.webgl2 !== "true") {
     throw new Error(label + ": WebGL 2 fallback was not selected: " + JSON.stringify(startup));
   }
-  if (!startup.status.includes("OSU")) {
-    throw new Error(label + ": the PlayCanvas world status did not reach ready: " + JSON.stringify(startup));
-  }
+  // The status label is updated on the first simulation frame after boot.
+  // Wait for the live game HUD state rather than the old boot/menu copy.
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#world-status")?.textContent ?? "";
+    return status.includes("OSU") || status.includes("TAXI") || status.includes("LABADI");
+  }, null, { timeout: 10000 });
+  startup.status = await page.locator("#world-status").innerText();
   await page.locator("#loading.done").waitFor({ state: "attached", timeout: 10000 });
   return startup;
 }
@@ -97,6 +101,32 @@ for (const target of targets) {
   });
 
   const activate = locator => target.mobile ? locator.tap() : locator.click();
+  const drag = async (from, to) => {
+    if (!target.mobile) {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 5 });
+      await page.mouse.up();
+      return;
+    }
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: from.x, y: from.y, id: 1 }]
+    });
+    for (let step = 1; step <= 5; step += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{
+          x: from.x + (to.x - from.x) * step / 5,
+          y: from.y + (to.y - from.y) * step / 5,
+          id: 1
+        }]
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  };
 
   try {
     // The public root must lead to the active PlayCanvas entry, not the retired UI.
@@ -159,11 +189,8 @@ for (const target of targets) {
       const stick = await page.locator("#stick").boundingBox();
       if (!stick) throw new Error(target.name + ": movement joystick has no layout box.");
       const cx = stick.x + stick.width / 2, cy = stick.y + stick.height / 2;
-      await page.mouse.move(cx, cy);
-      await page.mouse.down();
-      await page.mouse.move(cx, cy - stick.height * 0.28, { steps: 5 });
-      await page.waitForTimeout(500);
-      await page.mouse.up();
+      await drag({ x: cx, y: cy }, { x: cx, y: cy - stick.height * 0.28 });
+      await page.waitForTimeout(700);
     } else {
       await page.keyboard.down("KeyW");
       await page.waitForTimeout(1100);
@@ -179,10 +206,10 @@ for (const target of targets) {
     const beforeCamera = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     const canvasBox = await page.locator("#application").boundingBox();
     if (!canvasBox) throw new Error(target.name + ": game canvas has no layout box.");
-    await page.mouse.move(canvasBox.x + canvasBox.width * 0.72, canvasBox.y + canvasBox.height * 0.45);
-    await page.mouse.down();
-    await page.mouse.move(canvasBox.x + canvasBox.width * 0.78, canvasBox.y + canvasBox.height * 0.45, { steps: 4 });
-    await page.mouse.up();
+    await drag(
+      { x: canvasBox.x + canvasBox.width * 0.72, y: canvasBox.y + canvasBox.height * 0.45 },
+      { x: canvasBox.x + canvasBox.width * 0.78, y: canvasBox.y + canvasBox.height * 0.45 }
+    );
     await page.waitForTimeout(350);
     const afterCamera = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     if (Math.abs(afterCamera - beforeCamera) < 0.2) {
@@ -196,10 +223,21 @@ for (const target of targets) {
     const beforeDrive = await readDiagnostics(page);
     const gas = await page.locator("#accelerate").boundingBox();
     if (!gas) throw new Error(target.name + ": accelerator has no layout box.");
-    await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
-    await page.mouse.down();
-    await page.waitForTimeout(1400);
-    await page.mouse.up();
+    const gasPoint = { x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 };
+    if (target.mobile) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart", touchPoints: [{ ...gasPoint, id: 2 }]
+      });
+      await page.waitForTimeout(1400);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(gasPoint.x, gasPoint.y);
+      await page.mouse.down();
+      await page.waitForTimeout(1400);
+      await page.mouse.up();
+    }
     await page.waitForTimeout(400);
     const afterDrive = await readDiagnostics(page);
     if (!afterDrive.inVehicle ||
@@ -211,11 +249,8 @@ for (const target of targets) {
     const steering = await page.locator("#vehicle-stick").boundingBox();
     if (!steering) throw new Error(target.name + ": vehicle steering control is missing.");
     const sx = steering.x + steering.width / 2, sy = steering.y + steering.height / 2;
-    await page.mouse.move(sx, sy);
-    await page.mouse.down();
-    await page.mouse.move(sx + steering.width * 0.22, sy, { steps: 4 });
+    await drag({ x: sx, y: sy }, { x: sx + steering.width * 0.22, y: sy });
     await page.waitForTimeout(650);
-    await page.mouse.up();
     const afterSteer = await readDiagnostics(page);
     if (Math.abs(afterSteer.vehicleYaw - afterDrive.vehicleYaw) < 0.03) {
       throw new Error(target.name + ": vehicle steering input did not change heading.");
