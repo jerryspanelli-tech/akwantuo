@@ -28,7 +28,7 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1783.333, z: -1600 }] },
   { name: "Cantonments residential link", width: 10, points: [{ x: 1250, z: -350 }, { x: 1600, z: -650 }, { x: 1950, z: -900 }, { x: 1850, z: -1650 }] },
   { name: "Labone neighbourhood street", width: 10, points: [{ x: 1850, z: -1650 }, { x: 2150, z: -1450 }, { x: 2550, z: -1450 }, { x: 2750, z: -1750 }] },
-  { name: "Labadi beach road local", width: 12, points: [{ x: 2300, z: -1900 }, { x: 2450, z: -2250 }, { x: 3200, z: -2250 }] },
+  { name: "Labadi beach road local", width: 12, points: [{ x: 2300, z: -1900 }, { x: 2450, z: -2250 }, { x: 3387.5, z: -2250 }] },
   { name: "Teshie Nungua connector", width: 11, points: [{ x: 2750, z: -2100 }, { x: 3600, z: -2300 }, { x: 4450, z: -2050 }, { x: 5000, z: -1650 }, { x: 5600, z: -1150 }] },
   { name: "Spintex commercial street", width: 12, points: [{ x: 5600, z: -1150 }, { x: 5600, z: -1450 }, { x: 6200, z: -1450 }] },
   { name: "Spintex warehouse access", width: 10, points: [{ x: 5600, z: -1150 }, { x: 5900, z: -900 }, { x: 6300, z: -850 }, { x: 6800, z: -1000 }] },
@@ -55,7 +55,8 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
   { id: "independence-osu-residential", roadIds: ["Independence Square approach", "Osu residential connector"], point: { x: 1150, z: -1450 } },
   { id: "osu-castle-residential", roadIds: ["Osu Castle seafront approach", "Osu residential connector"], point: { x: 1421.4, z: -1450 } },
   { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } },
-  { id: "osu-oxford-la-beach-road", roadIds: ["Osu Oxford Street", "la-beach-road"], point: { x: 1783.333, z: -1600 } }
+  { id: "osu-oxford-la-beach-road", roadIds: ["Osu Oxford Street", "la-beach-road"], point: { x: 1783.333, z: -1600 } },
+  { id: "labadi-beach-teshie-connector", roadIds: ["Labadi beach road local", "Teshie Nungua connector"], point: { x: 3387.5, z: -2250 } }
 ] as const;
 
 function hasValidRoadCrossingAudit(): boolean {
