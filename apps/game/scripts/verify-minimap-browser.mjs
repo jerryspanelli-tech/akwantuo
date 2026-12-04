@@ -65,6 +65,32 @@ try {
       throw new Error(target.name + ": minimap size/visibility/placement failed: " + JSON.stringify(initial));
     }
 
+    const mapToggle = page.locator("#map-toggle");
+    if (await mapToggle.count() !== 1) throw new Error(target.name + ": 3D map toggle is missing");
+    await mapToggle.click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "3d");
+    const mapMode = await page.evaluate(() => ({
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed"),
+      label: document.querySelector("#map-toggle")?.textContent,
+      minimapDisplay: getComputedStyle(document.querySelector("#minimap")).display,
+      controlsDisplay: getComputedStyle(document.querySelector(".touch-ui")).display,
+      mapClass: document.querySelector("#game")?.classList.contains("map-view-active")
+    }));
+    if (mapMode.pressed !== "true" || !mapMode.label?.includes("RETURN") ||
+        mapMode.minimapDisplay !== "none" || mapMode.controlsDisplay !== "none" || !mapMode.mapClass) {
+      throw new Error(target.name + ": 3D map mode did not enter cleanly: " + JSON.stringify(mapMode));
+    }
+    await mapToggle.click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "game");
+    const restored = await page.evaluate(() => ({
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed"),
+      minimapDisplay: getComputedStyle(document.querySelector("#minimap")).display,
+      controlsDisplay: getComputedStyle(document.querySelector(".touch-ui")).display
+    }));
+    if (restored.pressed !== "false" || restored.minimapDisplay === "none" || restored.controlsDisplay === "none") {
+      throw new Error(target.name + ": returning from 3D map did not restore game HUD: " + JSON.stringify(restored));
+    }
+
     const pixelSnapshot = () => page.evaluate(() => {
       const canvas = document.querySelector("#minimap");
       const ctx = canvas?.getContext("2d");
