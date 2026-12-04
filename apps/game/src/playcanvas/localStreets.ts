@@ -1,5 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_ROAD_PATHS, GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 
 type Point = { x: number; z: number };
 type Street = { name: string; width: number; points: readonly Point[] };
@@ -136,6 +137,33 @@ function hasValidRoadCrossingAudit(): boolean {
   return true;
 }
 
+function hasClearArtsCentreRoadAccess(): boolean {
+  const footprint = GREATER_ACCRA_LANDMARK_FOOTPRINTS.find((item) => item.id === "accra-arts-centre");
+  const throughRoad = GREATER_ACCRA_LOCAL_STREETS.find((street) => street.name === "Accra Arts Centre market link");
+  const entranceSpur = GREATER_ACCRA_LOCAL_STREETS.find((street) => street.name === "Accra Arts Centre entrance spur");
+  if (!footprint || !throughRoad || !entranceSpur) return false;
+  // Conservative segment-AABB check with half road width as clearance. The
+  // through-road must stay outside the market site; the spur must terminate
+  // outside its northern boundary rather than cutting across the courtyard.
+  const clearOfFootprint = (street: Street): boolean => street.points.every((point, index) => {
+    if (index === 0) return true;
+    const previous = street.points[index - 1];
+    const margin = street.width / 2;
+    const overlapsX = Math.min(previous.x, point.x) - margin < footprint.maxX &&
+      Math.max(previous.x, point.x) + margin > footprint.minX;
+    const overlapsZ = Math.min(previous.z, point.z) - margin < footprint.maxZ &&
+      Math.max(previous.z, point.z) + margin > footprint.minZ;
+    return !(overlapsX && overlapsZ);
+  });
+  const roadEnd = throughRoad.points[throughRoad.points.length - 1];
+  const spurStart = entranceSpur.points[0];
+  const spurEnd = entranceSpur.points[entranceSpur.points.length - 1];
+  const connected = Math.hypot(roadEnd.x - spurStart.x, roadEnd.z - spurStart.z) <= 0.01 ||
+    throughRoad.points.some((point) => Math.hypot(point.x - spurStart.x, point.z - spurStart.z) <= 0.01);
+  return clearOfFootprint(throughRoad) && clearOfFootprint(entranceSpur) && connected &&
+    spurEnd.z > footprint.maxZ + entranceSpur.width / 2;
+}
+
 export function isGreaterAccraLocalStreetNetworkValid(): boolean {
   const names = new Set<string>();
   const streetGeometryValid = GREATER_ACCRA_LOCAL_STREETS.every((street) => {
@@ -155,7 +183,7 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
-  return streetGeometryValid && hasValidRoadCrossingAudit();
+  return streetGeometryValid && hasValidRoadCrossingAudit() && hasClearArtsCentreRoadAccess();
 }
 
 export function addGreaterAccraLocalStreets(app: AppBase): void {
