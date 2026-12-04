@@ -415,8 +415,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     blockers.push({
       x: landmark.x,
       z: landmark.z,
-      hx: width * 0.52,
-      hz: depth * 0.52,
+      hx: width * 0.5,
+      hz: depth * 0.5,
       yaw: 0
     });
   }
