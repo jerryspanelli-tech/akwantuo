@@ -555,6 +555,9 @@ async function boot() {
   });
 
   let elapsed = 0, mapElapsed = 0;
+  let weatherMaterialElapsed = 0;
+  let roadWetness = 0;
+  roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
@@ -608,6 +611,16 @@ async function boot() {
     // 20-minute shower window. Reuse 24 streaks around the active player.
     const weatherPhase = worldClock % 7200;
     const raining = weatherPhase >= 6000;
+    weatherMaterialElapsed += step;
+    if (weatherMaterialElapsed >= 0.25) {
+      const weatherStep = weatherMaterialElapsed;
+      weatherMaterialElapsed = 0;
+      const targetWetness = raining ? 1 : 0;
+      const response = raining ? 0.18 : 0.055;
+      roadWetness += (targetWetness - roadWetness) * Math.min(1, weatherStep * response);
+      if (Math.abs(targetWetness - roadWetness) < 0.01) roadWetness = targetWetness;
+      roadStreaming.setRoadWetness(roadWetness);
+    }
     const weatherFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     for (const drop of rainDrops) {
       if (!raining) {
