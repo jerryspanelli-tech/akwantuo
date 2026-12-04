@@ -196,7 +196,7 @@ try {
     if (!reversing || reversing.speed >= 0 || await gearDisplay.textContent() !== "REVERSE") {
       throw new Error(target.name + ": reverse gear did not engage after braking to a stop: " + JSON.stringify({ reversing, gear: await gearDisplay.textContent() }));
     }
-    const bounds = await page.locator("#vehicle-speedometer").boundingBox();
+    const bounds = await page.locator(".vehicle-speedometer").boundingBox();
     if (!bounds || bounds.x < 0 || bounds.x + bounds.width > target.viewport.width + 1) {
       throw new Error(target.name + ": speedometer overflows the screen: " + JSON.stringify(bounds));
     }
