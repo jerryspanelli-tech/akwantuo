@@ -91,6 +91,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   // A junction pad is valid only where two separately authored roads share
   // an endpoint. Intermediate shape points are bends, not intersections.
   const junctionCandidates = new Map<string, { point: RoadPoint; width: number; roads: Set<string> }>();
+  const authoredRoadLines: Array<{ id: string; points: readonly RoadPoint[]; width: number }> = [];
   const registerJunctionEndpoint = (roadId: string, point: RoadPoint, width: number) => {
     const coordinateKey = `${Math.round(point.x * 10) / 10}:${Math.round(point.z * 10) / 10}`;
     const candidate = junctionCandidates.get(coordinateKey) ?? { point, width, roads: new Set<string>() };
@@ -132,6 +133,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+    authoredRoadLines.push({ id: street.name, points: street.points, width: street.width });
     registerJunctionEndpoint(street.name, street.points[0], street.width);
     registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
     const points = subdividePolyline(street.points, 55);
@@ -158,6 +160,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     if (!path.playableInFirstRelease) continue;
     const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
     const width = roadWidth(path.roadSegmentId);
+    authoredRoadLines.push({ id: path.roadSegmentId, points: path.points, width });
     registerJunctionEndpoint(path.roadSegmentId, path.points[0], width);
     registerJunctionEndpoint(path.roadSegmentId, path.points[path.points.length - 1], width);
     // Keep authored alignments deterministic. The former Catmull-Rom smoothing
@@ -172,6 +175,35 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
+    }
+  }
+
+  // Detect authored centreline crossings as well as shared endpoints.
+  // This closes junctions where a neighbourhood street meets the middle of
+  // an arterial, without adding pads at ordinary bends.
+  const cross2d = (ax: number, az: number, bx: number, bz: number) => ax * bz - az * bx;
+  for (let first = 0; first < authoredRoadLines.length; first++) {
+    const roadA = authoredRoadLines[first];
+    for (let second = first + 1; second < authoredRoadLines.length; second++) {
+      const roadB = authoredRoadLines[second];
+      if (roadA.id === roadB.id) continue;
+      for (let ai = 0; ai < roadA.points.length - 1; ai++) {
+        const a = roadA.points[ai], b = roadA.points[ai + 1];
+        const rx = b.x - a.x, rz = b.z - a.z;
+        for (let bi = 0; bi < roadB.points.length - 1; bi++) {
+          const c = roadB.points[bi], d = roadB.points[bi + 1];
+          const sx = d.x - c.x, sz = d.z - c.z;
+          const denominator = cross2d(rx, rz, sx, sz);
+          if (Math.abs(denominator) < 0.001) continue;
+          const qx = c.x - a.x, qz = c.z - a.z;
+          const t = cross2d(qx, qz, sx, sz) / denominator;
+          const u = cross2d(qx, qz, rx, rz) / denominator;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const point = { x: a.x + rx * t, z: a.z + rz * t };
+          registerJunctionEndpoint(roadA.id, point, roadA.width);
+          registerJunctionEndpoint(roadB.id, point, roadB.width);
+        }
+      }
     }
   }
 
