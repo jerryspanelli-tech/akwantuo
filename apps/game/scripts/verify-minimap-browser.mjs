@@ -112,7 +112,9 @@ try {
       if (!canvas || !ctx) return "";
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let hash = 2166136261;
-      for (let i = 0; i < data.length; i += 7) hash = Math.imul(hash ^ data[i], 16777619);
+      // Hash every channel: sparse sampling can miss the small heading pip
+      // moving around the rim on high-DPI mobile canvases.
+      for (let i = 0; i < data.length; i++) hash = Math.imul(hash ^ data[i], 16777619);
       return String(hash >>> 0);
     });
     const beforeCamera = await pixelSnapshot();
