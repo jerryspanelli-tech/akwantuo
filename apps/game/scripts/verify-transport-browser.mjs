@@ -227,7 +227,7 @@ for (const target of targets) {
     // Cross the 600 m chunk grid using a localhost-only hook. The new chunk
     // must load and the distant Osu chunk must be disposed.
     await page.evaluate(() => {
-      const hooks = (window as any).__akwantuoTestHooks;
+      const hooks = window.__akwantuoTestHooks;
       if (!hooks) throw new Error("Local chunk-stream test hook is unavailable.");
       hooks.movePlayerTo(3000, -1500);
     });
