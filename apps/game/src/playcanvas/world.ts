@@ -78,6 +78,7 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   const value = new StandardMaterial();
   value.diffuse = new Color(r, g, b);
   value.specular = new Color(0.035, 0.035, 0.035);
+  value.gloss = 0.22;
   value.update();
   return value;
 };
@@ -133,9 +134,13 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const sandGrain = surfaceTexture("Coastal sand grain", [194, 168, 124], 18);
   for (const [surface, texture] of [[mats.road, roadGrain], [mats.roadFuture, roadGrain], [mats.concrete, concreteGrain], [mats.lightConcrete, concreteGrain], [mats.earth, earthGrain], [mats.sand, sandGrain]] as const) {
     if (texture) { surface.diffuseMap = texture; surface.gloss = 0.16; surface.update(); }
-  mats.glass.specular = new Color(0.28, 0.31, 0.33); mats.glass.gloss = 0.72; mats.glass.update();
-  mats.modern.specular = new Color(0.16, 0.19, 0.2); mats.modern.gloss = 0.42; mats.modern.update();
   }
+  mats.glass.specular = new Color(0.28, 0.31, 0.33);
+  mats.glass.gloss = 0.72;
+  mats.glass.update();
+  mats.modern.specular = new Color(0.16, 0.19, 0.2);
+  mats.modern.gloss = 0.42;
+  mats.modern.update();
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
     if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
