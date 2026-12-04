@@ -143,11 +143,11 @@ try {
       await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
       await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
     } else {
-      await page.keyboard.down("KeyS");
-      await page.keyboard.down("KeyD");
+      await page.keyboard.down("s");
+      await page.keyboard.down("d");
       await page.waitForTimeout(2600);
-      await page.keyboard.up("KeyS");
-      await page.keyboard.up("KeyD");
+      await page.keyboard.up("s");
+      await page.keyboard.up("d");
     }
     await page.waitForTimeout(600);
     const afterMove = await page.evaluate(() => ({
