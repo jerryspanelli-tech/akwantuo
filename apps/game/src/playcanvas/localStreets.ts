@@ -43,10 +43,19 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
   return GREATER_ACCRA_LOCAL_STREETS.every((street) => {
     if (!street.name.trim() || names.has(street.name) || street.width < 7 || street.width > 18 || street.points.length < 2) return false;
     names.add(street.name);
-    return street.points.every((point) =>
+    const coordinatesValid = street.points.every((point) =>
       Number.isFinite(point.x) && Number.isFinite(point.z) &&
       point.x >= -8000 && point.x <= 13000 && point.z >= -5000 && point.z <= 8500
     );
+    if (!coordinatesValid) return false;
+    // Zero-length authored segments create degenerate road meshes and can
+    // confuse crossing detection at junctions. Require every consecutive
+    // pair to describe a real segment before streaming the network.
+    return street.points.every((point, index) => {
+      if (index === 0) return true;
+      const previous = street.points[index - 1];
+      return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
+    });
   });
 }
 
