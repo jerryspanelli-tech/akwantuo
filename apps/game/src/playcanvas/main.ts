@@ -735,6 +735,7 @@ async function boot() {
     const daylightRaw = clamp((sunElevation + 0.14) / 0.38, 0, 1);
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
+    roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
