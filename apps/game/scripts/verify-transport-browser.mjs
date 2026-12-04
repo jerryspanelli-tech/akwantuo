@@ -1,450 +1,271 @@
 import { chromium } from "playwright";
 
-const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader"] });
+const origin = "http://127.0.0.1:4173";
 const failures = [];
-try {
-  for (const target of [
-    { name: "desktop", viewport: { width: 1440, height: 1000 } },
-    { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
-  ]) {
-    const context = await browser.newContext({
-      viewport: target.viewport,
-      isMobile: target.isMobile ?? false,
-      hasTouch: target.hasTouch ?? false
-    });
-    const page = await context.newPage();
-    page.on("pageerror", (error) => failures.push(target.name + ": " + error.message));
-    page.on("console", (message) => { if (message.type() === "error") failures.push(target.name + " console: " + message.text()); });
-    await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle", timeout: 30000 });
-    await page.waitForFunction(() => {
-      const status = document.querySelector("#boot-status")?.textContent ?? "";
-      return status.includes("Your world is ready") || status.includes("Unable to start");
-    }, { timeout: 30000 });
-    const status = await page.locator("#boot-status").textContent();
-    if (!status?.includes("Your world is ready")) failures.push(target.name + ": startup status was " + status);
-    console.log(target.name + ": startup ready");
-    const playableTransport = await page.evaluate(() => ({
-      roadSurfaces: Number(document.documentElement.dataset.playableRoadSurfaceMeshes ?? 0),
-      roadMarkings: Number(document.documentElement.dataset.playableRoadMarkingMeshes ?? 0),
-      railRoutes: Number(document.documentElement.dataset.playableRailRoutes ?? 0),
-      plannedStations: Number(document.documentElement.dataset.playableRailStations ?? 0),
-      circleStructures: Number(document.documentElement.dataset.playableCircleStructures ?? 0),
-      railRoadCrossingCandidates: Number(document.documentElement.dataset.playableRailRoadCrossingCandidates ?? 0),
-      publicTransportCorridors: Number(document.documentElement.dataset.playablePublicTransportCorridors ?? 0),
-      mappedRailService: document.documentElement.dataset.playableMappedRailService === "true",
-      mappedRailBoardingOpen: document.documentElement.dataset.playableMappedRailBoardingOpen === "true"
-    }));
-    if (playableTransport.roadSurfaces < 1 || playableTransport.roadMarkings < 1 ||
-        playableTransport.railRoutes < 2 || playableTransport.plannedStations < 3 ||
-        playableTransport.circleStructures < 1 || playableTransport.railRoadCrossingCandidates !== 4 ||
-        playableTransport.publicTransportCorridors !== 4 || !playableTransport.mappedRailService ||
-        !playableTransport.mappedRailBoardingOpen) {
-      failures.push(target.name + ": Greater Accra transport was not integrated into the playable scene: " +
-        JSON.stringify(playableTransport));
-    }
-    console.log(target.name + ": Greater Accra playable transport " + JSON.stringify(playableTransport));
-    const stageSixCatalogues = await page.evaluate(() => ({
-      buildings: Number(document.documentElement.dataset.akwantuoBuildingCount ?? 0),
-      districts: Number(document.documentElement.dataset.akwantuoBuildingDistrictCount ?? 0),
-      properties: Number(document.documentElement.dataset.akwantuoPropertyCount ?? 0),
-      businesses: Number(document.documentElement.dataset.akwantuoBusinessCount ?? 0),
-      venueProgramme: Number(document.documentElement.dataset.akwantuoVenueProgrammeCount ?? 0),
-      retailProducts: Number(document.documentElement.dataset.akwantuoRetailProductCount ?? 0),
-      storeFridges: Number(document.documentElement.dataset.akwantuoStoreFridgeCount ?? 0),
-      storeSnackRacks: Number(document.documentElement.dataset.akwantuoStoreSnackRackCount ?? 0),
-      storeCollisionAreas: Number(document.documentElement.dataset.akwantuoStoreCollisionCount ?? 0),
-      shopkeeperRig: document.documentElement.dataset.akwantuoStoreShopkeeperRig === "true",
-      privateIsland: document.documentElement.dataset.akwantuoPrivateIslandName ?? "",
-      privateIslandPrice: Number(document.documentElement.dataset.akwantuoPrivateIslandPrice ?? 0),
-      privateIslandWatercraft: Number(document.documentElement.dataset.akwantuoPrivateIslandWatercraftCount ?? 0),
-      privateIslandMeshes: Number(document.documentElement.dataset.akwantuoPrivateIslandMeshCount ?? 0),
-      interiorBlueprints: Number(document.documentElement.dataset.akwantuoInteriorBlueprintCount ?? 0),
-      renderedInteriorRooms: Number(document.documentElement.dataset.akwantuoInteriorRoomCount ?? 0),
-      interiorLinks: Number(document.documentElement.dataset.akwantuoBuildingInteriorLinkCount ?? 0),
-      stage6Checks: document.documentElement.dataset.akwantuoStage6Checks === "passed"
-    }));
-    if (stageSixCatalogues.buildings !== 23 || stageSixCatalogues.districts !== 12 || stageSixCatalogues.properties !== 23 || stageSixCatalogues.businesses !== 17 || stageSixCatalogues.venueProgramme !== 7 ||
-        stageSixCatalogues.interiorBlueprints !== 11 || stageSixCatalogues.renderedInteriorRooms !== 11 ||
-        stageSixCatalogues.retailProducts < 15 || stageSixCatalogues.storeFridges < 3 ||
-        stageSixCatalogues.storeSnackRacks < 2 || stageSixCatalogues.storeCollisionAreas < 12 || !stageSixCatalogues.shopkeeperRig || stageSixCatalogues.privateIsland !== "Akwaaba Cay Private Island" ||
-        stageSixCatalogues.privateIslandPrice < 10_000_000_000 || stageSixCatalogues.privateIslandWatercraft < 4 || stageSixCatalogues.privateIslandMeshes !== 1 ||
-        stageSixCatalogues.interiorLinks !== 23 || !stageSixCatalogues.stage6Checks) {
-      failures.push(target.name + ": Stage 6 building/district/property/interior catalogues are incomplete: " +
-        JSON.stringify(stageSixCatalogues));
-    }
-    console.log(target.name + ": Stage 6 catalogues " + JSON.stringify(stageSixCatalogues));
-    try {
-      await page.waitForFunction(() => document.querySelector("#boot-screen")?.hasAttribute("hidden") === true, { timeout: 10000 });
-    } catch (error) {
-      const startupDom = await page.evaluate(() => {
-        const boot = document.querySelector("#boot-screen");
-        const shell = document.querySelector("#game-shell");
-        const menu = document.querySelector("#main-menu");
-        return {
-          status: document.querySelector("#boot-status")?.textContent,
-          startupStage: document.documentElement.dataset.startupHandoffStage,
-          startupError: document.documentElement.dataset.startupHandoffError,
-          bootExists: !!boot,
-          bootHiddenProperty: boot instanceof HTMLElement ? boot.hidden : null,
-          bootHasHiddenAttribute: boot?.hasAttribute("hidden") ?? false,
-          bootClass: boot?.className,
-          bootDisplay: boot instanceof HTMLElement ? getComputedStyle(boot).display : null,
-          shellExists: !!shell,
-          shellHiddenProperty: shell instanceof HTMLElement ? shell.hidden : null,
-          shellClass: shell?.className,
-          menuDisplay: menu instanceof HTMLElement ? getComputedStyle(menu).display : null,
-          menuBounds: menu?.getBoundingClientRect().toJSON()
-        };
-      });
-      console.error(target.name + ": boot handoff diagnostic " + JSON.stringify(startupDom));
-      throw error;
-    }
-    await page.locator("#main-menu").waitFor({ state: "visible", timeout: 10000 });
-    await page.locator("#play-button").waitFor({ state: "visible", timeout: 10000 });
-    await page.locator("#play-button").click({ timeout: 10000 });
-    await page.waitForFunction(() => !document.querySelector("#game-hud")?.classList.contains("is-hidden"), { timeout: 10000 });
-    await page.waitForTimeout(1200);
+const targets = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false },
+  // iPhone 8 Plus logical viewport, followed by a smaller legacy-phone viewport.
+  { name: "iphone-8-plus", viewport: { width: 414, height: 736 }, mobile: true },
+  { name: "small-mobile", viewport: { width: 375, height: 667 }, mobile: true }
+];
 
-    const npcTraffic = await page.evaluate(() => ({
-      count: Number(document.documentElement.dataset.npcRoadTraffic ?? 0),
-      route: document.documentElement.dataset.npcRoadTrafficRoute ?? "",
-      laneCentre: document.documentElement.dataset.npcRoadTrafficLaneCenter === "true",
-      distanceM: Number(document.documentElement.dataset.npcRoadTrafficDistanceM ?? 0),
-      speedMps: Number(document.documentElement.dataset.npcRoadTrafficSpeedMps ?? 0),
-      minimumGapM: Number(document.documentElement.dataset.npcRoadTrafficMinimumGapM ?? 0)
-    }));
-    if (npcTraffic.count !== 3 || npcTraffic.route !== "n1-tema-corridor" || !npcTraffic.laneCentre ||
-        !Number.isFinite(npcTraffic.distanceM) || npcTraffic.distanceM <= 0 ||
-        !Number.isFinite(npcTraffic.speedMps) || npcTraffic.speedMps < 0 ||
-        !Number.isFinite(npcTraffic.minimumGapM) || npcTraffic.minimumGapM < 8) {
-      failures.push(target.name + ": headway-controlled NPC traffic did not spawn three separated cars and advance on the N1 corridor: " +
-        JSON.stringify(npcTraffic));
-    } else {
-      console.log(target.name + ": headway-controlled N1 traffic advanced " + JSON.stringify(npcTraffic));
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-webgl",
+    "--ignore-gpu-blocklist",
+    "--disable-webgpu"
+  ]
+});
+
+async function waitForReady(page, label) {
+  await page.waitForFunction(() => {
+    const root = document.documentElement;
+    return root.dataset.akwantuoPlayCanvasReady === "true" ||
+      root.dataset.akwantuoPlayCanvasReady === "false";
+  }, { timeout: 60000 });
+  const startup = await page.evaluate(() => ({
+    ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+    error: document.documentElement.dataset.akwantuoStartupError ?? "",
+    renderer: document.documentElement.dataset.akwantuoRenderer ?? "",
+    webgl2: document.documentElement.dataset.akwantuoWebGL2 ?? "",
+    pixelRatio: document.documentElement.dataset.akwantuoPixelRatio ?? "",
+    status: document.querySelector("#world-status")?.textContent ?? ""
+  }));
+  if (startup.ready !== "true") {
+    throw new Error(label + ": PlayCanvas boot failed: " + JSON.stringify(startup));
+  }
+  if (startup.renderer !== "webgl2" || startup.webgl2 !== "true") {
+    throw new Error(label + ": WebGL 2 fallback was not selected: " + JSON.stringify(startup));
+  }
+  if (!startup.status.includes("GREATER ACCRA")) {
+    throw new Error(label + ": the PlayCanvas world status did not reach ready: " + JSON.stringify(startup));
+  }
+  await page.locator("#loading.done").waitFor({ state: "attached", timeout: 10000 });
+  return startup;
+}
+
+async function readDiagnostics(page) {
+  return page.evaluate(() => {
+    const d = document.documentElement.dataset;
+    return {
+      playerX: Number(d.akwantuoPlayerX),
+      playerZ: Number(d.akwantuoPlayerZ),
+      vehicleX: Number(d.akwantuoVehicleX),
+      vehicleZ: Number(d.akwantuoVehicleZ),
+      inVehicle: d.akwantuoInVehicle === "true",
+      vehicleSpeed: Number(d.akwantuoVehicleSpeed),
+      weather: d.akwantuoWeather ?? "",
+      wetness: Number(d.akwantuoRoadWetness),
+      loadedChunks: (d.akwantuoChunkKeys ?? "").split(",").filter(Boolean),
+      pendingChunks: Number(d.akwantuoPendingChunks ?? 0),
+      renderer: d.akwantuoRenderer ?? "",
+      playerModel: d.akwantuoPlayerModel ?? ""
+    };
+  });
+}
+
+for (const target of targets) {
+  const context = await browser.newContext({
+    viewport: target.viewport,
+    deviceScaleFactor: 1,
+    isMobile: target.mobile,
+    hasTouch: target.mobile
+  });
+  const page = await context.newPage();
+  const sameOriginFailures = [];
+  const pageErrors = [];
+  let playerAssetStatus = null;
+
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => {
+    if (request.url().startsWith(origin)) {
+      sameOriginFailures.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
+    }
+  });
+  page.on("response", response => {
+    if (response.url().startsWith(origin) && response.status() >= 400) {
+      sameOriginFailures.push(response.status() + " " + response.url());
+    }
+    if (response.url().includes("/assets/characters/generated/player.glb")) {
+      playerAssetStatus = response.status();
+    }
+  });
+
+  try {
+    // The public root must lead to the active PlayCanvas entry, not the retired UI.
+    await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
+    if (!(await page.locator("#application").count())) {
+      throw new Error(target.name + ": root entry did not open the PlayCanvas canvas.");
     }
 
-    // Exercise a complete trotro journey, including the passenger camera control.
-    if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-    else await page.keyboard.press("e");
-    try {
-      await page.waitForFunction(() => (document.querySelector("#notice")?.textContent ?? "").includes("Boarded shared trotro"), { timeout: 5000 });
-    } catch (error) {
-      const boardingDiagnostic = await page.evaluate((runtimeErrors) => ({
-        notice: document.querySelector("#notice")?.textContent ?? "",
-        playerX: document.documentElement.dataset.transportPlayerX,
-        playerZ: document.documentElement.dataset.transportPlayerZ,
-        trotroX: document.documentElement.dataset.transportTrotroX,
-        trotroZ: document.documentElement.dataset.transportTrotroZ,
-        passengerMode: document.documentElement.dataset.transportPassengerMode,
-        lastActionNotice: document.documentElement.dataset.transportLastNotice,
-        lastActionAt: document.documentElement.dataset.transportLastActionAt,
-        lastKey: document.documentElement.dataset.transportLastKey,
-        hasEnteredWorld: document.documentElement.dataset.transportHasEnteredWorld,
-        actionRequest: document.documentElement.dataset.transportActionRequest,
-        actionConsumedAt: document.documentElement.dataset.transportActionConsumedAt,
-        actionPassengerModeBefore: document.documentElement.dataset.transportActionPassengerModeBefore,
-        trotroBranch: document.documentElement.dataset.transportTrotroBranch,
-        trotroDistance: document.documentElement.dataset.transportTrotroDistance,
-        trotroBoardResult: document.documentElement.dataset.transportTrotroBoardResult,
-        renderFrame: document.documentElement.dataset.transportRenderFrame,
-        renderFrameAt: document.documentElement.dataset.transportRenderFrameAt,
-        actionRequestAt: document.documentElement.dataset.transportActionRequestAt,
-        visibilityAtInput: document.documentElement.dataset.transportVisibilityAtInput,
-        visibilityNow: document.visibilityState,
-        runtimeErrors: runtimeErrors.slice(-12)
-      }), failures);
-      console.error(target.name + ": trotro boarding diagnostic " + JSON.stringify(boardingDiagnostic));
-      throw error;
-    }
-    if (target.isMobile) {
-      await page.locator("#vehicle-view-button").waitFor({ state: "visible", timeout: 5000 });
-      await page.locator("#vehicle-view-button").click({ timeout: 5000 });
-    }
-    else await page.keyboard.press("c");
-    await page.waitForFunction(() => (document.querySelector("#notice")?.textContent ?? "").includes("Vehicle view"), { timeout: 5000 });
-    console.log(target.name + ": trotro boarded and passenger camera switched");
-    try {
-      await page.waitForFunction(() => (document.querySelector("#notice")?.textContent ?? "").includes("You have reached the final stop"), { timeout: 60000 });
-    } catch (error) {
-      const diagnostic = await page.evaluate(() => ({
-        notice: document.querySelector("#notice")?.textContent,
-        trotroZ: document.documentElement.dataset.trotroZ,
-        trotroSpeed: document.documentElement.dataset.trotroSpeed,
-        trotroArrived: document.documentElement.dataset.trotroArrived
-      }));
-      console.error(target.name + ": trotro terminal diagnostic " + JSON.stringify(diagnostic));
-      throw error;
-    }
-    console.log(target.name + ": trotro reached terminal");
-    if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-    else await page.keyboard.press("e");
-    await page.waitForFunction(() => (document.querySelector("#notice")?.textContent ?? "").includes("You alighted"), { timeout: 5000 });
-
-    if (failures.length) throw new Error(failures.join("\n"));
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-transport-game.png", fullPage: false, timeout: 30000 });
-    console.log(target.name + ": trotro journey passed and screenshot captured");
-
-    // Re-open the playable world in a local-only test spawn at Accra Central,
-    // then complete the mapped Accra–Tema train journey and terminal alighting.
-    await page.goto("http://127.0.0.1:4173/?akwantuoTransportTest=rail", {
-      waitUntil: "networkidle",
+    // Use local-only test flags: no production gameplay or spawn behaviour is changed.
+    await page.goto(origin + "/playcanvas.html?akwantuoTestVehicle=1&akwantuoTestWeather=rain", {
+      waitUntil: "domcontentloaded",
       timeout: 30000
     });
-    await page.waitForFunction(() =>
-      (document.querySelector("#boot-status")?.textContent ?? "").includes("Your world is ready"),
-      { timeout: 30000 }
-    );
-    await page.waitForFunction(() =>
-      document.querySelector("#boot-screen")?.hasAttribute("hidden") === true,
-      { timeout: 10000 }
-    );
-    await page.locator("#play-button").click({ timeout: 10000 });
-    await page.waitForFunction(() => !document.querySelector("#game-hud")?.classList.contains("is-hidden"), { timeout: 10000 });
-    const railTestSpawn = await page.evaluate(() => ({
-      mode: document.documentElement.dataset.transportTestMode ?? "",
-      boardingOpen: document.documentElement.dataset.mappedRailBoardingOpen === "true"
-    }));
-    if (railTestSpawn.mode !== "rail" || !railTestSpawn.boardingOpen) {
-      throw new Error(target.name + ": local mapped rail test spawn did not activate: " + JSON.stringify(railTestSpawn));
-    }
-    if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-    else await page.keyboard.press("e");
-    await page.waitForFunction(() =>
-      (document.querySelector("#notice")?.textContent ?? "").includes("Boarded the Accra–Tema train"),
-      { timeout: 10000 }
-    );
-    console.log(target.name + ": mapped Accra Central train boarded and passenger camera active");
-    await page.waitForFunction(() =>
-      document.documentElement.dataset.mappedRailCompleted === "true" &&
-      Number(document.documentElement.dataset.mappedRailSpeedMps ?? 1) <= 0.01,
-      null,
-      { timeout: 45000 }
-    );
-    const mappedTerminal = await page.evaluate(() => ({
-      stopId: document.documentElement.dataset.mappedRailStopId ?? "",
-      distanceM: Number(document.documentElement.dataset.mappedRailDistanceM ?? 0),
-      speedMps: Number(document.documentElement.dataset.mappedRailSpeedMps ?? -1),
-      completed: document.documentElement.dataset.mappedRailCompleted === "true"
-    }));
-    if (!mappedTerminal.completed || mappedTerminal.speedMps > 0.01 || mappedTerminal.distanceM < 10000) {
-      throw new Error(target.name + ": mapped Accra–Tema train did not complete at its terminal: " + JSON.stringify(mappedTerminal));
-    }
-    if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-    else await page.keyboard.press("e");
-    await page.waitForFunction(() =>
-      (document.querySelector("#notice")?.textContent ?? "").includes("You alighted at Tema"),
-      { timeout: 5000 }
-    );
-    const railAlighting = await page.evaluate(() => ({
-      passengerMode: document.documentElement.dataset.transportPassengerMode ?? "",
-      notice: document.querySelector("#notice")?.textContent ?? ""
-    }));
-    if (railAlighting.passengerMode !== "not_riding") {
-      throw new Error(target.name + ": mapped train passenger state did not return to on-foot mode: " + JSON.stringify(railAlighting));
-    }
-    console.log(target.name + ": mapped Accra–Tema train reached Tema and passenger alighted");
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-mapped-rail.png", fullPage: false, timeout: 30000 });
+    const startup = await waitForReady(page, target.name);
+    await page.locator("#application").waitFor({ state: "visible" });
+    await page.locator("#minimap").waitFor({ state: "visible" });
+    await page.locator("#stick").waitFor({ state: "visible" });
+    await page.locator("#jump").waitFor({ state: "visible" });
+    await page.locator("#interact").waitFor({ state: "visible" });
 
-    // Walk into and back out of one representative building for every
-    // distinct interior blueprint on both desktop and mobile-sized viewports.
-    const interiorCases = [
-      { buildingId: "osu-corner-mart", roomId: "convenience-store", business: true, retail: true, screenshot: true },
-      { buildingId: "akwaaba-provisions", roomId: "convenience-store", business: true, retail: true },
-      { buildingId: "ama-salon", business: true, roomId: "salon" },
-      { buildingId: "chop-bar", business: true, roomId: "restaurant" },
-      { buildingId: "adom-compound", roomId: "compound-house", business: false },
-      { buildingId: "coastal-guest-house", business: true, roomId: "guest-house" },
-      { buildingId: "district-office", business: true, roomId: "office" },
-      { buildingId: "ridge-clinic", business: true, roomId: "clinic" },
-      { buildingId: "kwame-auto-works", business: true, roomId: "workshop" },
-      { buildingId: "east-legon-apartments", roomId: "apartment", business: false },
-      { buildingId: "akwaaba-creative-arts-centre", roomId: "creative-arts-centre", business: true }
-    ];
-    for (const interiorCase of interiorCases) {
-      await page.goto("http://127.0.0.1:4173/?akwantuoInteriorTest=" + interiorCase.buildingId, {
-        waitUntil: "networkidle",
-        timeout: 30000
+    // Verify the generated player asset is a real built file, not a stale path.
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoPlayerModel !== "loading", {
+      timeout: 20000
+    }).catch(() => undefined);
+    if (playerAssetStatus !== 200) {
+      throw new Error(target.name + ": generated player GLB request status was " + playerAssetStatus);
+    }
+
+    // Confirm the first road chunk is loaded around the actual Osu spawn.
+    await page.waitForFunction(() => {
+      const chunks = (document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",");
+      return chunks.includes("1:-3");
+    }, { timeout: 20000 });
+    let state = await readDiagnostics(page);
+    if (state.renderer !== "webgl2" || !state.loadedChunks.includes("1:-3")) {
+      throw new Error(target.name + ": renderer/chunk startup check failed: " + JSON.stringify(state));
+    }
+
+    // Test the full Greater Accra map, destination list and route feedback.
+    await page.locator("#map-toggle").tap();
+    await page.locator("#world-map-panel").waitFor({ state: "visible" });
+    const destinationCount = await page.locator("#map-destinations button").count();
+    if (destinationCount < 10) {
+      throw new Error(target.name + ": map destination list is unexpectedly short: " + destinationCount);
+    }
+    await page.getByRole("button", { name: "LABADI", exact: true }).tap();
+    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("LABADI"));
+    await page.locator("#map-close").tap();
+    await page.locator("#world-map-panel").waitFor({ state: "hidden" });
+
+    // Test touch movement on touch viewports and keyboard movement on desktop.
+    const beforeMove = await readDiagnostics(page);
+    if (target.mobile) {
+      const stick = await page.locator("#stick").boundingBox();
+      if (!stick) throw new Error(target.name + ": movement joystick has no layout box.");
+      const cx = stick.x + stick.width / 2, cy = stick.y + stick.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy - stick.height * 0.28, { steps: 5 });
+      await page.waitForTimeout(1100);
+      await page.mouse.up();
+    } else {
+      await page.keyboard.down("KeyW");
+      await page.waitForTimeout(1100);
+      await page.keyboard.up("KeyW");
+    }
+    await page.waitForTimeout(300);
+    const afterMove = await readDiagnostics(page);
+    if (Math.hypot(afterMove.playerX - beforeMove.playerX, afterMove.playerZ - beforeMove.playerZ) < 0.5) {
+      throw new Error(target.name + ": on-foot movement input did not move the player.");
+    }
+
+    // Camera drag must remain available without stealing the joystick controls.
+    const beforeCamera = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    const canvasBox = await page.locator("#application").boundingBox();
+    if (!canvasBox) throw new Error(target.name + ": game canvas has no layout box.");
+    await page.mouse.move(canvasBox.x + canvasBox.width * 0.72, canvasBox.y + canvasBox.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(canvasBox.x + canvasBox.width * 0.78, canvasBox.y + canvasBox.height * 0.45, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+    const afterCamera = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    if (Math.abs(afterCamera - beforeCamera) < 0.2) {
+      throw new Error(target.name + ": camera drag did not change the camera heading.");
+    }
+
+    // Local-only spawn places the player next to the drivable taxi.
+    await page.locator("#interact").tap();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
+    await page.locator("#vehicle-controls").waitFor({ state: "visible" });
+    const beforeDrive = await readDiagnostics(page);
+    const gas = await page.locator("#accelerate").boundingBox();
+    if (!gas) throw new Error(target.name + ": accelerator has no layout box.");
+    await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1400);
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    const afterDrive = await readDiagnostics(page);
+    if (!afterDrive.inVehicle ||
+        Math.hypot(afterDrive.vehicleX - beforeDrive.vehicleX, afterDrive.vehicleZ - beforeDrive.vehicleZ) < 0.75) {
+      throw new Error(target.name + ": vehicle accelerator did not move the car: " + JSON.stringify({ beforeDrive, afterDrive }));
+    }
+
+    // Steering input and exit control must work while driving.
+    const steering = await page.locator("#vehicle-stick").boundingBox();
+    if (!steering) throw new Error(target.name + ": vehicle steering control is missing.");
+    const sx = steering.x + steering.width / 2, sy = steering.y + steering.height / 2;
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + steering.width * 0.22, sy, { steps: 4 });
+    await page.waitForTimeout(650);
+    await page.mouse.up();
+    await page.locator("#exit").tap();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
+
+    // Rain is forced only on localhost by the test flag. Check that the weather
+    // state changes and streamed asphalt receives a non-zero wetness value.
+    await page.waitForFunction(() => {
+      const d = document.documentElement.dataset;
+      return d.akwantuoWeather === "rain" && Number(d.akwantuoRoadWetness ?? 0) > 0.1;
+    }, { timeout: 15000 });
+    state = await readDiagnostics(page);
+    if (state.weather !== "rain" || state.wetness <= 0.1) {
+      throw new Error(target.name + ": rain/wet-road response failed: " + JSON.stringify(state));
+    }
+
+    // Mobile layout must fit without horizontal overflow or off-screen controls.
+    const layout = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const rects = ["#map-toggle", "#stick", "#jump", "#interact"].map(selector => {
+        const rect = document.querySelector(selector)?.getBoundingClientRect();
+        return rect ? { selector, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null;
       });
-      await page.waitForFunction(() =>
-        (document.querySelector("#boot-status")?.textContent ?? "").includes("Your world is ready"),
-        { timeout: 30000 }
-      );
-      await page.waitForFunction(() =>
-        document.querySelector("#boot-screen")?.hasAttribute("hidden") === true,
-        { timeout: 10000 }
-      );
-      const testBuilding = await page.evaluate(() => document.documentElement.dataset.interiorTestMode ?? "");
-      if (testBuilding !== interiorCase.buildingId) {
-        throw new Error(target.name + ": requested interior test spawn was not selected: " + testBuilding);
-      }
-      await page.locator("#play-button").click({ timeout: 10000 });
-      await page.waitForFunction(() => !document.querySelector("#game-hud")?.classList.contains("is-hidden"), { timeout: 10000 });
-      if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-      else await page.keyboard.press("e");
-      await page.waitForFunction((roomId) =>
-        document.documentElement.dataset.activeInteriorId === roomId &&
-        (document.querySelector("#notice")?.textContent ?? "").includes("Entered "),
-        interiorCase.roomId,
-        { timeout: 5000 }
-      );
-      if (interiorCase.retail && stageSixCatalogues.retailProducts < 15) throw new Error(target.name + ": fictional convenience-store product catalogue is missing.");
-      const activeBusiness = await page.evaluate(() => ({
-        id: document.documentElement.dataset.activeBusinessId ?? "",
-        serviceCount: Number(document.documentElement.dataset.activeBusinessServiceCount ?? 0),
-        notice: document.querySelector("#notice")?.textContent ?? ""
-      }));
-      if (interiorCase.business
-        ? activeBusiness.id !== "business-" + interiorCase.buildingId || activeBusiness.serviceCount < 1 || !activeBusiness.notice.includes("Services:")
-        : activeBusiness.id !== "" || activeBusiness.serviceCount !== 0) {
-        throw new Error(target.name + ": business service information did not match " + interiorCase.buildingId + ": " + JSON.stringify(activeBusiness));
-      }
-      if (interiorCase.buildingId === "akwaaba-creative-arts-centre" &&
-          (!activeBusiness.notice.includes("modelling auditions") || !activeBusiness.notice.includes("fashion runway night"))) {
-        throw new Error(target.name + ": creative arts centre weekly programme was not displayed: " + activeBusiness.notice);
-      }
-      if (interiorCase.retail) {
-        await page.locator("#stage6-shopkeeper-talk").click({ timeout: 5000 });
-        const greeting = await page.locator("#notice").textContent();
-        if (!greeting?.includes("Akwaaba! Welcome in")) throw new Error(target.name + ": shopkeeper greeting did not appear.");
-        await page.locator("#stage6-retail-browse").click({ timeout: 5000 });
-        const shelves = await page.locator("#notice").textContent();
-        if (!shelves?.includes("KolaPop Classic") || !shelves.includes("SunBurst Orange")) {
-          throw new Error(target.name + ": live shop catalogue browsing failed: " + shelves);
-        }
-        await page.locator("#stage6-retail-basket").click({ timeout: 5000 });
-        const basket = await page.evaluate(() => Number(document.documentElement.dataset.stage6RetailBasketCount ?? 0));
-        if (basket !== 1) throw new Error(target.name + ": shop basket did not accept the selected product.");
-        await page.locator("#stage6-retail-checkout").click({ timeout: 5000 });
-        const checkoutPrompt = await page.locator("#notice").textContent();
-        if (!checkoutPrompt?.includes("sign in to your AKWANTUO account")) {
-          throw new Error(target.name + ": checkout did not require an authenticated player account.");
-        }
-        await page.locator("#account-close").click({ timeout: 5000 });
-      }
-      if (interiorCase.business) {
-        await page.locator("#stage6-service-action").click({ timeout: 5000 });
-        const serviceInteraction = await page.evaluate(() => ({
-          count: Number(document.documentElement.dataset.stage6ServiceSelections ?? 0),
-          notice: document.querySelector("#notice")?.textContent ?? ""
-        }));
-        if (serviceInteraction.count !== 1 || !serviceInteraction.notice.includes("Selected service") ||
-            !serviceInteraction.notice.includes("no payment or transaction")) {
-          throw new Error(target.name + ": service interaction failed for " + interiorCase.buildingId + ": " + JSON.stringify(serviceInteraction));
-        }
-      }
-      await page.locator("#stage6-property-action").click({ timeout: 5000 });
-      const propertyInteraction = await page.evaluate(() => ({
-        count: Number(document.documentElement.dataset.stage6PropertyInspections ?? 0),
-        notice: document.querySelector("#notice")?.textContent ?? ""
-      }));
-      if (propertyInteraction.count < 1 || !propertyInteraction.notice.includes("Property information:") ||
-          !propertyInteraction.notice.includes("purchase or rental is not enabled")) {
-        throw new Error(target.name + ": property inspection interaction failed for " + interiorCase.buildingId + ": " + JSON.stringify(propertyInteraction));
-      }
-      if (interiorCase.buildingId === "district-office") {
-        await page.locator("#stage6-premium-assets").click({ timeout: 5000 });
-        const premiumListing = await page.evaluate(() => ({
-          count: Number(document.documentElement.dataset.stage6PremiumListingViews ?? 0),
-          notice: document.querySelector("#notice")?.textContent ?? ""
-        }));
-        if (premiumListing.count !== 1 || !premiumListing.notice.includes("Akwaaba Cay Private Island") ||
-            !premiumListing.notice.includes("GH₵250,000,000") || !premiumListing.notice.includes("WaveRider Jet Ski") ||
-            !premiumListing.notice.includes("Ocean Crown Yacht") || !premiumListing.notice.includes("Coastline 28 Speedboat") || !premiumListing.notice.includes("Selected: Akwaaba Cay Private Island")) {
-          throw new Error(target.name + ": premium island/boat property listing failed: " + JSON.stringify(premiumListing));
-        }
-      }
-      if (interiorCase.buildingId === "akwaaba-creative-arts-centre") {
-        await page.locator("#stage6-venue-action").click({ timeout: 5000 });
-        const venueInteraction = await page.evaluate(() => ({
-          count: Number(document.documentElement.dataset.stage6VenueInterestCount ?? 0),
-          notice: document.querySelector("#notice")?.textContent ?? ""
-        }));
-        if (venueInteraction.count !== 1 || !venueInteraction.notice.includes("Interest noted for") ||
-            !venueInteraction.notice.includes("not a saved booking")) {
-          throw new Error(target.name + ": creative event interest interaction failed: " + JSON.stringify(venueInteraction));
-        }
-      }
-      const interiorActionLabel = await page.locator("#interact-button").textContent();
-      if (interiorActionLabel?.trim() !== "EXIT") {
-        throw new Error(target.name + ": " + interiorCase.buildingId + " did not switch interaction to EXIT: " + interiorActionLabel);
-      }
-      if (interiorCase.screenshot) {
-        await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-shop-interior.png", fullPage: false, timeout: 30000 });
-      }
-      if (interiorCase.buildingId === "akwaaba-creative-arts-centre") {
-        await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-creative-arts-centre.png", fullPage: false, timeout: 30000 });
-      }
-      if (target.isMobile) await page.locator("#interact-button").click({ timeout: 5000 });
-      else await page.keyboard.press("e");
-      await page.waitForFunction(() =>
-        document.documentElement.dataset.activeInteriorId === "" &&
-        (document.querySelector("#notice")?.textContent ?? "").includes("stepped back outside"),
-        { timeout: 5000 }
-      );
-      console.log(target.name + ": entered and exited " + interiorCase.roomId + " at " + interiorCase.buildingId);
+      return {
+        viewportWidth: width,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportHeight: document.documentElement.clientHeight,
+        controls: rects
+      };
+    });
+    if (layout.documentWidth > layout.viewportWidth + 1 ||
+        layout.controls.some(control => !control || control.left < -1 || control.right > layout.viewportWidth + 1 ||
+          control.top < -1 || control.bottom > layout.viewportHeight + 1)) {
+      throw new Error(target.name + ": mobile/game HUD overflows the viewport: " + JSON.stringify(layout));
     }
-    await page.goto("http://127.0.0.1:4173/?akwantuoIslandTest=1", { waitUntil: "networkidle", timeout: 30000 });
-    await page.waitForFunction(() => (document.querySelector("#boot-status")?.textContent ?? "").includes("Your world is ready"), { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector("#boot-screen")?.hasAttribute("hidden") === true, { timeout: 10000 });
-    const islandState = await page.evaluate(() => ({
-      spawn: document.documentElement.dataset.islandTestMode === "true",
-      name: document.documentElement.dataset.akwantuoPrivateIslandName ?? "",
-      price: Number(document.documentElement.dataset.akwantuoPrivateIslandPrice ?? 0),
-      watercraft: Number(document.documentElement.dataset.akwantuoPrivateIslandWatercraftCount ?? 0),
-      meshes: Number(document.documentElement.dataset.akwantuoPrivateIslandMeshCount ?? 0)
+    if (sameOriginFailures.length) {
+      throw new Error(target.name + ": same-origin resource failures: " + sameOriginFailures.join("; "));
+    }
+    if (pageErrors.length) {
+      throw new Error(target.name + ": uncaught browser errors: " + pageErrors.join("; "));
+    }
+
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
+    console.log(target.name + ": PlayCanvas audit passed " + JSON.stringify({
+      startup,
+      playerAssetStatus,
+      destinationCount,
+      runtime: state,
+      layout
     }));
-    if (!islandState.spawn || islandState.name !== "Akwaaba Cay Private Island" ||
-        islandState.price < 10_000_000_000 || islandState.watercraft < 4 || islandState.meshes < 1) {
-      throw new Error(target.name + ": private island scene/catalogue check failed: " + JSON.stringify(islandState));
-    }
-    await page.locator("#play-button").click({ timeout: 10000 });
-    await page.waitForFunction(() => !document.querySelector("#game-hud")?.classList.contains("is-hidden"), { timeout: 10000 });
-    await page.waitForTimeout(700);
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-private-island.png", fullPage: false, timeout: 30000 });
-    console.log(target.name + ": private island preview screenshot captured");
-    for (const craftKind of ["speedboat", "jet_ski"]) {
-      await page.goto("http://127.0.0.1:4173/?akwantuoWatercraftTest=" + craftKind, { waitUntil: "networkidle", timeout: 30000 });
-      await page.waitForFunction(() => (document.querySelector("#boot-status")?.textContent ?? "").includes("Your world is ready"), { timeout: 30000 });
-      await page.waitForFunction(() => document.querySelector("#boot-screen")?.hasAttribute("hidden") === true, { timeout: 10000 });
-      const spawnKind = await page.evaluate(() => document.documentElement.dataset.watercraftTestMode ?? "");
-      if (spawnKind !== craftKind) throw new Error(target.name + ": watercraft test spawn was not set for " + craftKind);
-      await page.locator("#play-button").click({ timeout: 10000 });
-      await page.waitForFunction(() => !document.querySelector("#game-hud")?.classList.contains("is-hidden"), { timeout: 10000 });
-      await page.keyboard.press("e");
-      await page.waitForFunction((kind) => document.documentElement.dataset.akwantuoActiveWatercraft === kind, craftKind, { timeout: 5000 });
-      const startPosition = await page.evaluate(() => ({
-        x: Number(document.documentElement.dataset.akwantuoWatercraftX ?? 0),
-        z: Number(document.documentElement.dataset.akwantuoWatercraftZ ?? 0)
-      }));
-      await page.keyboard.down("w");
-      await page.waitForTimeout(6000);
-      await page.keyboard.up("w");
-      await page.keyboard.down("d");
-      await page.waitForTimeout(600);
-      await page.keyboard.up("d");
-      const movingCraft = await page.evaluate(() => ({
-        x: Number(document.documentElement.dataset.akwantuoWatercraftX ?? 0),
-        z: Number(document.documentElement.dataset.akwantuoWatercraftZ ?? 0),
-        speed: Number(document.documentElement.dataset.akwantuoWatercraftSpeed ?? 0),
-        active: document.documentElement.dataset.akwantuoActiveWatercraft ?? ""
-      }));
-      if (movingCraft.active !== craftKind || movingCraft.speed <= 0 ||
-          Math.hypot(movingCraft.x - startPosition.x, movingCraft.z - startPosition.z) < 1 ||
-          movingCraft.z > -3310) {
-        throw new Error(target.name + ": " + craftKind + " did not drive and steer inside the Gulf navigation area: " + JSON.stringify(movingCraft));
-      }
-      await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-" + craftKind + ".png", fullPage: false, timeout: 30000 });
-      await page.keyboard.press("e");
-      await page.waitForFunction(() => (document.querySelector("#notice")?.textContent ?? "").includes("offshore"), { timeout: 5000 });
-      console.log(target.name + ": " + craftKind + " propulsion, steering and offshore docking safety passed");
-    }
+  } catch (error) {
+    console.error(target.name + ": " + (error instanceof Error ? error.stack : String(error)));
+    failures.push(target.name + ": " + (error instanceof Error ? error.message : String(error)));
+  } finally {
     await context.close();
   }
-} finally {
-  await browser.close();
 }
+
+await browser.close();
 if (failures.length) {
-  console.error(failures.join("\n"));
+  console.error("PlayCanvas browser audit failed:\n" + failures.join("\n"));
   process.exit(1);
 }
-console.log("Transport browser smoke checks passed on desktop and mobile viewports.");
+console.log("AKWANTUO PlayCanvas browser audit passed on desktop, iPhone 8 Plus and compact mobile viewports.");
