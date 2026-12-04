@@ -1,0 +1,345 @@
+import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
+import { WorldChunkManager } from "../world/chunkManager";
+import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
+import type { DistrictVisualDescriptor } from "./world";
+
+type RoadPoint = Readonly<{ x: number; z: number }>;
+
+function makeMaterial(r: number, g: number, b: number): StandardMaterial {
+  const material = new StandardMaterial();
+  material.diffuse = new Color(r, g, b);
+  material.specular = new Color(0.035, 0.035, 0.035);
+  material.gloss = 8;
+  material.update();
+  return material;
+}
+
+function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
+  if (points.length < 3) return [...points];
+  const result: RoadPoint[] = [points[0]];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+    const steps = Math.max(4, Math.ceil(span / 100));
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps, t2 = t * t, t3 = t2 * t;
+      result.push({
+        x: 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+        z: 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3)
+      });
+    }
+  }
+  return result;
+}
+
+
+/** Split authored polylines into short pieces so midpoint ownership cannot
+ * leave long rail, coast or local-street meshes stranded in an unloaded chunk. */
+function subdividePolyline(points: readonly RoadPoint[], maxLength = 100): RoadPoint[] {
+  if (points.length < 2) return [...points];
+  const result: RoadPoint[] = [points[0]];
+  for (let index = 0; index < points.length - 1; index++) {
+    const a = points[index], b = points[index + 1];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const pieces = Math.max(1, Math.ceil(length / maxLength));
+    for (let piece = 1; piece <= pieces; piece++) {
+      const t = piece / pieces;
+      result.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+    }
+  }
+  return result;
+}
+
+function roadWidth(roadId: string): number {
+  return roadId.startsWith("n1-tema") ? 23 :
+    roadId.startsWith("n1") ? 19 :
+    roadId.startsWith("n6") ? 19 :
+    roadId.startsWith("n4") ? 17 :
+    roadId.includes("spintex") ? 14 :
+    roadId.includes("ring-road") ? 13 :
+    roadId === "la-beach-road" ? 10 : 12;
+}
+
+export type RoadStreaming = {
+  update(position: { x: number; z: number }): void;
+  setRoadWetness(wetness: number): void;
+  dispose(): void;
+};
+
+/**
+ * One shared chunk queue streams both local streets and arterial roads. Keeping
+ * both layers in one manager caps combined construction at one chunk at a time
+ * on mobile instead of allowing two independent queues to spike a frame.
+ */
+export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
+  if (!isGreaterAccraLocalStreetNetworkValid()) {
+    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
+  }
+  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const yellow = makeMaterial(0.9, 0.72, 0.28);
+  const white = makeMaterial(0.82, 0.83, 0.79);
+  const concrete = makeMaterial(0.63, 0.61, 0.55);
+  const median = makeMaterial(0.43, 0.44, 0.40);
+  const sand = makeMaterial(0.76, 0.66, 0.48);
+  const setRoadWetness = (wetness: number) => {
+    const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
+    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
+    asphalt.gloss = 8 + amount * 48;
+    asphalt.update();
+  };
+  const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
+  const railMaterial = makeMaterial(0.69, 0.66, 0.58);
+  const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
+  const chunkKey = (x: number, z: number) => `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
+  type Segment = { a: RoadPoint; b: RoadPoint };
+  const railSegmentsByChunk = new Map<string, Segment[]>();
+  const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
+  const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
+  const coastSegmentsByChunk = new Map<string, Segment[]>();
+  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
+  const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
+    const bucket = map.get(key);
+    if (bucket) bucket.push(value); else map.set(key, [value]);
+  };
+  const midpoint = (a: RoadPoint, b: RoadPoint): RoadPoint => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+
+  // Pre-index every streamed geometry layer once. Chunk construction now
+  // iterates only its own segment lists, not the entire authored city network.
+  for (const route of GREATER_ACCRA_RAIL_ROUTES) {
+    if (!route.firstRelease) continue;
+    const points = subdividePolyline(route.points);
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1], mid = midpoint(a, b);
+      addToBucket(railSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      const sleepers = Math.max(1, Math.floor(length / 150));
+      for (let sleeper = 0; sleeper <= sleepers; sleeper++) {
+        const t = sleeper / sleepers;
+        const point = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+        addToBucket(railSleepersByChunk, chunkKey(point.x, point.z), { ...point, yaw: Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI });
+      }
+    }
+  }
+  for (const node of GREATER_ACCRA_RAIL_NODES) {
+    if (node.firstRelease && node.kind === "station") {
+      addToBucket(stationsByChunk, chunkKey(node.position.x, node.position.z), node);
+    }
+  }
+  for (let index = 0; index < coast.length - 1; index++) {
+    const a = coast[index], b = coast[index + 1], mid = midpoint(a, b);
+    addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
+  }
+  for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+    const points = subdividePolyline(street.points);
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1], mid = midpoint(a, b);
+      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b, name: street.name, width: street.width });
+    }
+  }
+
+  // Prepare immutable segment descriptors once, then let each chunk visit only
+  // the geometry it owns. This avoids rescanning the full arterial network on
+  // every chunk load while preserving the same half-open midpoint ownership.
+  type ArterialSegment = {
+    roadSegmentId: string; motorway: boolean; width: number;
+    a: RoadPoint; b: RoadPoint;
+  };
+  const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
+  for (const path of GREATER_ACCRA_ROAD_PATHS) {
+    if (!path.playableInFirstRelease) continue;
+    const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
+    const width = roadWidth(path.roadSegmentId);
+    const points = smoothRoadCentreline(path.points);
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1];
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+      const key = chunkKey(x, z);
+      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
+      const bucket = arterialSegmentsByChunk.get(key);
+      if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
+    }
+  }
+
+  const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
+  for (const visual of districtVisuals) {
+    const key = `${Math.floor(visual.x / 600)}:${Math.floor(visual.z / 600)}`;
+    const bucket = districtVisualsByChunk.get(key);
+    if (bucket) bucket.push(visual); else districtVisualsByChunk.set(key, [visual]);
+  }
+  let disposed = false;
+
+  const manager = new WorldChunkManager({
+    chunkSize: 600,
+    loadRadius: 850,
+    unloadRadius: 1250,
+    maxConcurrentLoads: 1,
+    loadChunk: (key) => {
+      if (disposed) return;
+      const root = new Entity("Greater Accra road chunk " + key);
+      app.root.addChild(root);
+      const addBox = (
+        name: string, x: number, y: number, z: number,
+        sx: number, sy: number, sz: number,
+        material: StandardMaterial, yaw: number, castShadows = false
+      ) => {
+        const entity = new Entity(name);
+        entity.addComponent("render", {
+          type: "box", material, castShadows, receiveShadows: true
+        });
+        entity.setPosition(x, y, z);
+        entity.setLocalScale(sx, sy, sz);
+        entity.setEulerAngles(0, yaw, 0);
+        root.addChild(entity);
+      };
+
+      try {
+        // District building visuals share this manager's queue with roads.
+        // Their collision footprints remain in the persistent world index.
+        for (const visual of districtVisualsByChunk.get(key) ?? []) {
+          if (visual.kind === "box") {
+            addBox(visual.name, visual.x, visual.y, visual.z,
+              visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
+          } else {
+            const entity = new Entity(visual.name);
+            entity.addComponent("render", {
+              type: visual.kind, material: visual.material,
+              castShadows: visual.castShadows, receiveShadows: true
+            });
+            entity.setPosition(visual.x, visual.y, visual.z);
+            entity.setLocalScale(visual.sx, visual.sy, visual.sz);
+            root.addChild(entity);
+          }
+        }
+
+        // Main arterial network: preserve divided motorway carriageways,
+        // planted medians, broken urban centre lines and roadside kerbs.
+        for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
+            const { roadSegmentId, motorway, width, a, b } = segment;
+            const dx = b.x - a.x, dz = b.z - a.z;
+            const length = Math.hypot(dx, dz);
+            if (length < 1) continue;
+            const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+            const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+            const radians = yaw * Math.PI / 180;
+            const nx = Math.cos(radians), nz = -Math.sin(radians);
+            if (motorway) {
+              const carriageWidth = width * 0.42;
+              const offset = width * 0.255;
+              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
+              for (const side of [-1, 1]) {
+                const edgeOffset = offset + carriageWidth / 2 - 0.35;
+                addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
+              }
+            } else {
+              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
+              for (let mark = 12; mark < length - 4; mark += 34) {
+                const t = mark / length;
+                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+              }
+              for (const side of [-1, 1]) {
+                const offset = side * (width / 2 - 0.28);
+                addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+              }
+            }
+            if (!motorway && width <= 14) {
+              for (const side of [-1, 1]) {
+                const offset = side * (width / 2 + 0.18);
+                addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
+              }
+            }
+        }
+
+        // Stream the schematic Cape-gauge corridor in the shared road chunks.
+        for (const { a, b } of railSegmentsByChunk.get(key) ?? []) {
+          const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+          if (length < 1) continue;
+          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+          const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+          const nx = Math.cos(yaw * Math.PI / 180), nz = -Math.sin(yaw * Math.PI / 180);
+          for (const side of [-1, 1]) {
+            addBox("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, railMaterial, yaw);
+          }
+        }
+        for (const point of railSleepersByChunk.get(key) ?? []) {
+          addBox("Rail sleeper", point.x, 0.14, point.z, 2.1, 0.16, 0.34, sleeperMaterial, point.yaw);
+        }
+        for (const node of stationsByChunk.get(key) ?? []) {
+          addBox(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, railMaterial, 0);
+          addBox(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, median, 0);
+        }
+
+        // Coastline berm segments are owned by their midpoint to avoid duplicates.
+        for (const { a, b } of coastSegmentsByChunk.get(key) ?? []) {
+          const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+          if (length < 1) continue;
+          const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+          addBox("Coastal sand berm", x, 0.08, z, 7, 0.16, length, sand, Math.atan2(dx, dz) * 180 / Math.PI);
+        }
+
+
+        // Neighbourhood streets, market connectors and residential access roads.
+        for (const street of localStreetSegmentsByChunk.get(key) ?? []) {
+          const { a, b, name, width } = street;
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const length = Math.hypot(dx, dz);
+          if (length < 2) continue;
+          const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+          const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
+          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          if (width >= 12) {
+            for (const side of [-1, 1]) {
+              const offset = side * (width / 2 - 0.32);
+              const nx = Math.cos(yaw * Math.PI / 180) * offset;
+              const nz = -Math.sin(yaw * Math.PI / 180) * offset;
+              addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
+            }
+          }
+          if (/market|Oxford|beach/i.test(name)) {
+            for (const side of [-1, 1]) {
+              const offset = side * (width / 2 + 0.18);
+              const nx = Math.cos(yaw * Math.PI / 180) * offset;
+              const nz = -Math.sin(yaw * Math.PI / 180) * offset;
+              addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
+            }
+          }
+        }
+      } catch (error) {
+        root.destroy();
+        throw error;
+      }
+
+      return { dispose() { root.destroy(); } };
+    }
+  });
+
+  return {
+    update(position) {
+      if (!disposed) manager.update(position);
+    },
+    setRoadWetness(wetness) {
+      if (!disposed) setRoadWetness(wetness);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      manager.dispose();
+      asphalt.destroy();
+      yellow.destroy();
+      white.destroy();
+      concrete.destroy();
+      median.destroy();
+      sand.destroy();
+      sleeperMaterial.destroy();
+      railMaterial.destroy();
+    }
+  };
+}

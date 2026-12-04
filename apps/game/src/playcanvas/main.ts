@@ -6,11 +6,12 @@ import {
   RESOLUTION_AUTO, Entity
 } from "playcanvas";
 import "./style.css";
-import { createGreaterAccraWorld } from "./world";
+import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
+import { createRoadStreaming } from "./roadStreaming";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -125,10 +126,13 @@ async function boot() {
     tyre: mat(0.025, 0.03, 0.03), vehicle: mat(0.78, 0.67, 0.34)
   };
 
-  loadingMessage && (loadingMessage.textContent = "Building Greater Accra roads, districts and coastline…");
+  loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
+  const blockerIndex = createWorldBlockerIndex(blockers);
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
   const player = new Entity("Player");
@@ -494,7 +498,7 @@ async function boot() {
   const overlaps = (x: number, z: number) => {
     // Test each rotated building in its own local footprint. Treating every
     // building as north-facing AABB can create invisible barriers across roads.
-    const buildingCollision = blockers.some((b) => {
+    const buildingCollision = blockerIndex.query(x, z).some((b) => {
       const radians = b.yaw * Math.PI / 180;
       const dx = x - b.x, dz = z - b.z;
       const localX = dx * Math.cos(radians) - dz * Math.sin(radians);
@@ -551,8 +555,13 @@ async function boot() {
   });
 
   let elapsed = 0, mapElapsed = 0;
+  let weatherMaterialElapsed = 0;
+  let roadWetness = 0;
+  roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+    roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
@@ -602,6 +611,16 @@ async function boot() {
     // 20-minute shower window. Reuse 24 streaks around the active player.
     const weatherPhase = worldClock % 7200;
     const raining = weatherPhase >= 6000;
+    weatherMaterialElapsed += step;
+    if (weatherMaterialElapsed >= 0.25) {
+      const weatherStep = weatherMaterialElapsed;
+      weatherMaterialElapsed = 0;
+      const targetWetness = raining ? 1 : 0;
+      const response = raining ? 0.18 : 0.055;
+      roadWetness += (targetWetness - roadWetness) * Math.min(1, weatherStep * response);
+      if (Math.abs(targetWetness - roadWetness) < 0.01) roadWetness = targetWetness;
+      roadStreaming.setRoadWetness(roadWetness);
+    }
     const weatherFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     for (const drop of rainDrops) {
       if (!raining) {
@@ -739,7 +758,7 @@ async function boot() {
       // Draw nearby authored building / landmark footprints from the same
       // collision bounds used by gameplay, so the radar reflects the 3D city.
       map.fillStyle = "#34483d";
-      for (const building of blockers) {
+      for (const building of blockerIndex.query(center.x, center.z, radius / scale + 120)) {
         const p = plot(building.x - center.x, building.z - center.z);
         const footprintWidth = building.hx * 2 * scale;
         const footprintDepth = building.hz * 2 * scale;

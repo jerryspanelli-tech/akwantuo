@@ -1,12 +1,16 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
-import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
-import { addGreaterAccraLocalStreets } from "./localStreets";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
+export type DistrictVisualDescriptor = {
+  kind: "box" | "plane" | "cylinder";
+  name: string; x: number; y: number; z: number;
+  sx: number; sy: number; sz: number; material: StandardMaterial; yaw: number;
+  castShadows: boolean;
+};
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
 /** Smooth authored road centrelines so junction approaches do not become
@@ -30,11 +34,44 @@ function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
   }
   return result;
 }
+/** Spatial lookup for persistent collision footprints. This keeps collision
+ * authoritative while visual district geometry is progressively streamed. */
+export function createWorldBlockerIndex(blockers: readonly WorldBlocker[], cellSize = 300) {
+  const cells = new Map<string, WorldBlocker[]>();
+  const key = (x: number, z: number) => `${x}:${z}`;
+  for (const blocker of blockers) {
+    const extent = Math.hypot(blocker.hx, blocker.hz) + 1;
+    const minX = Math.floor((blocker.x - extent) / cellSize);
+    const maxX = Math.floor((blocker.x + extent) / cellSize);
+    const minZ = Math.floor((blocker.z - extent) / cellSize);
+    const maxZ = Math.floor((blocker.z + extent) / cellSize);
+    for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+      const id = key(cx, cz);
+      const bucket = cells.get(id);
+      if (bucket) bucket.push(blocker); else cells.set(id, [blocker]);
+    }
+  }
+  return {
+    query(x: number, z: number, radius = 0): WorldBlocker[] {
+      const minX = Math.floor((x - radius) / cellSize);
+      const maxX = Math.floor((x + radius) / cellSize);
+      const minZ = Math.floor((z - radius) / cellSize);
+      const maxZ = Math.floor((z + radius) / cellSize);
+      const found = new Set<WorldBlocker>();
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        for (const blocker of cells.get(key(cx, cz)) ?? []) found.add(blocker);
+      }
+      return [...found];
+    }
+  };
+}
+
 export type GreaterAccraWorld = {
   blockers: WorldBlocker[];
   spawn: { x: number; z: number };
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
+  districtVisuals: DistrictVisualDescriptor[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -47,6 +84,8 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
 
 export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const blockers: WorldBlocker[] = [];
+  const districtVisuals: DistrictVisualDescriptor[] = [];
+  let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
     road: material(0.105, 0.12, 0.125), roadFuture: material(0.19, 0.20, 0.19),
@@ -91,16 +130,24 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
+    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ kind: "box", name, x, y, z, sx, sy, sz, material: mat, yaw, castShadows: solid });
+      return null;
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "box", material: mat, castShadows: solid, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(sx, sy, sz);
     if (yaw) entity.setEulerAngles(0, yaw, 0);
     app.root.addChild(entity);
-    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
     return entity;
   };
   const plane = (name: string, x: number, y: number, z: number, width: number, depth: number, mat: StandardMaterial) => {
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ kind: "plane", name, x, y, z, sx: width, sy: 1, sz: depth, material: mat, yaw: 0, castShadows: false });
+      return new Entity(name);
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material: mat, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -109,6 +156,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     return entity;
   };
   const cylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, mat: StandardMaterial) => {
+    if (captureDistrictVisuals) {
+      districtVisuals.push({ kind: "cylinder", name, x, y, z, sx: radius * 2, sy: height, sz: radius * 2, material: mat, yaw: 0, castShadows: false });
+      return new Entity(name);
+    }
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material: mat, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -165,99 +216,6 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   plane("Open ocean horizon", centerX, -0.16, -12500, GREATER_ACCRA_MAP_EXTENT.widthM + 4000, 5200, mats.deepSea);
   plane("Greater Accra sandy coastline", centerX, -0.035, -3350, GREATER_ACCRA_MAP_EXTENT.widthM, 520, mats.sand);
 
-  // Road geometry is generated from the shared, validated Greater Accra map data.
-  // Main N1/N4/N6 corridors are divided; urban connectors remain single carriageway.
-  for (const path of GREATER_ACCRA_ROAD_PATHS) {
-    if (!path.playableInFirstRelease) continue;
-    const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-    const roadWidth = path.roadSegmentId.startsWith("n1-tema") ? 23 :
-      path.roadSegmentId.startsWith("n1") ? 19 :
-      path.roadSegmentId.startsWith("n6") ? 19 :
-      path.roadSegmentId.startsWith("n4") ? 17 :
-      path.roadSegmentId.includes("spintex") ? 14 :
-      path.roadSegmentId.includes("ring-road") ? 13 :
-      path.roadSegmentId === "la-beach-road" ? 10 : 12;
-    const roadPoints = smoothRoadCentreline(path.points);
-    for (let index = 0; index < roadPoints.length - 1; index++) {
-      const a = roadPoints[index], b = roadPoints[index + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-      if (length < 1) continue;
-      const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      if (isMotorway) {
-        const carriageWidth = roadWidth * 0.42;
-        const offset = roadWidth * 0.255;
-        const nx = Math.cos(yaw * Math.PI / 180) * offset;
-        const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-        box(path.roadSegmentId + " west carriageway", mx - nx, 0.045, mz - nz, carriageWidth, 0.18, length + 1, mats.road, yaw);
-        box(path.roadSegmentId + " east carriageway", mx + nx, 0.045, mz + nz, carriageWidth, 0.18, length + 1, mats.road, yaw);
-        box(path.roadSegmentId + " planted median", mx, 0.12, mz, 2.3, 0.34, length + 1, mats.median, yaw);
-        for (const side of [-1, 1]) {
-          const edgeOffset = offset + carriageWidth / 2 - 0.35;
-          box("Motorway edge marking", mx + nx * side + Math.sin(yaw * Math.PI / 180) * edgeOffset, 0.15, mz + nz * side - Math.cos(yaw * Math.PI / 180) * edgeOffset, 0.22, 0.025, length, mats.white, yaw);
-        }
-      } else {
-        box(path.roadSegmentId + " road surface", mx, 0.04, mz, roadWidth, 0.16, length + 1, mats.road, yaw);
-        // Broken yellow centre markings are laid out along the full road
-        // segment, rather than one oversized dash at its midpoint.
-        for (let mark = 12; mark < length - 4; mark += 34) {
-          const t = mark / length;
-          box(path.roadSegmentId + " broken yellow centre marking",
-            a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, mats.yellow, yaw);
-        }
-        for (const side of [-1, 1]) {
-          const offset = side * (roadWidth / 2 - 0.28);
-          const nx = Math.cos(yaw * Math.PI / 180) * offset;
-          const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-          box("Urban road edge marking", mx + nx, 0.14, mz + nz, 0.12, 0.025, length, mats.white, yaw);
-        }
-      }
-      // Raised kerbs at major urban links, with shared materials and no per-frame work.
-      if (!isMotorway && roadWidth <= 14) {
-        for (const side of [-1, 1]) {
-          const offset = side * (roadWidth / 2 + 0.18);
-          const nx = Math.cos(yaw * Math.PI / 180) * offset;
-          const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-          box("Roadside kerb", mx + nx, 0.13, mz + nz, 0.3, 0.24, length, mats.kerb, yaw);
-        }
-      }
-    }
-  }
-
-  // The 1067 mm Cape-gauge corridor is a schematic game route, not surveyed track.
-  for (const route of GREATER_ACCRA_RAIL_ROUTES.filter((item) => item.firstRelease)) {
-    for (let i = 0; i < route.points.length - 1; i++) {
-      const a = route.points[i], b = route.points[i + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-      if (length < 1) continue;
-      const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-      const nx = Math.cos(yaw * Math.PI / 180), nz = -Math.sin(yaw * Math.PI / 180);
-      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-      for (const side of [-1, 1]) {
-        box("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, mats.lightConcrete, yaw);
-      }
-      const sleepers = Math.max(1, Math.floor(length / 150));
-      for (let s = 0; s <= sleepers; s++) {
-        const t = s / sleepers;
-        const px = a.x + dx * t, pz = a.z + dz * t;
-        box("Rail sleeper", px, 0.14, pz, 2.1, 0.16, 0.34, mats.roof, yaw);
-      }
-    }
-  }
-  for (const node of GREATER_ACCRA_RAIL_NODES.filter((item) => item.firstRelease && item.kind === "station")) {
-    box(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, mats.lightConcrete);
-    box(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, mats.green);
-  }
-
-  // Coastline guide follows the shared map points. The coastline is a game-scale approximation.
-  const coast = GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order);
-  for (let i = 0; i < coast.length - 1; i++) {
-    const a = coast[i], b = coast[i + 1];
-    const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
-    if (length < 1) continue;
-    box("Coastal sand berm", (a.x + b.x) / 2, 0.08, (a.z + b.z) / 2, 7, 0.16, length, mats.sand, Math.atan2(dx, dz) * 180 / Math.PI);
-  }
-
   // Keep generated district buildings outside every drivable road corridor.
   // Use the full building footprint plus a sidewalk/clearance margin, not just
   // the building centre, so wide buildings cannot intrude into the carriageway.
@@ -280,9 +238,34 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
         a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
       }));
     });
+  // Road-clearance queries run repeatedly while placing procedural district
+  // buildings. Index the corridor segments spatially so each candidate only
+  // tests nearby roads instead of rescanning the complete Greater Accra network.
+  // The padding covers the largest generated building radius, the widest road
+  // half-width and the existing nine-metre frontage margin.
+  const roadCellSize = 300;
+  const largestDistrictBuildingRadius = Math.hypot(44 / 2, 32 / 2);
+  const widestRoadHalfWidth = Math.max(0, ...roadCorridors.map((segment) => segment.halfRoad));
+  const roadIndexPadding = largestDistrictBuildingRadius + widestRoadHalfWidth + 9;
+  const roadCells = new Map<string, typeof roadCorridors>();
+  const roadCellKey = (x: number, z: number) => `${x}:${z}`;
+  for (const segment of roadCorridors) {
+    const minX = Math.floor((Math.min(segment.a.x, segment.b.x) - roadIndexPadding) / roadCellSize);
+    const maxX = Math.floor((Math.max(segment.a.x, segment.b.x) + roadIndexPadding) / roadCellSize);
+    const minZ = Math.floor((Math.min(segment.a.z, segment.b.z) - roadIndexPadding) / roadCellSize);
+    const maxZ = Math.floor((Math.max(segment.a.z, segment.b.z) + roadIndexPadding) / roadCellSize);
+    for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+      const key = roadCellKey(cx, cz);
+      const bucket = roadCells.get(key);
+      if (bucket) bucket.push(segment); else roadCells.set(key, [segment]);
+    }
+  }
   const roadClearance = (x: number, z: number, radius: number): number => {
     let clearance = Number.POSITIVE_INFINITY;
-    for (const segment of roadCorridors) {
+    const candidates = roadCells.get(roadCellKey(
+      Math.floor(x / roadCellSize), Math.floor(z / roadCellSize)
+    )) ?? [];
+    for (const segment of candidates) {
       const dx = segment.b.x - segment.a.x, dz = segment.b.z - segment.a.z;
       const lengthSq = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - segment.a.x) * dx + (z - segment.a.z) * dz) / lengthSq));
@@ -315,6 +298,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     "achimota": "ACHIMOTA", "osu": "OSU", "labadi": "LABADI",
     "dansoman": "DANSOMAN", "kaneshie": "KANESHIE", "spintex": "SPINTEX", "tema": "TEMA"
   };
+  captureDistrictVisuals = true;
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
     if (anchor.regionId === "greater-accra") continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
@@ -373,6 +357,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
       }
     }
   }
+
+  captureDistrictVisuals = false;
 
   // Ghana-style route-number and destination signs.
   const routeSigns = [
@@ -553,6 +539,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   box("Labadi marina jetty", 2800, 0.22, -3900, 7, 0.44, 150, mats.roof);
   box("Marina service building", 2800, 5, -3800, 35, 10, 28, mats.concrete, 0, true);
 
+  captureDistrictVisuals = true;
+
   // Expanded Ghana-inspired street frontage and residential blocks.
   const storefront = (label: string, x: number, z: number, w: number, d: number, h: number, facade: StandardMaterial) => {
     box(label + " shop structure", x, h/2, z, w, h, d, facade, 0, true);
@@ -697,7 +685,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
   }
 
-  addGreaterAccraLocalStreets(app);
+  captureDistrictVisuals = false;
+
   addGhanaLandmarkDetails(app);
 
   // Preserve the already-integrated Labadi coastal showcase after the new
@@ -706,6 +695,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   return {
     blockers,
+    districtVisuals,
     spawn: { x: 1180, z: -1500 },
     taxiSpawn: { x: 1185, z: -1504 },
     interactables: [

@@ -1,11 +1,11 @@
 # AKWANTUO PlayCanvas World Foundation
 
-## Decision and release boundary
+## Decision and current runtime boundary
 
-- The PlayCanvas Engine is the primary runtime for the browser-first game.
-- The current Babylon.js client on `main` remains intact as the reference/fallback while the PlayCanvas client is built and verified.
-- The Three.js experiment remains isolated; it is not the production base.
-- The PlayCanvas client is introduced as a separate route/entry point first. Do not replace the existing game entry point until parity and device tests pass.
+- The PlayCanvas Engine is the active runtime for the default browser game route: `index.html` redirects to `playcanvas.html`, which loads `src/playcanvas/main.ts`.
+- Babylon.js remains in the repository for legacy client modules and secondary preview pages; it is not the default game runtime. Keep its dependencies until every remaining import and preview entry has been migrated or retired deliberately.
+- The discontinued Three.js experiment is not the production base.
+- The current PlayCanvas streaming work is developed on a feature branch and must pass browser/device acceptance checks before it is considered release-ready.
 - Do not merge this work into `main`, change production deployment aliases, or remove existing world data without the owner's explicit approval.
 
 ## Product target
@@ -60,7 +60,7 @@ No world renderer may own canonical road/district data. No UI component may muta
 - Keep a low-memory graphics profile and a recovery path after WebGL context loss.
 - Measure cold start, memory, draw calls, frame time and touch-to-motion latency. Do not claim a performance target passed without device/browser evidence.
 
-## First playable acceptance gates
+## First playable acceptance gates (still to be evidenced on the active runtime)
 
 1. The player model visibly loads; model-load failure shows a clear error/fallback and never silently hides the player.
 2. Idle/walk/run animations bind to the actual skeleton and switch based on movement.
