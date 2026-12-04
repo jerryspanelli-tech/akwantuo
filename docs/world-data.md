@@ -676,3 +676,12 @@ The PlayCanvas road streamer now reads the explicit unresolved-crossing register
 Sources for the Flowerpot structure: [Department of Urban Roads — Greater Accra projects](https://dur.gov.gh/greater-accra-region/), [Ghana News Agency — Flowerpot Interchange inauguration](https://gna.org.gh/2024/11/president-akufo-addo-inaugurates-flower-pot-interchange-14-others-in-progress/), and [Graphic Online — Flowerpot flyover opens to traffic](https://www.graphic.com.gh/news/general-news/flowerpot-flyover-opens-to-traffic-in-accra.html).
 
 The register is checked by `isGreaterAccraMapLayoutValid()`, including a geometric check that each approximate crossing point lies within 8 game-layout units of both named road centrelines and that crossing IDs are unique. The shared proximity helper is used by the PlayCanvas road streamer to suppress flat junction pads and is covered by transport smoke checks. These coordinates remain stylised game coordinates, not surveyed GPS positions. No bridge bearings, ramp geometry, deck heights or road connections are inferred from the source descriptions alone.
+
+## Local-street junction intent audit
+
+The first-release PlayCanvas street catalogue now also records seven intended local-road junctions in `GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS` in `apps/game/src/playcanvas/localStreets.ts`. These include the schematic joins around Achimota, the Arts Centre / central approach, Madina, Makola and Osu. They are explicitly marked as planned at-grade joins in the game layout; they are not claims about surveyed junction positions.
+
+The local-street validator now checks intersections across all playable primary-road paths and local-street paths. A non-shared geometric crossing must match either the unresolved motorway-crossing register or a planned local-junction entry, and each planned entry must resolve to both named paths within an 8-unit tolerance. This prevents a new road edit from silently creating an unreviewed crossing or an orphaned junction declaration. The checks run as part of PlayCanvas road-stream startup validation.
+
+The audit currently accounts for nine non-endpoint crossings: two unresolved motorway crossings and seven planned local-road joins. Junction geometry remains stylised; the audit establishes consistency of authored game data, not real-world engineering correctness.
+
