@@ -266,7 +266,12 @@ try {
     }
 
     // Capture the real starting district before the chunk-stream test moves the
-    // player into a deliberately empty outer grid cell.
+    // player into a deliberately empty outer grid cell. Wait for its first
+    // streamed road chunk so the screenshot is not just the base terrain.
+    await page.waitForFunction(() =>
+      (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("1:-3"),
+      undefined, { timeout: 15000 }
+    );
     await page.waitForTimeout(300);
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
 
