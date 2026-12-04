@@ -153,7 +153,26 @@ try {
     const interact = page.locator("#interact");
     if (target.mobile) await interact.tap(); else await interact.click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true" &&
-      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 });
+      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const button = document.querySelector("#interact");
+        const controls = document.querySelector("#vehicle-controls");
+        const rect = button?.getBoundingClientRect();
+        const hit = rect ? document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
+        return {
+          inVehicle: document.documentElement.dataset.akwantuoInVehicle ?? "",
+          buttonHidden: button?.hidden ?? null,
+          buttonDisabled: button instanceof HTMLButtonElement ? button.disabled : null,
+          buttonLabel: button?.getAttribute("aria-label") ?? "",
+          buttonRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+          hit: hit ? { id: hit.id, tag: hit.tagName, pointerEvents: getComputedStyle(hit).pointerEvents } : null,
+          controlsFound: !!controls,
+          controlsHidden: controls?.hidden ?? null,
+          state: window.__akwantuoTestHooks?.getVehicleState() ?? null
+        };
+      });
+      throw new Error(target.name + ": taxi entry control did not enter vehicle: " + JSON.stringify(diagnostic));
+    });
 
     const speedDisplay = page.locator("#vehicle-speed");
     const gearDisplay = page.locator("#vehicle-gear");
