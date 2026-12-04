@@ -924,12 +924,18 @@ async function boot() {
   });
 
   if (isBrowserTest) {
-    (window as Window & { __akwantuoTestHooks?: { movePlayerTo: (x: number, z: number) => void } }).__akwantuoTestHooks = {
+    (window as Window & {
+      __akwantuoTestHooks?: {
+        movePlayerTo: (x: number, z: number) => void;
+        getPlayerY: () => number;
+      };
+    }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return;
         player.setPosition(x, 0, z);
         roadStreaming.update({ x, z });
-      }
+      },
+      getPlayerY: () => player.getPosition().y
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
