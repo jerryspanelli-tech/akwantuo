@@ -91,6 +91,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const streetlightEntities = new Set<Entity>();
   let nightLevel = 0;
+  let appliedNightLevel = -1;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
     asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
@@ -367,6 +368,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     setNightLevel(night) {
       if (disposed) return;
       nightLevel = Math.max(0, Math.min(1, Number.isFinite(night) ? night : 0));
+      // Avoid touching every dynamic point light on every render frame.
+      if (Math.abs(nightLevel - appliedNightLevel) < 0.025) return;
+      appliedNightLevel = nightLevel;
       for (const lamp of streetlightEntities) {
         if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
       }
