@@ -389,15 +389,24 @@ async function boot() {
     // Record the imported material/texture state so a GLB that technically
     // loads but silently loses KTX2 maps cannot pass the visual asset audit.
     const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+    const textureInfo = (texture: any) => texture ? {
+      name: texture.name ?? "",
+      width: texture.width ?? null,
+      height: texture.height ?? null,
+      format: texture.format ?? null,
+      type: texture.type ?? null,
+      compressed: texture.compressed ?? null,
+      mipmaps: texture.mipmaps?.length ?? null
+    } : null;
     const materialDiagnostics = importedMaterials.map((material: any) => ({
       name: material.name ?? "unnamed",
       diffuse: [material.diffuse?.r ?? null, material.diffuse?.g ?? null, material.diffuse?.b ?? null],
-      diffuseMap: Boolean(material.diffuseMap),
-      normalMap: Boolean(material.normalMap),
-      metalnessMap: Boolean(material.metalnessMap),
-      specularMap: Boolean(material.specularMap),
-      opacityMap: Boolean(material.opacityMap),
-      emissiveMap: Boolean(material.emissiveMap),
+      diffuseMap: textureInfo(material.diffuseMap),
+      normalMap: textureInfo(material.normalMap),
+      metalnessMap: textureInfo(material.metalnessMap),
+      specularMap: textureInfo(material.specularMap),
+      opacityMap: textureInfo(material.opacityMap),
+      emissiveMap: textureInfo(material.emissiveMap),
       opacity: material.opacity ?? null
     }));
     document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
