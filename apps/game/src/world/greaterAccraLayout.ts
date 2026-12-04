@@ -264,6 +264,54 @@ export function isGreaterAccraMapLayoutValid(): boolean {
     });
   })) return false;
 
+  // Every non-node geometric crossing must be explicitly recorded. This prevents
+  // a future road edit from silently creating an unreviewed flat intersection.
+  const pathIntersection = (a: MapPoint, b: MapPoint, c: MapPoint, d: MapPoint): MapPoint | null => {
+    const abX = b.x - a.x, abZ = b.z - a.z;
+    const cdX = d.x - c.x, cdZ = d.z - c.z;
+    const denominator = abX * cdZ - abZ * cdX;
+    if (Math.abs(denominator) < 1e-8) return null;
+    const acX = c.x - a.x, acZ = c.z - a.z;
+    const t = (acX * cdZ - acZ * cdX) / denominator;
+    const u = (acX * abZ - acZ * abX) / denominator;
+    if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+    return { x: a.x + t * abX, z: a.z + t * abZ };
+  };
+  for (let firstIndex = 0; firstIndex < GREATER_ACCRA_ROAD_PATHS.length; firstIndex++) {
+    const firstPath = GREATER_ACCRA_ROAD_PATHS[firstIndex];
+    for (let secondIndex = firstIndex + 1; secondIndex < GREATER_ACCRA_ROAD_PATHS.length; secondIndex++) {
+      const secondPath = GREATER_ACCRA_ROAD_PATHS[secondIndex];
+      const firstSegment = GREATER_ACCRA_ROAD_NETWORK.segments.find((segment) => segment.id === firstPath.roadSegmentId);
+      const secondSegment = GREATER_ACCRA_ROAD_NETWORK.segments.find((segment) => segment.id === secondPath.roadSegmentId);
+      if (!firstSegment || !secondSegment) return false;
+      const sharedNodeIds = [firstSegment.fromNodeId, firstSegment.toNodeId]
+        .filter((nodeId) => nodeId === secondSegment.fromNodeId || nodeId === secondSegment.toNodeId);
+      for (let firstPoint = 0; firstPoint < firstPath.points.length - 1; firstPoint++) {
+        for (let secondPoint = 0; secondPoint < secondPath.points.length - 1; secondPoint++) {
+          const intersection = pathIntersection(
+            firstPath.points[firstPoint], firstPath.points[firstPoint + 1],
+            secondPath.points[secondPoint], secondPath.points[secondPoint + 1]
+          );
+          if (!intersection) continue;
+          const isSharedNetworkNode = sharedNodeIds.some((nodeId) => {
+            const position = getMapNodePosition(nodeId);
+            return !!position && Math.hypot(intersection.x - position.x, intersection.z - position.z) <= 0.01;
+          });
+          if (isSharedNetworkNode) continue;
+          const isAudited = GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) =>
+            crossing.roadSegmentIds.includes(firstPath.roadSegmentId) &&
+            crossing.roadSegmentIds.includes(secondPath.roadSegmentId) &&
+            Math.hypot(
+              intersection.x - crossing.approximatePoint.x,
+              intersection.z - crossing.approximatePoint.z
+            ) <= 8
+          );
+          if (!isAudited) return false;
+        }
+      }
+    }
+  }
+
   const nodeIds = new Set(GREATER_ACCRA_MAP_NODES.map((node) => node.nodeId));
   const regionAnchorIds = new Set(GREATER_ACCRA_REGION_ANCHORS.map((anchor) => anchor.regionId));
   const pathIds = new Set(GREATER_ACCRA_ROAD_PATHS.map((path) => path.roadSegmentId));
