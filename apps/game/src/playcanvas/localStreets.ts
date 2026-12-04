@@ -25,7 +25,7 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Jamestown coastal connector", width: 11, points: [{ x: -110, z: -1550 }, { x: -100, z: -1710 }, { x: -900, z: -1710 }, { x: -1600, z: -1750 }, { x: -2258, z: -1850 }] },
   { name: "Osu Castle seafront approach", width: 11, points: [{ x: 1450, z: -1350 }, { x: 1350, z: -1700 }, { x: 1185, z: -2030 }] },
   { name: "Osu residential connector", width: 12, points: [{ x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }] },
-  { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1700, z: -1600 }] },
+  { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1783.333, z: -1600 }] },
   { name: "Cantonments residential link", width: 10, points: [{ x: 1250, z: -350 }, { x: 1600, z: -650 }, { x: 1950, z: -900 }, { x: 1850, z: -1650 }] },
   { name: "Labone neighbourhood street", width: 10, points: [{ x: 1850, z: -1650 }, { x: 2150, z: -1450 }, { x: 2550, z: -1450 }, { x: 2750, z: -1750 }] },
   { name: "Labadi beach road local", width: 12, points: [{ x: 2300, z: -1900 }, { x: 2450, z: -2250 }, { x: 3200, z: -2250 }] },
@@ -54,7 +54,8 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
   { id: "makola-market-ring-road", roadIds: ["ring-road-central", "Makola market street"], point: { x: 438, z: 80 } },
   { id: "independence-osu-residential", roadIds: ["Independence Square approach", "Osu residential connector"], point: { x: 1150, z: -1450 } },
   { id: "osu-castle-residential", roadIds: ["Osu Castle seafront approach", "Osu residential connector"], point: { x: 1421.4, z: -1450 } },
-  { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } }
+  { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } },
+  { id: "osu-oxford-la-beach-road", roadIds: ["Osu Oxford Street", "la-beach-road"], point: { x: 1783.333, z: -1600 } }
 ] as const;
 
 function hasValidRoadCrossingAudit(): boolean {
