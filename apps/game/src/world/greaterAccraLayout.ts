@@ -235,12 +235,34 @@ export function isGreaterAccraMapLayoutValid(): boolean {
   const networkNodeIds = new Set(GREATER_ACCRA_ROAD_NETWORK.nodes.map((node) => node.id));
   const networkSegmentIds = new Set(GREATER_ACCRA_ROAD_NETWORK.segments.map((segment) => segment.id));
   const mapPathIds = new Set(GREATER_ACCRA_ROAD_PATHS.map((path) => path.roadSegmentId));
-  if (GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) =>
-    crossing.roadSegmentIds.some((roadId) => !networkSegmentIds.has(roadId) || !mapPathIds.has(roadId)) ||
-    !Number.isFinite(crossing.approximatePoint.x) || !Number.isFinite(crossing.approximatePoint.z) ||
-    crossing.approximatePoint.x < GREATER_ACCRA_MAP_EXTENT.minX || crossing.approximatePoint.x > GREATER_ACCRA_MAP_EXTENT.maxX ||
-    crossing.approximatePoint.z < GREATER_ACCRA_MAP_EXTENT.minZ || crossing.approximatePoint.z > GREATER_ACCRA_MAP_EXTENT.maxZ
-  )) return false;
+  const crossingIds = new Set<string>();
+  const distanceToPath = (point: MapPoint, path: MapRoadPath): number => {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < path.points.length - 1; index++) {
+      const a = path.points[index], b = path.points[index + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const lengthSquared = dx * dx + dz * dz;
+      const t = lengthSquared > 0
+        ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / lengthSquared))
+        : 0;
+      nearest = Math.min(nearest, Math.hypot(point.x - (a.x + dx * t), point.z - (a.z + dz * t)));
+    }
+    return nearest;
+  };
+  if (GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) => {
+    if (crossingIds.has(crossing.id)) return true;
+    crossingIds.add(crossing.id);
+    if (crossing.roadSegmentIds[0] === crossing.roadSegmentIds[1]) return true;
+    if (crossing.roadSegmentIds.some((roadId) => !networkSegmentIds.has(roadId) || !mapPathIds.has(roadId))) return true;
+    const { x, z } = crossing.approximatePoint;
+    if (!Number.isFinite(x) || !Number.isFinite(z) ||
+      x < GREATER_ACCRA_MAP_EXTENT.minX || x > GREATER_ACCRA_MAP_EXTENT.maxX ||
+      z < GREATER_ACCRA_MAP_EXTENT.minZ || z > GREATER_ACCRA_MAP_EXTENT.maxZ) return true;
+    return crossing.roadSegmentIds.some((roadId) => {
+      const path = GREATER_ACCRA_ROAD_PATHS.find((candidate) => candidate.roadSegmentId === roadId);
+      return !path || distanceToPath(crossing.approximatePoint, path) > 8;
+    });
+  })) return false;
 
   const nodeIds = new Set(GREATER_ACCRA_MAP_NODES.map((node) => node.nodeId));
   const regionAnchorIds = new Set(GREATER_ACCRA_REGION_ANCHORS.map((anchor) => anchor.regionId));
