@@ -30,13 +30,31 @@ function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
     const p2 = points[i + 1];
     const p3 = points[Math.min(points.length - 1, i + 2)];
     const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(4, Math.ceil(span / 240));
+    const steps = Math.max(4, Math.ceil(span / 100));
     for (let step = 1; step <= steps; step++) {
       const t = step / steps, t2 = t * t, t3 = t2 * t;
       result.push({
         x: 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
         z: 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3)
       });
+    }
+  }
+  return result;
+}
+
+
+/** Split authored polylines into short pieces so midpoint ownership cannot
+ * leave long rail, coast or local-street meshes stranded in an unloaded chunk. */
+function subdividePolyline(points: readonly RoadPoint[], maxLength = 100): RoadPoint[] {
+  if (points.length < 2) return [...points];
+  const result: RoadPoint[] = [points[0]];
+  for (let index = 0; index < points.length - 1; index++) {
+    const a = points[index], b = points[index + 1];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const pieces = Math.max(1, Math.ceil(length / maxLength));
+    for (let piece = 1; piece <= pieces; piece++) {
+      const t = piece / pieces;
+      result.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
     }
   }
   return result;
@@ -74,7 +92,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
-  const coast = GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order);
+  const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
   for (const visual of districtVisuals) {
     const key = `${Math.floor(visual.x / 600)}:${Math.floor(visual.z / 600)}`;
@@ -176,8 +194,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
         for (const route of GREATER_ACCRA_RAIL_ROUTES) {
           if (!route.firstRelease) continue;
-          for (let index = 0; index < route.points.length - 1; index++) {
-            const a = route.points[index], b = route.points[index + 1];
+          const railPoints = subdividePolyline(route.points);
+          for (let index = 0; index < railPoints.length - 1; index++) {
+            const a = railPoints[index], b = railPoints[index + 1];
             const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
             if (length < 1) continue;
             const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
@@ -214,8 +233,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
         // Neighbourhood streets, market connectors and residential access roads.
         for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-          for (let index = 0; index < street.points.length - 1; index++) {
-            const a = street.points[index], b = street.points[index + 1];
+          const streetPoints = subdividePolyline(street.points);
+          for (let index = 0; index < streetPoints.length - 1; index++) {
+            const a = streetPoints[index], b = streetPoints[index + 1];
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
             if (length < 2) continue;
