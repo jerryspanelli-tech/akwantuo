@@ -136,9 +136,12 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
 /** Guard the single-source landmark collision/streaming footprint registry. */
 export function isGreaterAccraLandmarkFootprintRegistryValid(): boolean {
   const ids = new Set<string>();
+  const labels = new Set<string>();
   for (const item of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
-    if (!item.id.trim() || ids.has(item.id)) return false;
+    const normalizedLabel = item.label.trim().toLocaleLowerCase();
+    if (!item.id.trim() || ids.has(item.id) || !normalizedLabel || labels.has(normalizedLabel)) return false;
     ids.add(item.id);
+    labels.add(normalizedLabel);
     if (![item.x, item.z, item.minX, item.maxX, item.minZ, item.maxZ].every(Number.isFinite)) return false;
     if (item.maxX <= item.minX || item.maxZ <= item.minZ) return false;
     if (item.x < item.minX || item.x > item.maxX || item.z < item.minZ || item.z > item.maxZ) return false;
