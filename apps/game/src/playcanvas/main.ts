@@ -517,9 +517,38 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
-  canvas.addEventListener("pointerdown", (event) => { dragPointer = event.pointerId; lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointermove", (event) => { if (dragPointer !== event.pointerId) return; cameraYaw -= (event.clientX - lastX) * 0.22; cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30); lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    dragPointer = event.pointerId;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    try { canvas.setPointerCapture(event.pointerId); } catch { /* window listeners remain as fallback */ }
+    document.documentElement.dataset.akwantuoCameraDragActive = "true";
+  });
+  const updateCameraDrag = (event: PointerEvent) => {
+    if (dragPointer !== event.pointerId) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    cameraYaw -= dx * 0.22;
+    cameraPitch = clamp(cameraPitch + dy * 0.12, -2, 30);
+    lastX = event.clientX;
+    lastY = event.clientY;
+    // Publish immediately so input diagnostics do not wait for the next
+    // throttled world telemetry tick.
+    document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
+    document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
+  };
+  canvas.addEventListener("pointermove", updateCameraDrag);
+  window.addEventListener("pointermove", updateCameraDrag);
+  const finishCameraDrag = (event: PointerEvent) => {
+    if (dragPointer !== event.pointerId) return;
+    dragPointer = null;
+    document.documentElement.dataset.akwantuoCameraDragActive = "false";
+  };
+  canvas.addEventListener("pointerup", finishCameraDrag);
+  canvas.addEventListener("pointercancel", finishCameraDrag);
+  window.addEventListener("pointerup", finishCameraDrag);
+  window.addEventListener("pointercancel", finishCameraDrag);
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
