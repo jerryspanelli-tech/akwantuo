@@ -101,19 +101,25 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     palm: material(0.23, 0.31, 0.17)
   };
 
-  // Lightweight procedural surface grain: subtle pixel variation gives asphalt, concrete,
-  // earth and sand a material response instead of perfectly flat primitive colors.
+  // Deterministic, neutral-tinted grain adds surface detail without halving
+  // the material's authored diffuse colour (the previous 128/255 texture did).
   const surfaceTexture = (name: string, base: [number, number, number], amplitude: number) => {
     const canvas = document.createElement("canvas");
     canvas.width = 256; canvas.height = 256;
     const context = canvas.getContext("2d");
     if (!context) return null;
     const pixels = context.createImageData(256, 256);
+    let seed = name.split("").reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 2166136261);
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const tint = [(base[0] - base[2]) * 0.025, (base[1] - base[2]) * 0.025, 0];
     for (let i = 0; i < pixels.data.length; i += 4) {
-      const grain = (Math.random() - 0.5) * amplitude;
-      pixels.data[i] = Math.max(0, Math.min(255, 128 + grain));
-      pixels.data[i + 1] = Math.max(0, Math.min(255, 128 + grain));
-      pixels.data[i + 2] = Math.max(0, Math.min(255, 128 + grain));
+      const grain = (random() - 0.5) * amplitude;
+      pixels.data[i] = Math.max(0, Math.min(255, 228 + grain + tint[0]));
+      pixels.data[i + 1] = Math.max(0, Math.min(255, 228 + grain + tint[1]));
+      pixels.data[i + 2] = Math.max(0, Math.min(255, 228 + grain + tint[2]));
       pixels.data[i + 3] = 255;
     }
     context.putImageData(pixels, 0, 0);
@@ -126,7 +132,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const earthGrain = surfaceTexture("Accra earth grain", [110, 94, 69], 22);
   const sandGrain = surfaceTexture("Coastal sand grain", [194, 168, 124], 18);
   for (const [surface, texture] of [[mats.road, roadGrain], [mats.roadFuture, roadGrain], [mats.concrete, concreteGrain], [mats.lightConcrete, concreteGrain], [mats.earth, earthGrain], [mats.sand, sandGrain]] as const) {
-    if (texture) { surface.diffuseMap = texture; surface.gloss = 8; surface.update(); }
+    if (texture) { surface.diffuseMap = texture; surface.gloss = 0.16; surface.update(); }
+  mats.glass.specular = new Color(0.28, 0.31, 0.33); mats.glass.gloss = 0.72; mats.glass.update();
+  mats.modern.specular = new Color(0.16, 0.19, 0.2); mats.modern.gloss = 0.42; mats.modern.update();
   }
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
