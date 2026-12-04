@@ -9,8 +9,10 @@ import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { createRoadStreaming } from "./roadStreaming";
+import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
+const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -540,6 +542,8 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
+  const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
+  window.addEventListener("pagehide", () => minimap?.destroy(), { once: true });
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.target;
@@ -844,7 +848,13 @@ async function boot() {
     const height = inVehicle ? 4.4 : 3.6;
     camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
     camera.lookAt(focus.x, focus.y + 1.15, focus.z);
-    if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
+    if (elapsed > 0.10) {
+      updateButtons();
+      const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+      const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
+      minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
+      elapsed = 0;
+    }
     elapsed += step;
     if (status) status.textContent = firstJourneyComplete ? "LABADI BEACH · ARRIVED" : inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (objective) objective.textContent = firstJourneyComplete ? "Journey complete · Welcome to Labadi Beach!" : inVehicle ? "Drive towards Labadi Beach" : "Explore Osu and find the taxi";
