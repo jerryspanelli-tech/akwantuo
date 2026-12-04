@@ -70,7 +70,7 @@ export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
   setRoadWetness(wetness: number): void;
   setNightLevel(night: number): void;
-  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[] };
+  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[]; streetLights: number };
   dispose(): void;
 };
 
@@ -379,7 +379,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       return {
         loadedChunks: manager.getLoadedChunkKeys().length,
         pendingChunks: manager.getPendingChunkKeys().length,
-        loadedChunkKeys: manager.getLoadedChunkKeys()
+        loadedChunkKeys: manager.getLoadedChunkKeys(),
+        streetLights: streetlightEntities.size
       };
     },
     dispose() {
