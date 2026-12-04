@@ -98,6 +98,12 @@ export const GREATER_ACCRA_ROAD_PATHS: readonly MapRoadPath[] = [
     designNote: "Western approach from Mallam toward Kaneshie; reserve frontage roads and local access."
   },
   {
+    roadSegmentId: "n1-achimota-connector",
+    points: [{ x: -2850, z: -250 }, { x: -2600, z: 450 }, { x: -2150, z: 1250 }, { x: -1750, z: 2100 }],
+    playableInFirstRelease: true,
+    designNote: "Connector linking Kaneshie to the Achimota interchange and the N6 corridor; junction ramps remain a separate detail pass."
+  },
+  {
     roadSegmentId: "n1-central-approach",
     points: [{ x: -2850, z: -250 }, { x: -1900, z: 0 }, { x: -1050, z: 250 }, { x: -450, z: 450 }],
     playableInFirstRelease: true,
