@@ -30,6 +30,20 @@ async function hold(page, context, locator, durationMs, mobile) {
   }
 }
 
+async function holdKey(context, page, key, code, durationMs) {
+  await page.bringToFront();
+  const cdp = await context.newCDPSession(page);
+  const keyCode = code === "KeyW" ? 87 : code === "KeyA" ? 65 : code === "KeyS" ? 83 : 68;
+  await cdp.send("Input.dispatchKeyEvent", {
+    type: "rawKeyDown", key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode
+  });
+  await page.waitForTimeout(durationMs);
+  await cdp.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode
+  });
+  await cdp.detach();
+}
+
 async function drag(page, context, locator, mobile) {
   const bounds = await locator.boundingBox();
   if (!bounds) throw new Error("Steering control has no visible bounds");
@@ -108,9 +122,7 @@ try {
     if (target.mobile) {
       await hold(page, context, page.locator("#accelerate"), 1800, true);
     } else {
-      await page.keyboard.down("w");
-      await page.waitForTimeout(1800);
-      await page.keyboard.up("w");
+      await holdKey(context, page, "w", "KeyW", 1800);
     }
     const accelerated = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!accelerated || accelerated.speed < 5) {
@@ -139,9 +151,7 @@ try {
     if (target.mobile) {
       await drag(page, context, page.locator("#vehicle-stick"), true);
     } else {
-      await page.keyboard.down("d");
-      await page.waitForTimeout(650);
-      await page.keyboard.up("d");
+      await holdKey(context, page, "d", "KeyD", 650);
     }
     const steered = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!steered || Math.abs(steered.yaw - yawBefore) < 0.05) {
@@ -152,9 +162,7 @@ try {
     if (target.mobile) {
       await hold(page, context, page.locator("#reverse"), 350, true);
     } else {
-      await page.keyboard.down("s");
-      await page.waitForTimeout(350);
-      await page.keyboard.up("s");
+      await holdKey(context, page, "s", "KeyS", 350);
     }
     const braking = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!braking || braking.speed < 0 || braking.speed >= beforeBrake) {
@@ -163,9 +171,7 @@ try {
     if (target.mobile) {
       await hold(page, context, page.locator("#reverse"), 850, true);
     } else {
-      await page.keyboard.down("s");
-      await page.waitForTimeout(850);
-      await page.keyboard.up("s");
+      await holdKey(context, page, "s", "KeyS", 850);
     }
     const reversing = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!reversing || reversing.speed >= 0 || await gearDisplay.textContent() !== "REVERSE") {
