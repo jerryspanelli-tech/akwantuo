@@ -122,13 +122,13 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   ];
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2, signalStop: { x: -520, z: 427 }, signalOffset: 0 },
-    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3, signalStop: { x: -350, z: 417 }, signalOffset: 16 },
+    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3, signalStop: { x: -550, z: 483 }, signalOffset: 16 },
     { root: createVehicle("N4 private saloon", materials.silver, 1.9, 4.2, 1.4), route: n4Road, segment: 1, progress: 0.2, speed: 9.2, lane: -2.2, signalStop: { x: 4920, z: 1740 }, signalOffset: 4 },
     { root: createVehicle("Spintex delivery pickup", materials.blue, 2, 4.8, 1.65), route: spintexRoad, segment: 2, progress: 0.62, speed: 8.1, lane: -2.2, signalStop: { x: 5530, z: -1040 }, signalOffset: 8 },
     { root: createVehicle("Achimota Ofankor taxi", materials.taxi, 1.9, 4.1, 1.45), route: n6Road, segment: 0, progress: 0.55, speed: 8.8, lane: -2.1, signalStop: { x: -2120, z: 3820 }, signalOffset: 12 },
     { root: createVehicle("Madina Adenta trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n4Road.slice().reverse(), segment: 4, progress: 0.3, speed: 7.2, lane: 2.25, signalStop: { x: 5080, z: 1760 }, signalOffset: 20 },
     { root: createVehicle("Circle to Osu saloon", materials.silver, 1.9, 4.2, 1.4), route: centralRoad, segment: 1, progress: 0.7, speed: 7.8, lane: -2.15, signalStop: { x: 1190, z: -320 }, signalOffset: 24 },
-    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2, signalStop: { x: 5700, z: -1260 }, signalOffset: 28 }
+    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2, signalStop: { x: 5650, z: -1100 }, signalOffset: 28 }
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
