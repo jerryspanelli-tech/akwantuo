@@ -53,10 +53,12 @@ async function readDiagnostics(page) {
     return {
       playerX: Number(d.akwantuoPlayerX),
       playerZ: Number(d.akwantuoPlayerZ),
+      playerY: Number(d.akwantuoPlayerY),
       vehicleX: Number(d.akwantuoVehicleX),
       vehicleZ: Number(d.akwantuoVehicleZ),
       inVehicle: d.akwantuoInVehicle === "true",
       vehicleSpeed: Number(d.akwantuoVehicleSpeed),
+      vehicleYaw: Number(d.akwantuoVehicleYaw),
       weather: d.akwantuoWeather ?? "",
       wetness: Number(d.akwantuoRoadWetness),
       loadedChunks: (d.akwantuoChunkKeys ?? "").split(",").filter(Boolean),
@@ -209,8 +211,34 @@ for (const target of targets) {
     await page.mouse.move(sx + steering.width * 0.22, sy, { steps: 4 });
     await page.waitForTimeout(650);
     await page.mouse.up();
+    const afterSteer = await readDiagnostics(page);
+    if (Math.abs(afterSteer.vehicleYaw - afterDrive.vehicleYaw) < 0.03) {
+      throw new Error(target.name + ": vehicle steering input did not change heading.");
+    }
     await activate(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
+
+    // The on-foot jump button must still work after leaving the vehicle.
+    await activate(page.locator("#jump"));
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, {
+      timeout: 3000
+    });
+
+    // Cross the 600 m chunk grid using a localhost-only hook. The new chunk
+    // must load and the distant Osu chunk must be disposed.
+    await page.evaluate(() => {
+      const hooks = (window as any).__akwantuoTestHooks;
+      if (!hooks) throw new Error("Local chunk-stream test hook is unavailable.");
+      hooks.movePlayerTo(3000, -1500);
+    });
+    await page.waitForFunction(() =>
+      (document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",").includes("5:-3"),
+      { timeout: 30000 }
+    );
+    await page.waitForFunction(() =>
+      !(document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",").includes("1:-3"),
+      { timeout: 30000 }
+    );
 
     // Rain is forced only on localhost by the test flag. Check that the weather
     // state changes and streamed asphalt receives a non-zero wetness value.
