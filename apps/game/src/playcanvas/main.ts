@@ -929,6 +929,7 @@ async function boot() {
         movePlayerTo: (x: number, z: number) => void;
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
+        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -937,7 +938,8 @@ async function boot() {
         roadStreaming.update({ x, z });
       },
       getPlayerY: () => player.getPosition().y,
-      getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y })
+      getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed })
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
