@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
-import { WorldChunkManager, type ChunkBounds } from "../world/chunkManager";
+import { WorldChunkManager } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
