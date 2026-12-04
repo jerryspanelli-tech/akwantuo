@@ -105,7 +105,9 @@ export const GREATER_ACCRA_ROAD_PATHS: readonly MapRoadPath[] = [
   },
   {
     roadSegmentId: "n1-central-approach",
-    points: [{ x: -2850, z: -250 }, { x: -1900, z: 0 }, { x: -1050, z: 250 }, { x: -450, z: 450 }],
+    // Keep the central approach south of the Arts Centre and Kwame Nkrumah
+    // Memorial footprints, with a narrow shared access junction west of the park.
+    points: [{ x: -2850, z: -250 }, { x: -1900, z: 0 }, { x: -1350, z: 90 }, { x: -1000, z: 170 }, { x: -850, z: 170 }, { x: -600, z: 170 }, { x: -450, z: 450 }],
     playableInFirstRelease: true,
     designNote: "Central approach into the Circle interchange; detailed ramps and local links remain to be designed."
   },
