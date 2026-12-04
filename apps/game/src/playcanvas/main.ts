@@ -381,6 +381,23 @@ async function boot() {
       throw new Error("Sports car GLB contains no visible render meshes.");
     }
 
+    // Record the imported material/texture state so a GLB that technically
+    // loads but silently loses KTX2 maps cannot pass the visual asset audit.
+    const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+    const materialDiagnostics = importedMaterials.map((material: any) => ({
+      name: material.name ?? "unnamed",
+      diffuse: [material.diffuse?.r ?? null, material.diffuse?.g ?? null, material.diffuse?.b ?? null],
+      diffuseMap: Boolean(material.diffuseMap),
+      normalMap: Boolean(material.normalMap),
+      metalnessMap: Boolean(material.metalnessMap),
+      specularMap: Boolean(material.specularMap),
+      opacityMap: Boolean(material.opacityMap),
+      emissiveMap: Boolean(material.emissiveMap),
+      opacity: material.opacity ?? null
+    }));
+    document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
+    console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
+
     // Mesh AABBs are measured after hierarchy sync. Center the model over the
     // vehicle controller and lift/lower it by its actual lowest mesh point.
     let minX = Number.POSITIVE_INFINITY, maxX = Number.NEGATIVE_INFINITY;
