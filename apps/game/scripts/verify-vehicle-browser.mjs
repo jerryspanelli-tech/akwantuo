@@ -108,7 +108,22 @@ try {
     await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
     const accelerated = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!accelerated || accelerated.speed < 5) {
-      throw new Error(target.name + ": accelerator failed to build road speed: " + JSON.stringify({ initial, accelerated }));
+      const inputDiagnostic = await page.evaluate(() => {
+        const button = document.querySelector("#accelerate");
+        const rect = button?.getBoundingClientRect();
+        const hit = rect ? document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
+        return {
+          accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
+          lastEvent: document.documentElement.dataset.akwantuoAcceleratorLastEvent ?? "",
+          pressed: button?.classList.contains("pressed") ?? false,
+          hidden: button?.hidden ?? true,
+          disabled: button?.disabled ?? true,
+          hit: hit ? { id: hit.id, tag: hit.tagName, pointerEvents: getComputedStyle(hit).pointerEvents } : null,
+          bounds: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+        };
+      });
+      throw new Error(target.name + ": accelerator failed to build road speed: " +
+        JSON.stringify({ initial, accelerated, inputDiagnostic }));
     }
     const shownSpeed = Number(await speedDisplay.textContent());
     if (Math.abs(shownSpeed - Math.round(Math.abs(accelerated.speed) * 3.6)) > 1) {
