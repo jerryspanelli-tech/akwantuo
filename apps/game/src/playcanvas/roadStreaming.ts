@@ -93,6 +93,30 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
   const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
+
+  // Prepare immutable segment descriptors once, then let each chunk visit only
+  // the geometry it owns. This avoids rescanning the full arterial network on
+  // every chunk load while preserving the same half-open midpoint ownership.
+  type ArterialSegment = {
+    roadSegmentId: string; motorway: boolean; width: number;
+    a: RoadPoint; b: RoadPoint;
+  };
+  const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
+  for (const path of GREATER_ACCRA_ROAD_PATHS) {
+    if (!path.playableInFirstRelease) continue;
+    const motorway = /^(n1|n4|n6)-/.test(roadSegmentId);
+    const width = roadWidth(roadSegmentId);
+    const points = smoothRoadCentreline(path.points);
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1];
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+      const key = `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
+      const segment = { roadSegmentId: roadSegmentId, motorway, width, a, b };
+      const bucket = arterialSegmentsByChunk.get(key);
+      if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
+    }
+  }
+
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
   for (const visual of districtVisuals) {
     const key = `${Math.floor(visual.x / 600)}:${Math.floor(visual.z / 600)}`;
@@ -146,36 +170,30 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
-        for (const path of GREATER_ACCRA_ROAD_PATHS) {
-          if (!path.playableInFirstRelease) continue;
-          const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-          const width = roadWidth(path.roadSegmentId);
-          const points = smoothRoadCentreline(path.points);
-          for (let index = 0; index < points.length - 1; index++) {
-            const a = points[index], b = points[index + 1];
+        for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
+            const { roadSegmentId, motorway, width, a, b } = segment;
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
             if (length < 1) continue;
             const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-            if (!ownsMidpoint(bounds, x, z)) continue;
             const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
             const radians = yaw * Math.PI / 180;
             const nx = Math.cos(radians), nz = -Math.sin(radians);
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(path.roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(path.roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(path.roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
+              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
                 const edgeOffset = offset + carriageWidth / 2 - 0.35;
                 addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              addBox(path.roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
               for (let mark = 12; mark < length - 4; mark += 34) {
                 const t = mark / length;
-                addBox(path.roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
