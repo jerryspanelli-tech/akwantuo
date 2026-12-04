@@ -183,6 +183,36 @@ export const GREATER_ACCRA_ROAD_PATHS: readonly MapRoadPath[] = [
   }
 ] as const;
 
+/**
+ * Geometric intersections discovered in the stylised map that do not yet
+ * have an authored junction / grade-separation design. Keep these explicit:
+ * the road streamer must not infer a flat junction from 2D line crossings.
+ */
+export type MapRoadCrossingAudit = Readonly<{
+  id: string;
+  roadSegmentIds: readonly [string, string];
+  approximatePoint: MapPoint;
+  status: "needs-topology-review";
+  note: string;
+}>;
+
+export const GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS: readonly MapRoadCrossingAudit[] = [
+  {
+    id: "n1-liberation-road-crossing",
+    roadSegmentIds: ["n1-tema-corridor", "liberation-road"],
+    approximatePoint: { x: 1169.8, z: 292 },
+    status: "needs-topology-review",
+    note: "The current schematic centrelines intersect, but the intended junction and elevation relationship are not established."
+  },
+  {
+    id: "n1-spintex-flowerpot-crossing",
+    roadSegmentIds: ["n1-tema-corridor", "spintex-road"],
+    approximatePoint: { x: 4897.1, z: -116.3 },
+    status: "needs-topology-review",
+    note: "Flowerpot is a multi-level motorway interchange; the simplified N1 and Spintex paths do not yet encode its ramps, flyover and ground-level connections."
+  }
+];
+
 export function getMapNodePosition(nodeId: string): MapNodePosition | undefined {
   return GREATER_ACCRA_MAP_NODES.find((node) => node.nodeId === nodeId);
 }
@@ -196,6 +226,14 @@ export function isGreaterAccraMapLayoutValid(): boolean {
   const regionIds = new Set(GREATER_ACCRA_REGIONS.map((region) => region.id));
   const networkNodeIds = new Set(GREATER_ACCRA_ROAD_NETWORK.nodes.map((node) => node.id));
   const networkSegmentIds = new Set(GREATER_ACCRA_ROAD_NETWORK.segments.map((segment) => segment.id));
+  const mapPathIds = new Set(GREATER_ACCRA_ROAD_PATHS.map((path) => path.roadSegmentId));
+  if (GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) =>
+    crossing.roadSegmentIds.some((roadId) => !networkSegmentIds.has(roadId) || !mapPathIds.has(roadId)) ||
+    !Number.isFinite(crossing.approximatePoint.x) || !Number.isFinite(crossing.approximatePoint.z) ||
+    crossing.approximatePoint.x < GREATER_ACCRA_MAP_EXTENT.minX || crossing.approximatePoint.x > GREATER_ACCRA_MAP_EXTENT.maxX ||
+    crossing.approximatePoint.z < GREATER_ACCRA_MAP_EXTENT.minZ || crossing.approximatePoint.z > GREATER_ACCRA_MAP_EXTENT.maxZ
+  )) return false;
+
   const nodeIds = new Set(GREATER_ACCRA_MAP_NODES.map((node) => node.nodeId));
   const regionAnchorIds = new Set(GREATER_ACCRA_REGION_ANCHORS.map((anchor) => anchor.regionId));
   const pathIds = new Set(GREATER_ACCRA_ROAD_PATHS.map((path) => path.roadSegmentId));
