@@ -386,6 +386,23 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(sign.label + " directional board", sign.x, 5.4, sign.z + 24, 11, 2.1, 0.4, makeSignMaterial(sign.label));
   }
 
+  // Zebra crossings add visible pedestrian priority at major urban junctions.
+  const addCrosswalk = (name: string, x: number, z: number, roadYaw: number) => {
+    const radians = roadYaw * Math.PI / 180;
+    for (let stripe = -3; stripe <= 3; stripe++) {
+      const offset = stripe * 1.25;
+      box(name + " zebra crossing stripe", x + Math.sin(radians) * offset, 0.17,
+        z + Math.cos(radians) * offset, 12, 0.035, 0.62, mats.white, roadYaw);
+    }
+  };
+  addCrosswalk("Circle west approach", -520, 430, 74);
+  addCrosswalk("37 Ridge junction", 1215, -335, 115);
+  addCrosswalk("Tetteh Quarshie junction", 3665, 1750, 84);
+  addCrosswalk("Madina junction", 4975, 1750, 70);
+  addCrosswalk("Spintex junction", 5560, -1085, 34);
+  addCrosswalk("Ofankor junction", -2135, 3900, 8);
+  addCrosswalk("Osu junction", 1450, -1320, 0);
+
   // Keep one authoritative spatial footprint per named landmark. The detailed
   // landmark builder below supplies the visible architecture; these blockers
   // prevent the player and vehicles passing through the site compounds.
