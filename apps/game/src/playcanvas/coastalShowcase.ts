@@ -10,7 +10,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
     const value = new StandardMaterial();
     value.diffuse = new Color(r, g, b);
     value.specular = new Color(0.08, 0.08, 0.08);
-    value.gloss = 18;
+    value.gloss = 0.24;
     value.update();
     return value;
   };
@@ -29,6 +29,11 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const curb = mat(0.58, 0.57, 0.52);
   const red = mat(0.55, 0.16, 0.12);
   const yellow = mat(0.86, 0.65, 0.25);
+  sea.specular = new Color(0.28, 0.34, 0.38);
+  sea.gloss = 0.62;
+  sea.update();
+  foam.gloss = 0.38;
+  foam.update();
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, yaw = 0, pitch = 0) => {
     const entity = new Entity(name);

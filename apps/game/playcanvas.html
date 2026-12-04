@@ -11,6 +11,7 @@
 <body>
   <main id="game">
     <canvas id="application" aria-label="AKWANTUO playable Ghana-inspired 3D world"></canvas>
+    <canvas id="minimap" class="game-minimap" aria-label="Nearby streets and player direction" aria-hidden="true"></canvas>
     <header class="top-hud"><a href="./" class="wordmark">AKWANTUO<span>.</span></a><div><strong id="district">OSU · ACCRA</strong><small id="world-status">LOADING WORLD</small></div></header>
     <section class="health-hud" aria-label="Player health">
       <div class="health-label"><span>♥</span><strong>HEALTH</strong><b id="health-value">100</b></div>
@@ -33,6 +34,10 @@
           <div class="vehicle-stick" id="vehicle-stick" role="application" aria-label="Vehicle steering joystick">
             <div class="stick-ring"></div><div class="stick-knob" id="vehicle-stick-knob"></div>
           </div>
+        </div>
+        <div class="vehicle-speedometer" aria-label="Vehicle speed">
+          <strong id="vehicle-speed">0</strong><span>KM/H</span>
+          <small id="vehicle-gear">PARK</small>
         </div>
         <div class="vehicle-pedals">
           <button class="vehicle-control accelerate-control" id="accelerate" type="button" aria-label="Gas, accelerate">GAS</button>

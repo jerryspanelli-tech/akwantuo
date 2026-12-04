@@ -11,7 +11,8 @@ function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
   material.diffuse = new Color(r, g, b);
   material.specular = new Color(0.035, 0.035, 0.035);
-  material.gloss = 8;
+  // PlayCanvas gloss is normalized to 0–1; most road markings and props are matte.
+  material.gloss = 0.22;
   material.update();
   return material;
 }
@@ -91,7 +92,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
     asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
-    asphalt.gloss = 8 + amount * 48;
+    // PlayCanvas gloss is normalized 0–1; rain increases reflectivity smoothly.
+    asphalt.gloss = 0.14 + amount * 0.58;
     asphalt.update();
   };
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);

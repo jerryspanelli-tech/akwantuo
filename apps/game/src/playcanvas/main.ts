@@ -3,14 +3,16 @@ import {
   basisInitialize, meshoptInitialize,
   AnimComponentSystem, ContainerHandler, TextureHandler, Asset, Color, StandardMaterial,
   createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2, FILLMODE_FILL_WINDOW,
-  RESOLUTION_AUTO, Entity
+  RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
 } from "playcanvas";
 import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { createRoadStreaming } from "./roadStreaming";
+import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
+const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -99,6 +101,11 @@ async function boot() {
   app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(RESOLUTION_AUTO);
   app.scene.ambientLight = new Color(0.48, 0.49, 0.46);
+  // Atmospheric depth softens the distant Greater Accra skyline without a costly post-process pass.
+  app.scene.fog.type = FOG_LINEAR;
+  app.scene.fog.color = new Color(0.68, 0.77, 0.79);
+  app.scene.fog.start = coarsePointer ? 78 : 105;
+  app.scene.fog.end = coarsePointer ? 205 : 245;
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
 
@@ -253,10 +260,12 @@ async function boot() {
     markPlayerUnavailable("The GLB request or container parse failed.", loadError);
   });
   const camera = new Entity("Third person camera");
-  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
+  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 60, farClip: 280, toneMapping: TONEMAP_ACES2, gammaCorrection: GAMMA_SRGB });
+  // Exposure is a Scene setting in PlayCanvas 2.24, not a CameraComponent option.
+  app.scene.exposure = 1.05;
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: 512 });
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
@@ -320,7 +329,11 @@ async function boot() {
   // collision footprint, enter/exit and camera remain unchanged.
   const vehicle = new Entity("AKWANTUO Sports Car");
   const vehiclePlaceholder = new Entity("Sports car loading fallback");
+  const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
+  vehicle.addChild(vehicleVisualPivot);
+  let vehicleBodyRoll = 0;
+  let vehicleBodyPitch = 0;
   // Do not show box/cylinder stand-ins: the drivable vehicle visual is the imported sports-car GLB.
   vehiclePlaceholder.enabled = true;
   const vehicleBody = new Entity("Fallback sports car body");
@@ -363,7 +376,7 @@ async function boot() {
     const sportsCar = container.instantiateRenderEntity({ castShadows: true });
     sportsCar.name = "Detailed pearl-orange mid-engine sports car";
     sportsCar.enabled = true;
-    vehicle.addChild(sportsCar);
+    vehicleVisualPivot.addChild(sportsCar);
     sportsCar.syncHierarchy();
 
     const meshInstances: any[] = [];
@@ -381,10 +394,18 @@ async function boot() {
       throw new Error("Sports car GLB contains no visible render meshes.");
     }
 
+    const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+    // Add a restrained clear-coat to painted body panels while preserving
+    // the GLB's original base-colour, roughness and normal texture maps.
+    for (const material of importedMaterials as any[]) {
+      if (/paint|body|exterior|car.?shell/i.test(material.name ?? "")) {
+        material.clearCoat = Math.max(Number(material.clearCoat ?? 0), 0.28);
+        material.clearCoatGloss = Math.max(Number(material.clearCoatGloss ?? 0), 0.82);
+        material.update();
+      }
+    }
     if (isBrowserTest) {
-      // Test-only inspection: ensure the external GLB retains its imported
-      // material maps and record their GPU formats without production overhead.
-      const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+      // Test-only inspection: record imported texture maps and GPU formats.
       const textureInfo = (texture: any) => texture ? {
         name: texture.name ?? "",
         width: texture.width ?? null,
@@ -403,7 +424,9 @@ async function boot() {
         specularMap: textureInfo(material.specularMap),
         opacityMap: textureInfo(material.opacityMap),
         emissiveMap: textureInfo(material.emissiveMap),
-        opacity: material.opacity ?? null
+        opacity: material.opacity ?? null,
+        clearCoat: material.clearCoat ?? 0,
+        clearCoatGloss: material.clearCoatGloss ?? 0
       }));
       document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
       console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
@@ -433,6 +456,9 @@ async function boot() {
     );
     sportsCar.syncHierarchy();
     vehiclePlaceholder.enabled = false;
+    document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
+    document.documentElement.dataset.akwantuoVehicleDimensions =
+      [maxX - minX, maxY - minY, maxZ - minZ].map((value) => value.toFixed(2)).join(",");
     document.documentElement.dataset.akwantuoVehicleModel = "sports-car-3d";
     console.info("[AKWANTUO] Detailed sports car loaded and grounded", {
       meshCount: meshInstances.length,
@@ -455,27 +481,34 @@ async function boot() {
   const bindHold = (button: HTMLButtonElement | null, key: keyof typeof vehicleInput) => {
     if (!button) return;
     const diagnosticKey = key === "accelerate" ? "akwantuoAcceleratorLastEvent" : "akwantuoReverseLastEvent";
+    let activePointerId: number | null = null;
     const release = (event: PointerEvent) => {
-      event.preventDefault();
+      if (activePointerId === null || event.pointerId !== activePointerId) return;
+      activePointerId = null;
       vehicleInput[key] = false;
       button.classList.remove("pressed");
       document.documentElement.dataset[diagnosticKey] = event.type;
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     };
     button.addEventListener("pointerdown", (event) => {
+      if (activePointerId !== null) return;
       event.preventDefault();
+      activePointerId = event.pointerId;
       vehicleInput[key] = true;
       button.classList.add("pressed");
       document.documentElement.dataset[diagnosticKey] = "pointerdown";
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "true";
-      button.setPointerCapture(event.pointerId);
     });
-    button.addEventListener("pointerup", release);
-    button.addEventListener("pointercancel", release);
-    button.addEventListener("lostpointercapture", () => {
+    // Track release at window level instead of capturing the pointer. This
+    // keeps held pedals reliable on iOS Safari and desktop browsers when the
+    // pointer moves outside the button while the player is steering.
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", () => {
+      activePointerId = null;
       vehicleInput[key] = false;
       button.classList.remove("pressed");
-      document.documentElement.dataset[diagnosticKey] = "lostpointercapture";
+      document.documentElement.dataset[diagnosticKey] = "blur";
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -540,6 +573,9 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
+  const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
+  let minimapUpdateCount = 0;
+  window.addEventListener("pagehide", () => minimap?.destroy(), { once: true });
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.target;
@@ -577,7 +613,15 @@ async function boot() {
   window.addEventListener("pointercancel", finishCameraDrag);
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
+  // Vehicle speed is metres/second internally; the HUD reports km/h.
+  // Tuned for a quick but controllable road car rather than instant arcade launch.
+  const vehicleMaxForwardSpeed = 31; // about 112 km/h
+  const vehicleMaxReverseSpeed = 8; // about 29 km/h
+  const vehicleEngineAcceleration = 5.2;
+  const vehicleBrakeDeceleration = 13.5;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
+  const vehicleSpeedDisplay = document.querySelector<HTMLElement>("#vehicle-speed");
+  const vehicleGearDisplay = document.querySelector<HTMLElement>("#vehicle-gear");
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
   let firstJourneyComplete = false;
   let nearbyInteraction: { id: string; label: string; x: number; z: number; radius: number } | null = null;
@@ -711,11 +755,13 @@ async function boot() {
       0.085 + daylight * 0.305 + starFade * 0.075
     );
     if (camera.camera) {
-      camera.camera.clearColor = new Color(
+      const atmosphericColor = new Color(
         0.006 + daylight * 0.57 + starFade * 0.018,
         0.012 + daylight * 0.66 + starFade * 0.025,
         0.035 + daylight * 0.68 + starFade * 0.055
       );
+      camera.camera.clearColor = atmosphericColor;
+      app.scene.fog.color = atmosphericColor;
     }
 
     // Tropical showers cycle slowly: one 2-hour in-game weather cycle, with a
@@ -768,21 +814,53 @@ async function boot() {
       const reversing = vehicleInput.reverse || keys.has("KeyS") || keys.has("ArrowDown");
       const keyboardSteer = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
       const steer = clamp(vehicleStickX + keyboardSteer, -1, 1);
-      const throttle = accelerating === reversing ? 0 : accelerating ? 1 : -1;
-      const acceleration = throttle > 0 ? 10.5 : throttle < 0 ? 7.5 : 0;
-      vehicleSpeed = clamp(vehicleSpeed + throttle * acceleration * step, -6.5, 16);
-      // Coasting drag, with stronger resistance near a standstill.
-      if (throttle === 0) {
-        vehicleSpeed *= Math.max(0, 1 - step * (Math.abs(vehicleSpeed) < 0.45 ? 5 : 0.68));
+      // The opposite pedal brakes first; reverse only engages after the car
+      // has slowed to a near stop. This prevents instant direction changes.
+      if (accelerating && !reversing) {
+        if (vehicleSpeed < 0) {
+          vehicleSpeed = Math.min(0, vehicleSpeed + vehicleBrakeDeceleration * step);
+        } else {
+          const speedRatio = clamp(vehicleSpeed / vehicleMaxForwardSpeed, 0, 1);
+          const powerFade = 1 - 0.72 * speedRatio * speedRatio;
+          vehicleSpeed = Math.min(vehicleMaxForwardSpeed,
+            vehicleSpeed + vehicleEngineAcceleration * powerFade * step);
+        }
+      } else if (reversing && !accelerating) {
+        if (vehicleSpeed > 0) {
+          vehicleSpeed = Math.max(0, vehicleSpeed - vehicleBrakeDeceleration * step);
+        } else {
+          vehicleSpeed = Math.max(-vehicleMaxReverseSpeed, vehicleSpeed - 3.8 * step);
+        }
+      } else {
+        // Rolling resistance and aerodynamic drag gently bring the car to rest.
+        const coastDeceleration = (0.55 + Math.abs(vehicleSpeed) * 0.035) * step;
+        vehicleSpeed = Math.abs(vehicleSpeed) <= coastDeceleration
+          ? 0
+          : vehicleSpeed - Math.sign(vehicleSpeed) * coastDeceleration;
       }
-      const steeringGrip = 0.3 + Math.min(Math.abs(vehicleSpeed) / 8, 1) * 0.7;
-      // Proportional analog steering: small thumb movements make gentle turns.
-      vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
+      // Steering authority rises with road speed, so the car cannot spin in
+      // place. Wet roads reduce available grip slightly but never disable input.
+      const speedForSteering = clamp(Math.abs(vehicleSpeed) / 7, 0, 1);
+      const wetGrip = 1 - roadWetness * 0.28;
+      const yawRate = steer * speedForSteering * 1.22 * wetGrip * (vehicleSpeed >= 0 ? 1 : -1);
+      vehicleYaw += yawRate * step;
       const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
+      // Subtle chassis movement communicates suspension and weight transfer
+      // without adding physics bodies or expensive per-frame allocations.
+      const rollTarget = -steer * clamp(Math.abs(vehicleSpeed) / 18, 0, 1) * 3.2;
+      const pitchTarget = accelerating && !reversing ? -1.1 :
+        reversing && !accelerating && vehicleSpeed < 0 ? 0.7 :
+        reversing && !accelerating && vehicleSpeed > 0 ? 1.0 : 0;
+      vehicleBodyRoll += (rollTarget - vehicleBodyRoll) * Math.min(1, step * 7);
+      vehicleBodyPitch += (pitchTarget - vehicleBodyPitch) * Math.min(1, step * 5);
+      vehicleVisualPivot.setLocalEulerAngles(vehicleBodyPitch, 0, vehicleBodyRoll);
       const vehiclePosition = vehicle.getPosition();
+      if (vehicleSpeedDisplay) vehicleSpeedDisplay.textContent = String(Math.round(Math.abs(vehicleSpeed) * 3.6));
+      if (vehicleGearDisplay) vehicleGearDisplay.textContent =
+        vehicleSpeed < -0.15 ? "REVERSE" : Math.abs(vehicleSpeed) < 0.15 && !accelerating ? "PARK" : "DRIVE";
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
       if (!firstJourneyComplete && Math.hypot(vehiclePosition.x - firstJourneyDestination.x, vehiclePosition.z - firstJourneyDestination.z) <= firstJourneyDestination.radius) {
         firstJourneyComplete = true;
@@ -791,6 +869,10 @@ async function boot() {
       }
       if (exitButton) exitButton.hidden = false;
     } else {
+      // Return the parked vehicle's body to a neutral suspension stance after exit.
+      vehicleBodyRoll += (0 - vehicleBodyRoll) * Math.min(1, step * 5);
+      vehicleBodyPitch += (0 - vehicleBodyPitch) * Math.min(1, step * 4);
+      vehicleVisualPivot.setLocalEulerAngles(vehicleBodyPitch, 0, vehicleBodyRoll);
       const rawMagnitude = Math.hypot(forward, strafe);
       const magnitude = Math.min(1, rawMagnitude);
       const joystickMagnitude = Math.hypot(stickX, stickY);
@@ -844,7 +926,19 @@ async function boot() {
     const height = inVehicle ? 4.4 : 3.6;
     camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
     camera.lookAt(focus.x, focus.y + 1.15, focus.z);
-    if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
+    if (elapsed > 0.10) {
+      updateButtons();
+      const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+      const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
+      minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
+      if (isBrowserTest) {
+        minimapUpdateCount += 1;
+        document.documentElement.dataset.akwantuoMinimapFocusX = mapFocus.x.toFixed(2);
+        document.documentElement.dataset.akwantuoMinimapFocusZ = mapFocus.z.toFixed(2);
+        document.documentElement.dataset.akwantuoMinimapUpdateCount = String(minimapUpdateCount);
+      }
+      elapsed = 0;
+    }
     elapsed += step;
     if (status) status.textContent = firstJourneyComplete ? "LABADI BEACH · ARRIVED" : inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (objective) objective.textContent = firstJourneyComplete ? "Journey complete · Welcome to Labadi Beach!" : inVehicle ? "Drive towards Labadi Beach" : "Explore Osu and find the taxi";

@@ -21,12 +21,21 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     track: makeMaterial(0.58, 0.25, 0.17),
     white: makeMaterial(0.88, 0.86, 0.78)
   };
+  mats.glass.specular = new Color(0.28, 0.31, 0.33);
+  mats.glass.gloss = 0.68;
+  mats.glass.update();
+  mats.blueGlass.specular = new Color(0.30, 0.35, 0.38);
+  mats.blueGlass.gloss = 0.64;
+  mats.blueGlass.update();
+  mats.water.specular = new Color(0.30, 0.36, 0.40);
+  mats.water.gloss = 0.62;
+  mats.water.update();
 
   function makeMaterial(r: number, g: number, b: number): StandardMaterial {
     const value = new StandardMaterial();
     value.diffuse = new Color(r, g, b);
     value.specular = new Color(0.12, 0.12, 0.12);
-    value.gloss = 28;
+    value.gloss = 0.24;
     value.update();
     return value;
   }
