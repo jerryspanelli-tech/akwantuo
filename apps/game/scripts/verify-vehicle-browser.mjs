@@ -1,0 +1,140 @@
+import { chromium } from "playwright";
+
+const origin = "http://127.0.0.1:4173";
+const targets = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false, touch: false },
+  { name: "iphone-8-plus", viewport: { width: 414, height: 736 }, mobile: true, touch: true, dpr: 3,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1" }
+];
+
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
+});
+
+async function hold(page, context, locator, durationMs, mobile) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error("Control has no visible bounds: " + await locator.getAttribute("id"));
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  if (mobile) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
+    await page.waitForTimeout(durationMs);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.waitForTimeout(durationMs);
+    await page.mouse.up();
+  }
+}
+
+async function drag(page, context, locator, mobile) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error("Steering control has no visible bounds");
+  const from = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const to = { x: bounds.x + bounds.width * 0.84, y: from.y };
+  if (mobile) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...from, id: 2 }] });
+    for (let i = 1; i <= 5; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{
+        x: from.x + (to.x - from.x) * i / 5, y: from.y, id: 2
+      }] });
+    }
+    await page.waitForTimeout(650);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.waitForTimeout(650);
+    await page.mouse.up();
+  }
+}
+
+try {
+  for (const target of targets) {
+    const context = await browser.newContext({
+      viewport: target.viewport, isMobile: target.mobile, hasTouch: target.touch,
+      deviceScaleFactor: target.dpr ?? 1, userAgent: target.userAgent
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoPlayCanvasReady === "true" ||
+      document.documentElement.dataset.akwantuoPlayCanvasReady === "false", null, { timeout: 60000 });
+    if (await page.locator("html").getAttribute("data-akwantuo-play-canvas-ready") !== "true") {
+      throw new Error(target.name + ": PlayCanvas startup failed");
+    }
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoVehicleModel === "sports-car-3d" ||
+      document.documentElement.dataset.akwantuoVehicleModel === "fallback", null, { timeout: 45000 });
+    const model = await page.evaluate(() => ({
+      type: document.documentElement.dataset.akwantuoVehicleModel,
+      meshes: Number(document.documentElement.dataset.akwantuoVehicleMeshCount ?? 0),
+      dimensions: document.documentElement.dataset.akwantuoVehicleDimensions ?? "",
+      materials: (() => { try { return JSON.parse(document.documentElement.dataset.akwantuoVehicleMaterials ?? "[]"); } catch { return []; } })()
+    }));
+    if (model.type !== "sports-car-3d" || model.meshes < 1 || !model.dimensions) {
+      throw new Error(target.name + ": detailed vehicle model/mesh bounds failed: " + JSON.stringify(model));
+    }
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#interact");
+      return button instanceof HTMLButtonElement && !button.hidden;
+    }, null, { timeout: 15000 });
+    const interact = page.locator("#interact");
+    if (target.mobile) await interact.tap(); else await interact.click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true" &&
+      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 });
+
+    const speedDisplay = page.locator("#vehicle-speed");
+    const gearDisplay = page.locator("#vehicle-gear");
+    if (await speedDisplay.textContent() !== "0") throw new Error(target.name + ": speedometer did not start at zero");
+    const initial = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
+    const accelerated = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    if (!accelerated || accelerated.speed < 5) {
+      throw new Error(target.name + ": accelerator failed to build road speed: " + JSON.stringify({ initial, accelerated }));
+    }
+    const shownSpeed = Number(await speedDisplay.textContent());
+    if (Math.abs(shownSpeed - Math.round(Math.abs(accelerated.speed) * 3.6)) > 1) {
+      throw new Error(target.name + ": speedometer does not match actual vehicle speed: " + JSON.stringify({ shownSpeed, accelerated }));
+    }
+    const yawBefore = accelerated.yaw;
+    await drag(page, context, page.locator("#vehicle-stick"), target.mobile);
+    const steered = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    if (!steered || Math.abs(steered.yaw - yawBefore) < 0.05) {
+      throw new Error(target.name + ": steering did not rotate the vehicle at road speed: " + JSON.stringify({ yawBefore, steered }));
+    }
+
+    const beforeBrake = steered.speed;
+    await hold(page, context, page.locator("#reverse"), 350, target.mobile);
+    const braking = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    if (!braking || braking.speed < 0 || braking.speed >= beforeBrake) {
+      throw new Error(target.name + ": brake pedal did not slow the forward-moving car before reversing: " + JSON.stringify({ beforeBrake, braking }));
+    }
+    await hold(page, context, page.locator("#reverse"), 850, target.mobile);
+    const reversing = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+    if (!reversing || reversing.speed >= 0 || await gearDisplay.textContent() !== "REVERSE") {
+      throw new Error(target.name + ": reverse gear did not engage after braking to a stop: " + JSON.stringify({ reversing, gear: await gearDisplay.textContent() }));
+    }
+    const bounds = await page.locator("#vehicle-speedometer").boundingBox();
+    if (!bounds || bounds.x < 0 || bounds.x + bounds.width > target.viewport.width + 1) {
+      throw new Error(target.name + ": speedometer overflows the screen: " + JSON.stringify(bounds));
+    }
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-vehicle-driving.png", fullPage: false });
+    if (errors.length) throw new Error(target.name + ": runtime errors: " + errors.join("; "));
+    console.log(target.name + ": vehicle graphics, speedometer, acceleration, steering, braking and reverse passed", {
+      model: { type: model.type, meshes: model.meshes, dimensions: model.dimensions },
+      accelerated, steered, braking, reversing, speedDisplay: await speedDisplay.textContent(),
+      gear: await gearDisplay.textContent()
+    });
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+console.log("Vehicle driving verification passed on desktop and iPhone 8 Plus-sized viewports.");
