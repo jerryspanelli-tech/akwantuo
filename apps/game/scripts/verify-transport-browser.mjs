@@ -225,7 +225,7 @@ for (const target of targets) {
 
     // The on-foot jump button must still work after leaving the vehicle.
     await activate(page.locator("#jump"));
-    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, {
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, null, {
       timeout: 3000
     });
 
@@ -243,6 +243,7 @@ for (const target of targets) {
     );
     await page.waitForFunction(() =>
       !(document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",").includes("1:-3"),
+      null,
       { timeout: 30000 }
     );
 
