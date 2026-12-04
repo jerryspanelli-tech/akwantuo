@@ -517,15 +517,16 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
-  canvas.addEventListener("pointerdown", (event) => {
+  document.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("button,.stick,.vehicle-stick,.map-toggle,.world-map-panel")) return;
     dragPointer = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
-    try { canvas.setPointerCapture(event.pointerId); } catch { /* window listeners remain as fallback */ }
     document.documentElement.dataset.akwantuoCameraDragActive = "true";
-    document.documentElement.dataset.akwantuoCameraPointerDown = `${event.pointerId}:${event.pointerType}:${event.target === canvas}`;
-  });
+    document.documentElement.dataset.akwantuoCameraPointerDown = `${event.pointerId}:${event.pointerType}:${target === canvas}`;
+  }, true);
   const updateCameraDrag = (event: PointerEvent) => {
     if (dragPointer !== event.pointerId) return;
     const dx = event.clientX - lastX;
@@ -547,8 +548,8 @@ async function boot() {
     dragPointer = null;
     document.documentElement.dataset.akwantuoCameraDragActive = "false";
   };
-  canvas.addEventListener("pointerup", finishCameraDrag);
-  canvas.addEventListener("pointercancel", finishCameraDrag);
+  document.addEventListener("pointerup", finishCameraDrag);
+  document.addEventListener("pointercancel", finishCameraDrag);
   window.addEventListener("pointerup", finishCameraDrag);
   window.addEventListener("pointercancel", finishCameraDrag);
 
