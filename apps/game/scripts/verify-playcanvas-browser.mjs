@@ -1,7 +1,46 @@
 import { chromium } from "playwright";
+import { WorldChunkManager } from "../src/world/chunkManager.ts";
 
 const origin = "http://127.0.0.1:4173";
 const failures = [];
+
+async function verifyChunkManagerLifecycle() {
+  const loaded = new Set();
+  const unloaded = [];
+  const manager = new WorldChunkManager({
+    chunkSize: 600,
+    loadRadius: 100,
+    unloadRadius: 150,
+    maxConcurrentLoads: 1,
+    loadChunk: async key => {
+      loaded.add(key);
+      return { dispose: () => { loaded.delete(key); } };
+    },
+    onChunkUnloaded: key => unloaded.push(key)
+  });
+  const waitForIdle = async () => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (manager.getPendingChunkKeys().length === 0) return;
+    }
+    throw new Error("chunk manager did not finish queued loads");
+  };
+
+  manager.update({ x: 100, z: 100 });
+  await waitForIdle();
+  if (!loaded.has("0:0")) throw new Error("chunk manager did not load the initial player chunk");
+
+  manager.update({ x: 800, z: 100 });
+  await waitForIdle();
+  if (!loaded.has("1:0") || loaded.has("0:0") || !unloaded.includes("0:0")) {
+    throw new Error("chunk manager did not load the new chunk and unload the distant chunk: " +
+      JSON.stringify({ loaded: [...loaded], unloaded }));
+  }
+  manager.dispose();
+  console.log("chunk manager: load, move, load-new and unload-distant lifecycle passed");
+}
+
+await verifyChunkManagerLifecycle();
 
 const targets = [
   { name: "desktop", viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false },
