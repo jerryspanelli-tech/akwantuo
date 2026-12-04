@@ -254,6 +254,14 @@ try {
     if (vehicleModel !== "sports-car-3d" || vehicleAssetStatus !== 200) {
       throw new Error(target.name + ": sports-car GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
     }
+    const meshoptDecoder = decoderStatuses.find(item => item.url.includes("meshopt_decoder.mjs"));
+    const decoderFailures = decoderStatuses.filter(item => item.status >= 400);
+    if (!meshoptDecoder || meshoptDecoder.status !== 200 || decoderFailures.length) {
+      throw new Error(target.name + ": compressed-model decoder assets did not load: " + JSON.stringify(decoderStatuses));
+    }
+    if (playerAssetBytes && playerAssetBytes > 10 * 1024 * 1024) {
+      throw new Error(target.name + ": generated player GLB exceeds the 10 MB mobile budget: " + playerAssetBytes + " bytes");
+    }
 
     // Camera drag must rotate the live third-person camera.
     const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
