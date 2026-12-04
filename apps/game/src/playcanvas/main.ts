@@ -419,16 +419,27 @@ async function boot() {
   const vehicleInput = { accelerate: false, reverse: false };
   const bindHold = (button: HTMLButtonElement | null, key: keyof typeof vehicleInput) => {
     if (!button) return;
-    const release = (event: PointerEvent) => { event.preventDefault(); vehicleInput[key] = false; button.classList.remove("pressed"); };
+    const diagnosticKey = key === "accelerate" ? "akwantuoAcceleratorLastEvent" : "akwantuoReverseLastEvent";
+    const release = (event: PointerEvent) => {
+      event.preventDefault();
+      vehicleInput[key] = false;
+      button.classList.remove("pressed");
+      document.documentElement.dataset[diagnosticKey] = event.type;
+    };
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       vehicleInput[key] = true;
       button.classList.add("pressed");
+      document.documentElement.dataset[diagnosticKey] = "pointerdown";
       button.setPointerCapture(event.pointerId);
     });
     button.addEventListener("pointerup", release);
     button.addEventListener("pointercancel", release);
-    button.addEventListener("lostpointercapture", () => { vehicleInput[key] = false; button.classList.remove("pressed"); });
+    button.addEventListener("lostpointercapture", () => {
+      vehicleInput[key] = false;
+      button.classList.remove("pressed");
+      document.documentElement.dataset[diagnosticKey] = "lostpointercapture";
+    });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   };
   bindHold(accelerateButton, "accelerate");
