@@ -72,7 +72,7 @@ async function boot() {
     wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
     fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
     numWorkers: 1,
-    lazyInit: true
+    lazyInit: false
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
   // Older iPhones (including iPhone 8 / iOS 16) do not expose WebGPU. Prefer
