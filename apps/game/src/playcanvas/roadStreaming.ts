@@ -88,7 +88,17 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
   const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number; markingOffset: number }>>();
-  const localStreetJunctionsByChunk = new Map<string, Array<RoadPoint & { width: number; name: string }>>();
+  // A junction pad is valid only where two separately authored roads share
+  // an endpoint. Intermediate shape points are bends, not intersections.
+  const junctionCandidates = new Map<string, { point: RoadPoint; width: number; roads: Set<string> }>();
+  const registerJunctionEndpoint = (roadId: string, point: RoadPoint, width: number) => {
+    const coordinateKey = `${Math.round(point.x * 10) / 10}:${Math.round(point.z * 10) / 10}`;
+    const candidate = junctionCandidates.get(coordinateKey) ?? { point, width, roads: new Set<string>() };
+    candidate.width = Math.max(candidate.width, width);
+    candidate.roads.add(roadId);
+    junctionCandidates.set(coordinateKey, candidate);
+  };
+  const junctionsByChunk = new Map<string, Array<RoadPoint & { width: number }>>();
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
@@ -122,9 +132,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-    for (const point of street.points) {
-      addToBucket(localStreetJunctionsByChunk, chunkKey(point.x, point.z), { ...point, width: street.width, name: street.name });
-    }
+    registerJunctionEndpoint(street.name, street.points[0], street.width);
+    registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
     const points = subdividePolyline(street.points, 55);
     let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
@@ -150,11 +159,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     if (!path.playableInFirstRelease) continue;
     const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
     const width = roadWidth(path.roadSegmentId);
-    if (!motorway) {
-      for (const point of path.points) {
-        addToBucket(arterialJunctionsByChunk, chunkKey(point.x, point.z), { ...point, width });
-      }
-    }
+    registerJunctionEndpoint(path.roadSegmentId, path.points[0], width);
+    registerJunctionEndpoint(path.roadSegmentId, path.points[path.points.length - 1], width);
     // Keep authored alignments deterministic. The former Catmull-Rom smoothing
     // pulled long road bends away from their junctions and could make parallel
     // carriageways drift across local streets. Short straight chords preserve
@@ -168,6 +174,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
+  }
+
+  for (const candidate of junctionCandidates.values()) {
+    if (candidate.roads.size < 2) continue;
+    addToBucket(junctionsByChunk, chunkKey(candidate.point.x, candidate.point.z), {
+      ...candidate.point, width: candidate.width
+    });
   }
 
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
@@ -298,7 +311,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (!motorway && segmentIndex % 3 === 1) addStreetlight(x, z, yaw, segmentIndex % 2 ? 1 : -1);
         }
 
-        for (const point of arterialJunctionsByChunk.get(key) ?? []) {
+        for (const point of junctionsByChunk.get(key) ?? []) {
           addJunctionPad("Arterial", point.x, point.z, point.width * 1.12);
         }
 
@@ -372,9 +385,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           }
           if (streetIndex % 3 === 1) addStreetlight(x, z, yaw, streetIndex % 2 ? 1 : -1);
         }
-        for (const point of localStreetJunctionsByChunk.get(key) ?? []) {
-          addJunctionPad(point.name, point.x, point.z, point.width * 1.12);
-        }
+
       } catch (error) {
         root.destroy();
         throw error;
