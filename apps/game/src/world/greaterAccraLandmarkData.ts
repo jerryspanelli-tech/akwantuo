@@ -46,18 +46,18 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "Kotoka Airport",
     "x": 1700,
     "z": 950,
-    "minX": 1580,
-    "maxX": 2130,
-    "minZ": 900,
-    "maxZ": 1090
+    "minX": 1450,
+    "maxX": 1950,
+    "minZ": 875,
+    "maxZ": 1025
   },
   {
     "id": "accra-sports-stadium",
     "label": "Accra Sports Stadium",
     "x": -150,
     "z": -820,
-    "minX": -260,
-    "maxX": -40,
+    "minX": -305,
+    "maxX": 5,
     "minZ": -920,
     "maxZ": -720
   },
@@ -66,8 +66,8 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "University of Ghana",
     "x": 3350,
     "z": 3550,
-    "minX": 3280,
-    "maxX": 3540,
+    "minX": 3255,
+    "maxX": 3445,
     "minZ": 3480,
     "maxZ": 3620
   },
@@ -76,10 +76,10 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "label": "Kwame Nkrumah Memorial Park",
     "x": -760,
     "z": 300,
-    "minX": -808,
-    "maxX": -712,
-    "minZ": 258,
-    "maxZ": 342
+    "minX": -815,
+    "maxX": -705,
+    "minZ": 244,
+    "maxZ": 356
   },
   {
     "id": "national-theatre",
@@ -89,27 +89,27 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "minX": -150,
     "maxX": -10,
     "minZ": -490,
-    "maxZ": -350
+    "maxZ": -345
   },
   {
     "id": "black-star-square",
     "label": "Black Star Square / Independence Square",
     "x": -250,
     "z": -1550,
-    "minX": -375,
-    "maxX": -125,
-    "minZ": -1665,
-    "maxZ": -1435
+    "minX": -376,
+    "maxX": -124,
+    "minZ": -1692,
+    "maxZ": -1408
   },
   {
     "id": "jamestown-lighthouse",
     "label": "Jamestown Lighthouse",
     "x": -2300,
     "z": -1850,
-    "minX": -2320,
-    "maxX": -2280,
-    "minZ": -1870,
-    "maxZ": -1830
+    "minX": -2330,
+    "maxX": -2270,
+    "minZ": -1874,
+    "maxZ": -1826
   },
   {
     "id": "osu-castle",
@@ -120,8 +120,7 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "maxX": 1230,
     "minZ": -2160,
     "maxZ": -2040
-  }
-  ,
+  },
   {
     "id": "accra-arts-centre",
     "label": "Accra Arts Centre",
