@@ -418,7 +418,9 @@ async function boot() {
         specularMap: textureInfo(material.specularMap),
         opacityMap: textureInfo(material.opacityMap),
         emissiveMap: textureInfo(material.emissiveMap),
-        opacity: material.opacity ?? null
+        opacity: material.opacity ?? null,
+        clearCoat: material.clearCoat ?? 0,
+        clearCoatGloss: material.clearCoatGloss ?? 0
       }));
       document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
       console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
@@ -448,6 +450,9 @@ async function boot() {
     );
     sportsCar.syncHierarchy();
     vehiclePlaceholder.enabled = false;
+    document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
+    document.documentElement.dataset.akwantuoVehicleDimensions =
+      [maxX - minX, maxY - minY, maxZ - minZ].map((value) => value.toFixed(2)).join(",");
     document.documentElement.dataset.akwantuoVehicleModel = "sports-car-3d";
     console.info("[AKWANTUO] Detailed sports car loaded and grounded", {
       meshCount: meshInstances.length,
