@@ -425,12 +425,14 @@ async function boot() {
       vehicleInput[key] = false;
       button.classList.remove("pressed");
       document.documentElement.dataset[diagnosticKey] = event.type;
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     };
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       vehicleInput[key] = true;
       button.classList.add("pressed");
       document.documentElement.dataset[diagnosticKey] = "pointerdown";
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "true";
       button.setPointerCapture(event.pointerId);
     });
     button.addEventListener("pointerup", release);
@@ -439,6 +441,7 @@ async function boot() {
       vehicleInput[key] = false;
       button.classList.remove("pressed");
       document.documentElement.dataset[diagnosticKey] = "lostpointercapture";
+      if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   };
