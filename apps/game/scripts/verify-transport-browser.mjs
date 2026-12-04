@@ -40,7 +40,7 @@ async function waitForReady(page, label) {
   if (startup.renderer !== "webgl2" || startup.webgl2 !== "true") {
     throw new Error(label + ": WebGL 2 fallback was not selected: " + JSON.stringify(startup));
   }
-  if (!startup.status.includes("GREATER ACCRA")) {
+  if (!startup.status.includes("OSU")) {
     throw new Error(label + ": the PlayCanvas world status did not reach ready: " + JSON.stringify(startup));
   }
   await page.locator("#loading.done").waitFor({ state: "attached", timeout: 10000 });
