@@ -87,7 +87,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
-  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
+  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number; markingOffset: number }>>();
   const localStreetJunctionsByChunk = new Map<string, Array<RoadPoint & { width: number; name: string }>>();
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
@@ -126,9 +126,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       addToBucket(localStreetJunctionsByChunk, chunkKey(point.x, point.z), { ...point, width: street.width, name: street.name });
     }
     const points = subdividePolyline(street.points, 55);
+    let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1], mid = midpoint(a, b);
-      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b, name: street.name, width: street.width });
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), {
+        a, b, name: street.name, width: street.width, markingOffset: routeDistance
+      });
+      routeDistance += length;
     }
   }
 
@@ -336,7 +341,19 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          // Only collector/market streets receive centre lines. Keep dash phase
+          // continuous across the streamed 55 m mesh pieces so markings do not
+          // restart at every chunk of a long authored street.
+          if (width >= 12) {
+            const dashSpacing = 30;
+            const firstDash = Math.ceil((street.markingOffset + 5) / dashSpacing) * dashSpacing;
+            for (let dash = firstDash; dash < street.markingOffset + length - 2; dash += dashSpacing) {
+              const localDistance = dash - street.markingOffset;
+              const t = localDistance / length;
+              addBox(name + " broken yellow centre marking",
+                a.x + dx * t, 0.12, a.z + dz * t, 0.16, 0.025, 6, yellow, yaw);
+            }
+          }
           if (width >= 12) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
