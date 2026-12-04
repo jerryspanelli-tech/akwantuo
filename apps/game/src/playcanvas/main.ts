@@ -13,6 +13,7 @@ import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
+const mapToggleButton = document.querySelector<HTMLButtonElement>("#map-toggle");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -264,6 +265,14 @@ async function boot() {
   // Exposure is a Scene setting in PlayCanvas 2.24, not a CameraComponent option.
   app.scene.exposure = 1.05;
   app.root.addChild(camera);
+  let mapViewActive = false;
+  mapToggleButton?.addEventListener("click", () => {
+    mapViewActive = !mapViewActive;
+    document.querySelector<HTMLElement>("#game")?.classList.toggle("map-view-active", mapViewActive);
+    mapToggleButton.setAttribute("aria-pressed", String(mapViewActive));
+    mapToggleButton.textContent = mapViewActive ? "RETURN TO GAME" : "3D MAP";
+    document.documentElement.dataset.akwantuoMapView = mapViewActive ? "3d" : "game";
+  });
   const sun = new Entity("Ghana afternoon sun");
   sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
   sun.setEulerAngles(48, 32, 0);
@@ -922,10 +931,21 @@ async function boot() {
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = inVehicle ? 10 : 7.5;
-    const height = inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    if (mapViewActive) {
+      // Elevated oblique view of the live 3D scene: roads, buildings, coastline
+      // and landmarks remain real world geometry and continue streaming nearby.
+      const mapDistance = 190;
+      const mapHeight = 165;
+      camera.setPosition(focus.x - Math.sin(yaw) * mapDistance, focus.y + mapHeight, focus.z - Math.cos(yaw) * mapDistance);
+      camera.lookAt(focus.x, focus.y, focus.z);
+      if (camera.camera) { camera.camera.fov = 48; camera.camera.farClip = 900; }
+    } else {
+      const distance = inVehicle ? 10 : 7.5;
+      const height = inVehicle ? 4.4 : 3.6;
+      camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
+      camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+      if (camera.camera) { camera.camera.fov = 60; camera.camera.farClip = 280; }
+    }
     if (elapsed > 0.10) {
       updateButtons();
       const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
