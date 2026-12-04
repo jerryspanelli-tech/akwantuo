@@ -694,12 +694,14 @@ async function boot() {
   });
 
   let elapsed = 0;
+  let simulationTime = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   let diagnosticElapsed = 0;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    simulationTime += step;
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
     diagnosticElapsed += dt;
@@ -975,7 +977,7 @@ async function boot() {
         movePlayerTo: (x: number, z: number) => void;
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
-        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number };
+        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number; simulationTime: number };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -985,7 +987,7 @@ async function boot() {
       },
       getPlayerY: () => player.getPosition().y,
       getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
-      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed })
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime })
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
