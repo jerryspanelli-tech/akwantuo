@@ -317,8 +317,9 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
-  return streetGeometryValid && hasValidRoadCrossingAudit() &&
-    hasClearRoadLandmarkSeparation() && hasClearArtsCentreRoadAccess();
+  return streetGeometryValid && hasValidIntentionalRoadTermini() &&
+    hasValidRoadCrossingAudit() && hasClearRoadLandmarkSeparation() &&
+    hasClearArtsCentreRoadAccess();
 }
 
 export function addGreaterAccraLocalStreets(app: AppBase): void {
