@@ -84,6 +84,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
   }
 
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+    const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(street.name);
     for (let index = 0; index < street.points.length - 1; index++) {
       const a = street.points[index];
       const b = street.points[index + 1];
@@ -99,7 +100,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
       // Residential access streets stay unmarked. Wider market/collector
       // streets use short broken centre dashes instead of a continuous line
       // that incorrectly reads as a no-overtaking restriction.
-      if (street.width >= 12) {
+      if (markedCollector) {
         const dashLength = 7;
         const dashGap = 9;
         const ux = dx / length;
@@ -115,7 +116,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
           );
         }
       }
-      if (street.width >= 12) {
+      if (markedCollector) {
         for (const side of [-1, 1]) {
           const offset = side * (street.width / 2 - 0.32);
           const nx = Math.cos(yaw * Math.PI / 180) * offset;
