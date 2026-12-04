@@ -1,6 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
-import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
+import { GREATER_ACCRA_LANDMARK_FOOTPRINTS, isGreaterAccraLandmarkFootprintRegistryValid } from "../world/greaterAccraLandmarkData";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
@@ -84,6 +84,9 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
 };
 
 export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
+  if (!isGreaterAccraLandmarkFootprintRegistryValid()) {
+    throw new Error("Cannot build Greater Accra world with an invalid landmark footprint registry.");
+  }
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   let captureDistrictVisuals = false;
