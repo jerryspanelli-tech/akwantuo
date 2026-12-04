@@ -852,6 +852,10 @@ async function boot() {
       }
       if (exitButton) exitButton.hidden = false;
     } else {
+      // Return the parked vehicle's body to a neutral suspension stance after exit.
+      vehicleBodyRoll += (0 - vehicleBodyRoll) * Math.min(1, step * 5);
+      vehicleBodyPitch += (0 - vehicleBodyPitch) * Math.min(1, step * 4);
+      vehicleVisualPivot.setLocalEulerAngles(vehicleBodyPitch, 0, vehicleBodyRoll);
       const rawMagnitude = Math.hypot(forward, strafe);
       const magnitude = Math.min(1, rawMagnitude);
       const joystickMagnitude = Math.hypot(stickX, stickY);
