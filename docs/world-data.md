@@ -720,3 +720,8 @@ The Labadi local beach-road segment extends to its geometric intersection with t
 ### Makola market street termination
 
 The Makola market street now terminates at its calculated intersection with Ring Road Central, approximately (438, 80) in game-space coordinates. This removes the former 212-unit continuation beyond the arterial crossing, which had no authored onward connection. The existing makola-market-ring-road junction declaration remains the explicit at-grade join. This is a schematic gameplay connection, not a surveyed street alignment.
+
+
+### Labone neighbourhood connection
+
+The Labone neighbourhood street begins at the authored La Beach Road alignment vertex `(1850, -1650)`. This shared endpoint is now explicitly registered as `labone-la-beach-road`, allowing the streamed road surfaces and crossing validator to treat it as a planned at-grade connection rather than an unregistered crossing. The connection is schematic game-space geometry, not a surveyed junction or verified driveway location.
