@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { GREATER_ACCRA_ROAD_PATHS, GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS } from "../world/greaterAccraLayout";
 
 type Point = { x: number; z: number };
 type Street = { name: string; width: number; points: readonly Point[] };
@@ -38,9 +39,74 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Legon campus access road", width: 11, points: [{ x: 3650, z: 1750 }, { x: 3500, z: 2250 }, { x: 3560, z: 2700 }, { x: 3560, z: 3100 }] }
 ];
 
+/** Explicitly planned at-grade joins in the schematic first-release street layout. */
+export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
+  { id: "achimota-residential-n1-connector", roadIds: ["n1-achimota-connector", "Achimota residential street"], point: { x: -1844.1, z: 1900 } },
+  { id: "arts-centre-link-n1-central", roadIds: ["n1-central-approach", "Accra Arts Centre market link"], point: { x: -875, z: 308.3 } },
+  { id: "madina-commercial-n4", roadIds: ["n4-adenta-corridor", "Madina commercial street"], point: { x: 5641.7, z: 1500 } },
+  { id: "makola-market-ring-road", roadIds: ["ring-road-central", "Makola market street"], point: { x: 438, z: 80 } },
+  { id: "independence-osu-residential", roadIds: ["Independence Square approach", "Osu residential connector"], point: { x: 1150, z: -1450 } },
+  { id: "osu-castle-residential", roadIds: ["Osu Castle seafront approach", "Osu residential connector"], point: { x: 1421.4, z: -1450 } },
+  { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } }
+] as const;
+
+function hasValidRoadCrossingAudit(): boolean {
+  type Line = { id: string; points: readonly Point[] };
+  const lines: Line[] = [
+    ...GREATER_ACCRA_ROAD_PATHS.filter((path) => path.playableInFirstRelease).map((path) => ({ id: path.roadSegmentId, points: path.points })),
+    ...GREATER_ACCRA_LOCAL_STREETS.map((street) => ({ id: street.name, points: street.points }))
+  ];
+  const cross = (ax: number, az: number, bx: number, bz: number) => ax * bz - az * bx;
+  const intersect = (a: Point, b: Point, c: Point, d: Point): Point | null => {
+    const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z;
+    const denominator = cross(rx, rz, sx, sz);
+    if (Math.abs(denominator) < 1e-8) return null;
+    const qx = c.x - a.x, qz = c.z - a.z;
+    const t = cross(qx, qz, sx, sz) / denominator, u = cross(qx, qz, rx, rz) / denominator;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { x: a.x + t * rx, z: a.z + t * rz } : null;
+  };
+  const distanceToLine = (point: Point, line: Line): number => {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < line.points.length - 1; i++) {
+      const a = line.points[i], b = line.points[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const lengthSquared = dx * dx + dz * dz;
+      const t = lengthSquared > 0 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / lengthSquared)) : 0;
+      nearest = Math.min(nearest, Math.hypot(point.x - a.x - dx * t, point.z - a.z - dz * t));
+    }
+    return nearest;
+  };
+  const ids = new Set<string>();
+  for (const junction of GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS) {
+    if (!junction.id.trim() || ids.has(junction.id) || junction.roadIds[0] === junction.roadIds[1] ||
+      !Number.isFinite(junction.point.x) || !Number.isFinite(junction.point.z)) return false;
+    ids.add(junction.id);
+    const pair = junction.roadIds.map((id) => lines.find((line) => line.id === id));
+    if (!pair[0] || !pair[1] || distanceToLine(junction.point, pair[0]) > 8 || distanceToLine(junction.point, pair[1]) > 8) return false;
+  }
+  const audited = (a: string, b: string, point: Point): boolean =>
+    GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((item) =>
+      item.roadSegmentIds.includes(a) && item.roadSegmentIds.includes(b) &&
+      Math.hypot(point.x - item.approximatePoint.x, point.z - item.approximatePoint.z) <= 8
+    ) || GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS.some((item) =>
+      item.roadIds.includes(a) && item.roadIds.includes(b) &&
+      Math.hypot(point.x - item.point.x, point.z - item.point.z) <= 8
+    );
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const first = lines[i], second = lines[j];
+    for (let a = 0; a < first.points.length - 1; a++) for (let b = 0; b < second.points.length - 1; b++) {
+      const point = intersect(first.points[a], first.points[a + 1], second.points[b], second.points[b + 1]);
+      if (!point) continue;
+      const sharedEndpoint = first.points.some((p) => Math.hypot(p.x - point.x, p.z - point.z) <= 0.01) &&
+        second.points.some((p) => Math.hypot(p.x - point.x, p.z - point.z) <= 0.01);
+      if (!sharedEndpoint && !audited(first.id, second.id, point)) return false;
+    }
+  }
+  return true;
+}
+
 export function isGreaterAccraLocalStreetNetworkValid(): boolean {
   const names = new Set<string>();
-  return GREATER_ACCRA_LOCAL_STREETS.every((street) => {
+  const streetGeometryValid = GREATER_ACCRA_LOCAL_STREETS.every((street) => {
     if (!street.name.trim() || names.has(street.name) || street.width < 7 || street.width > 18 || street.points.length < 2) return false;
     names.add(street.name);
     const coordinatesValid = street.points.every((point) =>
@@ -57,6 +123,7 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
+  return streetGeometryValid && hasValidRoadCrossingAudit();
 }
 
 export function addGreaterAccraLocalStreets(app: AppBase): void {
