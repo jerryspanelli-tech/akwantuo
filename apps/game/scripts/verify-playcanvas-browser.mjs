@@ -77,6 +77,50 @@ try {
       userAgent: target.userAgent
     });
     const page = await context.newPage();
+    const tap = locator => target.isMobile ? locator.tap() : locator.click();
+    const drag = async (from, to) => {
+      if (!target.isMobile) {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 6 });
+        await page.mouse.up();
+        return;
+      }
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: from.x, y: from.y, id: 1 }]
+      });
+      for (let step = 1; step <= 6; step += 1) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{
+            x: from.x + (to.x - from.x) * step / 6,
+            y: from.y + (to.y - from.y) * step / 6,
+            id: 1
+          }]
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    };
+    const hold = async (point, durationMs) => {
+      if (!target.isMobile) {
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+        await page.waitForTimeout(durationMs);
+        await page.mouse.up();
+        return;
+      }
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: point.x, y: point.y, id: 2 }]
+      });
+      await page.waitForTimeout(durationMs);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    };
     const sameOriginFailures = [];
     const pageErrors = [];
     let playerAssetStatus = null, playerAssetBytes = null;
@@ -180,11 +224,11 @@ try {
     }
 
     // Open and close the actual Greater Accra map panel.
-    await page.locator("#map-toggle").click();
+    await tap(page.locator("#map-toggle"));
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === false);
     const mapDestinations = await page.locator("#map-destinations button").count();
     if (mapDestinations < 1) throw new Error(target.name + ": world map has no destination buttons");
-    await page.locator("#map-destinations button").first().click();
+    await tap(page.locator("#map-destinations button").first());
     const mapInteraction = await page.locator("#map-route-status").textContent();
     if (!mapInteraction || mapInteraction.includes("Choose a district")) {
       throw new Error(target.name + ": choosing a map destination did not update route guidance");
@@ -198,7 +242,7 @@ try {
       });
       if (!mapFits) throw new Error(target.name + ": world map causes horizontal overflow on the phone viewport");
     }
-    await page.locator("#map-close").click();
+    await tap(page.locator("#map-close"));
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
 
     // The actual 3D vehicle asset must be available, not just the procedural fallback.
@@ -215,10 +259,10 @@ try {
     const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     const canvasRect = await page.locator("#application").boundingBox();
     if (!canvasRect) throw new Error(target.name + ": game canvas has no bounds.");
-    await page.mouse.move(canvasRect.x + canvasRect.width * 0.72, canvasRect.y + canvasRect.height * 0.45);
-    await page.mouse.down();
-    await page.mouse.move(canvasRect.x + canvasRect.width * 0.78, canvasRect.y + canvasRect.height * 0.45, { steps: 5 });
-    await page.mouse.up();
+    await drag(
+      { x: canvasRect.x + canvasRect.width * 0.72, y: canvasRect.y + canvasRect.height * 0.45 },
+      { x: canvasRect.x + canvasRect.width * 0.78, y: canvasRect.y + canvasRect.height * 0.45 }
+    );
     await page.waitForTimeout(650);
     const cameraAfter = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     if (Math.abs(cameraAfter - cameraBefore) < 0.2) {
@@ -233,14 +277,13 @@ try {
     }));
     const stick = await page.locator("#stick").boundingBox();
     if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
-    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
-    await page.mouse.down();
     // Left + down on the on-screen stick moves toward the parked taxi.
-    await page.mouse.move(stick.x + stick.width * 0.18, stick.y + stick.height * 0.82, { steps: 8 });
+    await drag(
+      { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 },
+      { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 }
+    );
     await page.waitForTimeout(2600);
-    await page.mouse.up();
-    await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
-    await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
+    await tap(page.locator("#jump"));
     await page.waitForTimeout(600);
     await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, undefined, { timeout: 3000 });
     const afterMove = await page.evaluate(() => ({
@@ -263,7 +306,7 @@ try {
       const button = document.querySelector("#interact");
       return button instanceof HTMLButtonElement && !button.hidden;
     }, undefined, { timeout: 10000 });
-    await page.locator("#interact").click();
+    await tap(page.locator("#interact"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
     await page.waitForFunction(() => document.querySelector("#vehicle-controls")?.hidden === false, { timeout: 5000 });
     const vehicleStart = await page.evaluate(() => ({
@@ -278,12 +321,18 @@ try {
         document.documentElement.dataset.akwantuoTestAcceleratorPointerDown = "true";
       });
     });
-    await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
+    const gasPoint = { x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 };
     const gasHit = await page.evaluate(({ x, y }) => {
       const element = document.elementFromPoint(x, y);
       return { id: element?.id ?? "", tag: element?.tagName ?? "", pointerEvents: element ? getComputedStyle(element).pointerEvents : "" };
-    }, { x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 });
-    await page.mouse.down();
+    }, gasPoint);
+    if (target.isMobile) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: gasPoint.x, y: gasPoint.y, id: 2 }] });
+    } else {
+      await page.mouse.move(gasPoint.x, gasPoint.y);
+      await page.mouse.down();
+    }
     try {
       await page.waitForFunction(() =>
         document.documentElement.dataset.akwantuoAccelerating === "true" &&
@@ -300,7 +349,13 @@ try {
       pressedClass: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false
     }));
     await page.waitForTimeout(900);
-    await page.mouse.up();
+    if (target.isMobile) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.up();
+    }
     await page.waitForTimeout(700);
     const vehicleEnd = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
@@ -317,16 +372,16 @@ try {
     const vehicleYawBefore = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
     const steering = await page.locator("#vehicle-stick").boundingBox();
     if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
-    await page.mouse.move(steering.x + steering.width / 2, steering.y + steering.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(steering.x + steering.width * 0.78, steering.y + steering.height / 2, { steps: 5 });
+    await drag(
+      { x: steering.x + steering.width / 2, y: steering.y + steering.height / 2 },
+      { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 }
+    );
     await page.waitForTimeout(650);
-    await page.mouse.up();
     const vehicleYawAfter = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
     if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
       throw new Error(target.name + ": vehicle steering input did not change its heading.");
     }
-    await page.locator("#exit").click();
+    await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
 
     // Exercise real chunk loading and unloading across the 600 m grid.
