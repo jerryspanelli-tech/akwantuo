@@ -386,108 +386,22 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(sign.label + " directional board", sign.x, 5.4, sign.z + 24, 11, 2.1, 0.4, makeSignMaterial(sign.label));
   }
 
-  // Landmark footprints preserve the existing Greater Accra spatial catalogue.
+  // Keep one authoritative spatial footprint per named landmark. The detailed
+  // landmark builder below supplies the visible architecture; these blockers
+  // prevent the player and vehicles passing through the site compounds.
   for (const landmark of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
     const width = landmark.maxX - landmark.minX;
     const depth = landmark.maxZ - landmark.minZ;
-    const height = landmark.id === "kotoka-airport" ? 16 :
-      landmark.id === "accra-sports-stadium" ? 22 :
-      landmark.id === "the-signature" ? 52 :
-      landmark.id === "villaggio-vista" ? 36 : 18;
-    const base = landmark.id === "accra-sports-stadium" ? mats.green :
-      landmark.id === "kotoka-airport" ? mats.lightConcrete :
-      landmark.id === "the-signature" || landmark.id === "villaggio-vista" ? mats.modern : mats.concrete;
-    if (landmark.id === "accra-sports-stadium") {
-      const stadium = new Entity("Accra Sports Stadium landmark");
-      stadium.addComponent("render", { type: "cylinder", material: base, castShadows: true, receiveShadows: true });
-      stadium.setPosition(landmark.x, height / 2, landmark.z);
-      stadium.setLocalScale(width, height, depth);
-      app.root.addChild(stadium);
-    } else {
-      box(landmark.label + " landmark", landmark.x, height / 2, landmark.z, width, height, depth, base, 0, true);
-      box(landmark.label + " roofline", landmark.x, height + 0.3, landmark.z, width + 4, 0.6, depth + 4, mats.roof);
-    }
-
-    // Give the named Accra landmarks recognisable silhouettes rather than
-    // treating every footprint as another anonymous rectangular building.
-    if (landmark.id === "accra-sports-stadium") {
-      box("Accra Sports Stadium playing field", landmark.x, 0.18, landmark.z, width * 0.48, 0.12, depth * 0.42, mats.grass);
-      box("Accra Sports Stadium west stand", landmark.x - width * 0.34, 7.2, landmark.z, width * 0.16, 14.4, depth * 0.72, mats.lightConcrete);
-      box("Accra Sports Stadium east stand", landmark.x + width * 0.34, 7.2, landmark.z, width * 0.16, 14.4, depth * 0.72, mats.lightConcrete);
-      box("Accra Sports Stadium roof canopy", landmark.x, 16.2, landmark.z, width * 0.92, 0.7, depth * 0.9, mats.roof);
-    } else if (landmark.id === "kotoka-airport") {
-      box("Kotoka terminal departure canopy", landmark.x, 7.2, landmark.z + depth * 0.24, width * 0.92, 1.1, depth * 0.22, mats.white);
-      box("Kotoka terminal glazed frontage", landmark.x, 5.2, landmark.z + depth * 0.31, width * 0.82, 7.2, 0.35, mats.glass);
-      box("Kotoka air traffic control tower", landmark.x + width * 0.34, 13, landmark.z - depth * 0.18, 5.5, 18, 5.5, mats.lightConcrete);
-      box("Kotoka control room glazing", landmark.x + width * 0.34, 20.2, landmark.z - depth * 0.18, 6.1, 2.4, 6.1, mats.glass);
-      box("Kotoka control tower roof", landmark.x + width * 0.34, 21.6, landmark.z - depth * 0.18, 7, 0.35, 7, mats.roof);
-    } else if (landmark.id === "the-signature") {
-      box("The Signature lower tower setback", landmark.x, 30, landmark.z, width * 0.86, 16, depth * 0.86, mats.glass);
-      box("The Signature upper tower", landmark.x, 47, landmark.z, width * 0.64, 18, depth * 0.64, mats.modern);
-      box("The Signature crown", landmark.x, 57, landmark.z, width * 0.68, 1.2, depth * 0.68, mats.gold);
-    } else if (landmark.id === "villaggio-vista") {
-      for (const side of [-1, 1]) {
-        box("Villaggio Vista terraced wing", landmark.x + side * width * 0.28, 13, landmark.z, width * 0.34, 26, depth * 0.82, mats.modern);
-        box("Villaggio Vista balcony terrace", landmark.x + side * width * 0.28, 8.2, landmark.z + depth * 0.44, width * 0.31, 0.55, 2.8, mats.lightConcrete);
-      }
-      box("Villaggio Vista central atrium", landmark.x, 12, landmark.z + depth * 0.46, width * 0.22, 22, 0.5, mats.glass);
-    }
+    blockers.push({
+      x: landmark.x,
+      z: landmark.z,
+      hx: width * 0.52,
+      hz: depth * 0.52,
+      yaw: 0
+    });
   }
 
-  // Black Star Square / Independence Square civic landmark.
-  // Stylised game-scale architecture: a broad ceremonial plaza, Independence Arch,
-  // open spectator terraces and flagpoles. This is not a surveyed site plan.
-  const independenceSquare = { x: 430, z: -980 };
-  plane("Black Star Square ceremonial plaza", independenceSquare.x, 0.035, independenceSquare.z, 190, 142, mats.lightConcrete);
-  plane("Black Star Square central parade ground", independenceSquare.x, 0.075, independenceSquare.z - 2, 116, 82, mats.concrete);
-  for (const side of [-1, 1]) {
-    box("Independence Square spectator terrace", independenceSquare.x + side * 76, 2.2, independenceSquare.z, 22, 4.4, 112, mats.lightConcrete);
-    for (let tier = 0; tier < 3; tier++) {
-      box("Independence Square seating tier", independenceSquare.x + side * (68 + tier * 4), 4.5 + tier * 0.72, independenceSquare.z, 7, 0.5, 100 - tier * 12, mats.roof);
-    }
-  }
-  // Monumental open arch with a broad lintel and two heavy piers.
-  box("Independence Arch left pier", independenceSquare.x - 25, 13, independenceSquare.z - 48, 8, 26, 9, mats.lightConcrete);
-  box("Independence Arch right pier", independenceSquare.x + 25, 13, independenceSquare.z - 48, 8, 26, 9, mats.lightConcrete);
-  box("Independence Arch upper lintel", independenceSquare.x, 26, independenceSquare.z - 48, 58, 5, 10, mats.lightConcrete);
-  box("Independence Arch recessed opening", independenceSquare.x, 12.5, independenceSquare.z - 42.5, 38, 21, 0.35, mats.roof);
-  box("Independence Arch crown", independenceSquare.x, 29.2, independenceSquare.z - 48, 34, 1.1, 10.5, mats.gold);
-  // A five-spoke black star emblem sits above the arch as a readable distant silhouette.
-  for (let point = 0; point < 5; point++) {
-    const angle = (point * 72 - 90) * Math.PI / 180;
-    const beam = new Entity("Black Star Square star point");
-    beam.addComponent("render", { type: "box", material: mats.roof, castShadows: false, receiveShadows: true });
-    beam.setPosition(independenceSquare.x + Math.cos(angle) * 3.1, 33.2 + Math.sin(angle) * 2.4, independenceSquare.z - 48);
-    beam.setLocalScale(1.15, 5.2, 0.8);
-    beam.setEulerAngles(0, -angle * 180 / Math.PI, 0);
-    app.root.addChild(beam);
-  }
-  for (let flag = 0; flag < 6; flag++) {
-    const x = independenceSquare.x - 52 + flag * 20.8;
-    cylinder("Independence Square flagpole", x, 8, independenceSquare.z + 52, 0.12, 16, mats.white);
-    box("Ghana flag red stripe", x + 1.9, 14.13, independenceSquare.z + 52, 3.8, 0.74, 0.12, mats.red);
-    box("Ghana flag gold stripe", x + 1.9, 13.4, independenceSquare.z + 52, 3.8, 0.74, 0.12, mats.gold);
-    box("Ghana flag green stripe", x + 1.9, 12.67, independenceSquare.z + 52, 3.8, 0.74, 0.12, mats.green);
-    box("Ghana flag black star", x + 1.9, 13.4, independenceSquare.z + 51.91, 0.48, 0.48, 0.08, mats.roof);
-  }
-
-  // Traffic-control furniture and public-transport stops at key Accra junctions.
-  const junctions = [
-    { name: "Osu", x: 1450, z: -1350 },
-    { name: "Circle", x: -450, z: 450 },
-    { name: "Tetteh Quarshie", x: 3650, z: 1750 },
-    { name: "Spintex", x: 5600, z: -1150 }
-  ];
-  for (const junction of junctions) {
-    for (const side of [-1, 1]) {
-      const x = junction.x + side * 11;
-      box(junction.name + " traffic signal pole", x, 4.2, junction.z + 10, 0.22, 8.4, 0.22, mats.roof);
-      box(junction.name + " signal head", x, 7.8, junction.z + 10, 0.72, 1.9, 0.6, mats.roof);
-      box(junction.name + " red signal", x, 8.35, junction.z + 9.68, 0.42, 0.42, 0.08, mats.red);
-      box(junction.name + " amber signal", x, 7.8, junction.z + 9.68, 0.42, 0.42, 0.08, mats.gold);
-      box(junction.name + " green signal", x, 7.25, junction.z + 9.68, 0.42, 0.42, 0.08, mats.green);
-    }
-  }
+  // Functional signal heads are managed separately from static landmark props.
   for (const stop of [{ name: "Osu trotro stop", x: 1110, z: -1330 }, { name: "Circle bus stop", x: -520, z: 520 }, { name: "Labadi beach stop", x: 2260, z: -2380 }]) {
     box(stop.name + " shelter", stop.x, 2.2, stop.z, 7.5, 4.4, 3.2, mats.green);
     box(stop.name + " shelter roof", stop.x, 4.55, stop.z, 8.2, 0.28, 3.8, mats.gold);
@@ -525,12 +439,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box("Fuel dispenser", x, 1.25, -1040, 1.25, 2.5, 1.2, mats.white, 0, true);
     box("Fuel dispenser display", x, 1.7, -1039.35, 0.7, 0.48, 0.08, mats.glass);
   }
-  for (let i = 0; i < 12; i++) {
-    const x = 950 + i * 34;
-    box("Osu streetlight pole", x, 4.5, -1320, 0.18, 9, 0.18, mats.roof);
-    box("Osu streetlight arm", x + 1.8, 8.8, -1320, 3.6, 0.12, 0.12, mats.roof);
-    box("Osu streetlight lamp", x + 3.4, 8.65, -1320, 0.8, 0.22, 0.5, mats.gold);
-  }
+  // Roadside lighting is streamed with road chunks and follows the day/night cycle.
+
 
   // Labadi marina watercraft props: a speedboat and a personal watercraft.
   box("Labadi speedboat hull", 2820, 0.65, -3960, 3.2, 0.85, 9.5, mats.white);
