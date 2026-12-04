@@ -392,11 +392,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           if (length < 2) continue;
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+          const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(name);
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          // Only collector/market streets receive centre lines. Keep dash phase
-          // continuous across the streamed 55 m mesh pieces so markings do not
-          // restart at every chunk of a long authored street.
-          if (width >= 12) {
+          // Residential width alone does not justify lane paint: only named
+          // market and collector streets receive broken centre lines. Keep dash
+          // phase continuous across streamed pieces.
+          if (markedCollector) {
             const dashSpacing = 30;
             const firstDash = Math.ceil((street.markingOffset + 5) / dashSpacing) * dashSpacing;
             for (let dash = firstDash; dash < street.markingOffset + length - 2; dash += dashSpacing) {
@@ -406,7 +407,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 a.x + dx * t, 0.12, a.z + dz * t, 0.16, 0.025, 6, yellow, yaw);
             }
           }
-          if (width >= 12) {
+          if (markedCollector) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
