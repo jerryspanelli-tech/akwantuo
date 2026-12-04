@@ -859,6 +859,8 @@ async function boot() {
   if (status) status.textContent = "GREATER ACCRA · GHANA";
   loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
   window.setTimeout(() => loading?.classList.add("done"), 400);
+  document.documentElement.dataset.akwantuoTaxiX = String(world.taxiSpawn.x);
+  document.documentElement.dataset.akwantuoTaxiZ = String(world.taxiSpawn.z);
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
