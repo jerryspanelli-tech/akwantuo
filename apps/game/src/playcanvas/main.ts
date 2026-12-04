@@ -3,7 +3,7 @@ import {
   basisInitialize, meshoptInitialize,
   AnimComponentSystem, ContainerHandler, TextureHandler, Asset, Color, StandardMaterial,
   createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2, FILLMODE_FILL_WINDOW,
-  RESOLUTION_AUTO, Entity
+  RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
 } from "playcanvas";
 import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
@@ -101,6 +101,11 @@ async function boot() {
   app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(RESOLUTION_AUTO);
   app.scene.ambientLight = new Color(0.48, 0.49, 0.46);
+  // Atmospheric depth softens the distant Greater Accra skyline without a costly post-process pass.
+  app.scene.fog.type = FOG_LINEAR;
+  app.scene.fog.color = new Color(0.68, 0.77, 0.79);
+  app.scene.fog.start = coarsePointer ? 78 : 105;
+  app.scene.fog.end = coarsePointer ? 205 : 245;
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
 
@@ -255,10 +260,10 @@ async function boot() {
     markPlayerUnavailable("The GLB request or container parse failed.", loadError);
   });
   const camera = new Entity("Third person camera");
-  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
+  camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 60, farClip: 280, toneMapping: TONEMAP_ACES2, gammaCorrection: GAMMA_SRGB, exposure: 1.05 });
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: 512 });
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
@@ -741,11 +746,13 @@ async function boot() {
       0.085 + daylight * 0.305 + starFade * 0.075
     );
     if (camera.camera) {
-      camera.camera.clearColor = new Color(
+      const atmosphericColor = new Color(
         0.006 + daylight * 0.57 + starFade * 0.018,
         0.012 + daylight * 0.66 + starFade * 0.025,
         0.035 + daylight * 0.68 + starFade * 0.055
       );
+      camera.camera.clearColor = atmosphericColor;
+      app.scene.fog.color = atmosphericColor;
     }
 
     // Tropical showers cycle slowly: one 2-hour in-game weather cycle, with a
