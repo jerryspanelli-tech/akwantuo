@@ -45,7 +45,15 @@ await verifyChunkManagerLifecycle();
 const targets = [
   { name: "desktop", viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false },
   {
-    name: "iphone-8-webgl2",
+    name: "iphone-8-plus-webgl2",
+    viewport: { width: 414, height: 736 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
+  },
+  {
+    name: "iphone-8-compact-webgl2",
     viewport: { width: 375, height: 667 },
     isMobile: true,
     hasTouch: true,
@@ -71,6 +79,9 @@ try {
     const page = await context.newPage();
     const sameOriginFailures = [];
     const pageErrors = [];
+    let playerAssetStatus = null, playerAssetBytes = null;
+    let vehicleAssetStatus = null;
+    const decoderStatuses = [];
     page.on("pageerror", error => pageErrors.push(error.message));
     page.on("requestfailed", request => {
       if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
@@ -79,9 +90,19 @@ try {
       if (response.url().startsWith(origin) && response.status() >= 400) {
         sameOriginFailures.push(response.status() + " " + response.url());
       }
+      if (response.url().includes("/assets/characters/generated/player.glb")) {
+        playerAssetStatus = response.status();
+        playerAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
+      }
+      if (response.url().includes("/models/supercar/v2/lod1.glb")) vehicleAssetStatus = response.status();
+      if (response.url().includes("meshopt_decoder.mjs") || response.url().includes("basis.wasm")) {
+        decoderStatuses.push({ url: response.url(), status: response.status() });
+      }
     });
 
-    const response = await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
+    const response = await page.goto(origin + "/playcanvas.html?akwantuoTestWeather=rain", { waitUntil: "domcontentloaded", timeout: 30000 });
     if (!response || response.status() !== 200) throw new Error(target.name + ": PlayCanvas entry returned " + (response?.status() ?? "no response"));
 
     await page.waitForFunction(() => {
@@ -91,6 +112,9 @@ try {
 
     const boot = await page.evaluate(() => ({
       ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+      startupError: document.documentElement.dataset.akwantuoStartupError ?? "",
+      deviceType: document.documentElement.dataset.akwantuoDeviceType ?? "",
+      isWebGL2: document.documentElement.dataset.akwantuoIsWebGL2 ?? "",
       renderer: document.documentElement.dataset.akwantuoRenderer ?? "",
       requestedRenderer: document.documentElement.dataset.akwantuoRequestedRenderer ?? "",
       pixelRatioCap: Number(document.documentElement.dataset.akwantuoPixelRatioCap ?? 0),
@@ -108,8 +132,18 @@ try {
     if (boot.ready !== "true") throw new Error(target.name + ": PlayCanvas boot failed: " + JSON.stringify(boot));
     if (!boot.canvas) throw new Error(target.name + ": game canvas is missing or has zero size");
     if (boot.controls.some(([, exists]) => !exists)) throw new Error(target.name + ": one or more actual PlayCanvas controls are missing: " + JSON.stringify(boot.controls));
-    if (target.isMobile && (boot.requestedRenderer !== "webgl2" || boot.pixelRatioCap > 1.01)) {
+    if (target.isMobile && (boot.requestedRenderer !== "webgl2" || boot.pixelRatioCap > 1.01 || boot.deviceType !== "webgl2" || boot.isWebGL2 !== "true")) {
       throw new Error(target.name + ": Apple touch renderer policy did not select low-memory WebGL2: " + JSON.stringify(boot));
+    }
+    // The player is a real, rigged animated GLB; verify its request and that
+    // PlayCanvas attached visible meshes rather than accepting an empty player.
+    await page.waitForFunction(() => {
+      const model = document.documentElement.dataset.akwantuoPlayerModel;
+      return Boolean(model) && model !== "loading";
+    }, undefined, { timeout: 30000 });
+    const playerModel = await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel ?? "");
+    if (playerAssetStatus !== 200 || (!playerModel.startsWith("3d-visible") && playerModel !== "animated-3d")) {
+      throw new Error(target.name + ": player GLB path/load/instantiation failed: " + JSON.stringify({ playerAssetStatus, playerAssetBytes, playerModel }));
     }
     await page.waitForFunction(() => {
       const el = document.querySelector("#loading");
@@ -125,7 +159,10 @@ try {
       pendingChunks: Number(document.documentElement.dataset.akwantuoPendingRoadChunks ?? 0),
       chunkKeys: document.documentElement.dataset.akwantuoRoadChunkKeys ?? "",
       playerX: Number(document.documentElement.dataset.akwantuoPlayerX ?? NaN),
+      playerY: Number(document.documentElement.dataset.akwantuoPlayerY ?? NaN),
       playerZ: Number(document.documentElement.dataset.akwantuoPlayerZ ?? NaN),
+      vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
+      vehicleYaw: Number(document.documentElement.dataset.akwantuoVehicleYaw ?? NaN),
       wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
       minimap: (() => {
@@ -164,6 +201,30 @@ try {
     await page.locator("#map-close").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
 
+    // The actual 3D vehicle asset must be available, not just the procedural fallback.
+    await page.waitForFunction(() => {
+      const model = document.documentElement.dataset.akwantuoVehicleModel;
+      return model === "sports-car-3d" || model === "fallback";
+    }, undefined, { timeout: 30000 });
+    const vehicleModel = await page.evaluate(() => document.documentElement.dataset.akwantuoVehicleModel ?? "");
+    if (vehicleModel !== "sports-car-3d" || vehicleAssetStatus !== 200) {
+      throw new Error(target.name + ": sports-car GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
+    }
+
+    // Camera drag must rotate the live third-person camera.
+    const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    const canvasRect = await page.locator("#application").boundingBox();
+    if (!canvasRect) throw new Error(target.name + ": game canvas has no bounds.");
+    await page.mouse.move(canvasRect.x + canvasRect.width * 0.72, canvasRect.y + canvasRect.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(canvasRect.x + canvasRect.width * 0.78, canvasRect.y + canvasRect.height * 0.45, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(650);
+    const cameraAfter = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
+    if (Math.abs(cameraAfter - cameraBefore) < 0.2) {
+      throw new Error(target.name + ": camera drag did not change the camera heading.");
+    }
+
     // Move toward the parked taxi first: the spawn point is a few metres
     // away, so the interaction must be earned through the real movement input.
     const beforeMove = await page.evaluate(() => ({
@@ -181,6 +242,7 @@ try {
     await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
     await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
     await page.waitForTimeout(600);
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoPlayerY ?? 0) > 0.1, undefined, { timeout: 3000 });
     const afterMove = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
@@ -251,15 +313,52 @@ try {
       throw new Error(target.name + ": vehicle received throttle but did not move; start=" + JSON.stringify(vehicleStart) +
         " end=" + JSON.stringify(vehicleEnd) + " throttle=" + JSON.stringify(throttleDiagnostic));
     }
+    // Verify steering changes the live vehicle heading while the car is moving.
+    const vehicleYawBefore = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
+    const steering = await page.locator("#vehicle-stick").boundingBox();
+    if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
+    await page.mouse.move(steering.x + steering.width / 2, steering.y + steering.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(steering.x + steering.width * 0.78, steering.y + steering.height / 2, { steps: 5 });
+    await page.waitForTimeout(650);
+    await page.mouse.up();
+    const vehicleYawAfter = Number(await page.locator("html").evaluate(el => el.dataset.akwantuoVehicleYaw ?? "0"));
+    if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
+      throw new Error(target.name + ": vehicle steering input did not change its heading.");
+    }
     await page.locator("#exit").click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
+
+    // Exercise real chunk loading and unloading across the 600 m grid.
+    await page.evaluate(() => {
+      const hooks = window.__akwantuoTestHooks;
+      if (!hooks) throw new Error("Local chunk streaming test hook is missing.");
+      hooks.movePlayerTo(3000, -1500);
+    });
+    await page.waitForFunction(() =>
+      (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("5:-3"),
+      undefined, { timeout: 30000 }
+    );
+    await page.waitForFunction(() =>
+      !(document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("1:-3"),
+      undefined, { timeout: 30000 }
+    );
+
+    // Forced rain exists only on localhost. It must drive streamed asphalt wetness.
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.akwantuoWeatherRaining === "true" &&
+      Number(document.documentElement.dataset.akwantuoRoadWetness ?? 0) > 0.1,
+      undefined, { timeout: 15000 }
+    );
 
     if (pageErrors.length || sameOriginFailures.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; same-origin asset failures=" + JSON.stringify(sameOriginFailures));
     }
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
-    console.log(target.name + ": PlayCanvas startup, renderer, roads/chunks, weather, map, touch controls and vehicle interaction passed", {
-      boot, runtime, mapDestinations, vehicleStart, vehicleEnd
+    console.log(target.name + ": PlayCanvas audit passed", {
+      boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
+      vehicleModel, vehicleAssetStatus, decoderStatuses, vehicleStart, vehicleEnd,
+      vehicleYawBefore, vehicleYawAfter
     });
     await context.close();
   }
