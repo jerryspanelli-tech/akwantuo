@@ -137,7 +137,14 @@ try {
       if (!Number.isFinite(taxiX) || !Number.isFinite(taxiZ) || !window.__akwantuoTestHooks) {
         throw new Error("Taxi spawn diagnostics or test movement hook are missing.");
       }
-      window.__akwantuoTestHooks.movePlayerTo(taxiX - 2.4, taxiZ);
+      window.__akwantuoTestHooks.movePlayerTo(taxiX - 3.5, taxiZ);
+    });
+    await page.waitForFunction(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      return !!state && state.canEnter;
+    }, null, { timeout: 5000 }).catch(async () => {
+      const state = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+      throw new Error(target.name + ": player could not reach taxi interaction range after test reposition: " + JSON.stringify(state));
     });
     await page.waitForFunction(() => {
       const button = document.querySelector("#interact");
