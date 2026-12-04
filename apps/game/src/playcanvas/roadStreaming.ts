@@ -209,6 +209,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
   for (const candidate of junctionCandidates.values()) {
     if (candidate.roads.size < 2) continue;
+    // Divided N1/N4/N6 corridors need ramps and channelised junction geometry.
+    // A circular asphalt patch would incorrectly cover their planted median
+    // and suggest an at-grade crossing, so leave those junctions unpatched
+    // until their interchange geometry is authored explicitly.
+    const touchesDividedHighway = [...candidate.roads].some((roadId) =>
+      /^(n1|n4|n6)-/.test(roadId)
+    );
+    if (touchesDividedHighway) continue;
     addToBucket(junctionsByChunk, chunkKey(candidate.point.x, candidate.point.z), {
       ...candidate.point, width: candidate.width
     });
