@@ -274,7 +274,15 @@ try {
     await page.waitForTimeout(650);
     const cameraAfter = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     if (Math.abs(cameraAfter - cameraBefore) < 0.2) {
-      throw new Error(target.name + ": camera drag did not change the camera heading.");
+      const cameraInput = await page.evaluate(() => ({
+        yaw: document.documentElement.dataset.akwantuoCameraYaw ?? "",
+        pitch: document.documentElement.dataset.akwantuoCameraPitch ?? "",
+        dragActive: document.documentElement.dataset.akwantuoCameraDragActive ?? "",
+        pointerDown: document.documentElement.dataset.akwantuoCameraPointerDown ?? "",
+        pointerMove: document.documentElement.dataset.akwantuoCameraPointerMove ?? ""
+      }));
+      throw new Error(target.name + ": camera drag did not change the camera heading: " +
+        JSON.stringify({ cameraBefore, cameraAfter, cameraInput }));
     }
 
     // Move toward the parked taxi first: the spawn point is a few metres
