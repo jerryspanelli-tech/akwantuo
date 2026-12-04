@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS, GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
@@ -209,6 +209,16 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
   for (const candidate of junctionCandidates.values()) {
     if (candidate.roads.size < 2) continue;
+    // Never turn a known unresolved crossing into a flat asphalt junction.
+    // This explicit map-data guard remains in place even if road classes or
+    // endpoint registration change in a later road-network rewrite.
+    const unresolvedCrossing = GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) =>
+      Math.hypot(
+        candidate.point.x - crossing.approximatePoint.x,
+        candidate.point.z - crossing.approximatePoint.z
+      ) <= 60
+    );
+    if (unresolvedCrossing) continue;
     // Divided N1/N4/N6 corridors need ramps and channelised junction geometry.
     // A circular asphalt patch would incorrectly cover their planted median
     // and suggest an at-grade crossing, so leave those junctions unpatched
