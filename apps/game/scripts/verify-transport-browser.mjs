@@ -119,11 +119,16 @@ for (const target of targets) {
     await page.locator("#interact").waitFor({ state: "visible" });
 
     // Verify the generated player asset is a real built file, not a stale path.
-    await page.waitForFunction(() => document.documentElement.dataset.akwantuoPlayerModel !== "loading", {
-      timeout: 20000
-    }).catch(() => undefined);
+    await page.waitForFunction(() => {
+      const model = document.documentElement.dataset.akwantuoPlayerModel;
+      return Boolean(model) && model !== "loading";
+    }, { timeout: 30000 });
     if (playerAssetStatus !== 200) {
       throw new Error(target.name + ": generated player GLB request status was " + playerAssetStatus);
+    }
+    const playerModel = await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel ?? "");
+    if (!playerModel.startsWith("3d-visible") && playerModel !== "animated-3d") {
+      throw new Error(target.name + ": player GLB loaded but no visible 3D character was attached: " + playerModel);
     }
 
     // Confirm the first road chunk is loaded around the actual Osu spawn.
