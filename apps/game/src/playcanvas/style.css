@@ -129,3 +129,11 @@
 @media(max-width:799px){.vehicle-speedometer{bottom:14px;min-width:78px;padding:7px 7px 6px}.vehicle-speedometer strong{font-size:21px}}
 @media(max-width:390px){.vehicle-speedometer{bottom:12px;min-width:66px}.vehicle-speedometer strong{font-size:19px}}
 @media(max-height:500px){.vehicle-speedometer{bottom:8px;padding:5px 8px}.vehicle-speedometer strong{font-size:18px}}
+
+/* Full-world 3D map mode: reuse the streamed PlayCanvas scene from an elevated oblique camera. */
+.map-toggle{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 174px);right:12px;min-height:36px;padding:0 12px;border:1px solid #e8bd70aa;border-radius:10px;background:#10201de8;color:#f7e5c3;font-size:10px;font-weight:900;letter-spacing:.12em;box-shadow:0 4px 16px #0006;touch-action:manipulation}
+.map-toggle[aria-pressed="true"]{background:#d8ad64;color:#17251f;border-color:#fff0c8}
+#game.map-view-active .game-minimap,#game.map-view-active .health-hud,#game.map-view-active .mission,#game.map-view-active .touch-ui,#game.map-view-active .crosshair{display:none!important}
+#game.map-view-active .map-toggle{top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media(min-width:800px){.map-toggle{top:210px;right:24px}}
+@media(max-height:520px){.map-toggle{top:calc(env(safe-area-inset-top,0px) + 142px);min-height:32px}}
