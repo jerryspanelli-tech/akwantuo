@@ -95,7 +95,26 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
       const x = (a.x + b.x) / 2;
       const z = (a.z + b.z) / 2;
       box(street.name + " asphalt", x, 0.035, z, street.width, 0.14, length + 1, asphalt, yaw);
-      box(street.name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+
+      // Residential access streets stay unmarked. Wider market/collector
+      // streets use short broken centre dashes instead of a continuous line
+      // that incorrectly reads as a no-overtaking restriction.
+      if (street.width >= 12) {
+        const dashLength = 7;
+        const dashGap = 9;
+        const ux = dx / length;
+        const uz = dz / length;
+        for (let offset = dashLength / 2; offset < length - 1; offset += dashLength + dashGap) {
+          const dash = Math.min(dashLength, length - offset);
+          box(
+            street.name + " broken centre marking",
+            a.x + ux * offset + ux * (dash / 2),
+            0.12,
+            a.z + uz * offset + uz * (dash / 2),
+            0.16, 0.025, dash, yellow, yaw
+          );
+        }
+      }
       if (street.width >= 12) {
         for (const side of [-1, 1]) {
           const offset = side * (street.width / 2 - 0.32);
@@ -112,6 +131,22 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
           box(street.name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
         }
       }
+    }
+
+    // Fill the inside of authored bends with a small asphalt join. Without
+    // this, separately rotated road rectangles leave triangular terrain gaps.
+    for (let index = 1; index < street.points.length - 1; index++) {
+      const previous = street.points[index - 1];
+      const corner = street.points[index];
+      const next = street.points[index + 1];
+      const ax = corner.x - previous.x, az = corner.z - previous.z;
+      const bx = next.x - corner.x, bz = next.z - corner.z;
+      const al = Math.hypot(ax, az), bl = Math.hypot(bx, bz);
+      if (al < 2 || bl < 2) continue;
+      const cross = Math.abs(ax * bz - az * bx) / (al * bl);
+      if (cross < 0.08) continue;
+      box(street.name + " asphalt bend join", corner.x, 0.035, corner.z,
+        street.width * 1.04, 0.14, street.width * 1.04, asphalt, 0);
     }
   }
 }
