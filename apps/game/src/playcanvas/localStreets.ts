@@ -17,7 +17,9 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   // the market courtyard and stalls.
   { name: "Accra Arts Centre market link", width: 10, points: [{ x: -450, z: 450 }, { x: -900, z: 400 }, { x: -875, z: 170 }, { x: -1050, z: 370 }, { x: -1250, z: 370 }, { x: -1500, z: 370 }, { x: -1800, z: 300 }] },
   { name: "Accra Arts Centre entrance spur", width: 8, points: [{ x: -1250, z: 370 }, { x: -1250, z: 322 }] },
-  { name: "Makola market street", width: 11, points: [{ x: -450, z: 450 }, { x: -450, z: 80 }, { x: 100, z: 80 }, { x: 650, z: 80 }] },
+  // End the market street at its authored Ring Road Central junction;
+  // avoid carrying the local road across the arterial into an unplanned stub.
+  { name: "Makola market street", width: 11, points: [{ x: -450, z: 450 }, { x: -450, z: 80 }, { x: 100, z: 80 }, { x: 438, z: 80 }] },
   { name: "Accra central grid road", width: 10, points: [{ x: -450, z: 450 }, { x: -100, z: 700 }, { x: 250, z: 700 }, { x: 650, z: 450 }] },
   { name: "Nima Mamobi connector", width: 11, points: [{ x: -450, z: 450 }, { x: -650, z: 750 }, { x: -950, z: 1100 }, { x: -1250, z: 1350 }] },
   { name: "Airport City access loop", width: 12, points: [{ x: 1050, z: 850 }, { x: 800, z: 1050 }, { x: 650, z: 850 }, { x: 800, z: 600 }, { x: 1150, z: 450 }] },
