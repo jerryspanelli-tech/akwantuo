@@ -183,7 +183,14 @@ try {
       return { id: element?.id ?? "", tag: element?.tagName ?? "", pointerEvents: element ? getComputedStyle(element).pointerEvents : "" };
     }, { x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 });
     await page.mouse.down();
-    await page.waitForTimeout(700);
+    try {
+      await page.waitForFunction(() =>
+        document.documentElement.dataset.akwantuoAccelerating === "true" &&
+        Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0) > 0,
+      undefined, { timeout: 10000 });
+    } catch {
+      // Capture the held state below so a failure identifies input versus movement.
+    }
     const throttleDiagnostic = await page.evaluate(() => ({
       accelerating: document.documentElement.dataset.akwantuoAccelerating,
       speed: Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0),
