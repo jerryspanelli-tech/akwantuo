@@ -64,12 +64,13 @@ async function boot() {
   // The player and vehicle GLBs may use compressed geometry/textures.
   // The PlayCanvas device factory automatically falls back to WebGL 2 when
   // WebGPU is unavailable (including older iPhones).
-  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs" });
+  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs", numWorkers: isCoarsePointer ? 1 : 2 });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
     wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
     fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
-    numWorkers: 1
+    numWorkers: 1,
+    lazyInit: true
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
   const device = await createGraphicsDevice(canvas, {
@@ -854,10 +855,12 @@ async function boot() {
       const root = document.documentElement.dataset;
       root.akwantuoPlayerX = playerPosition.x.toFixed(2);
       root.akwantuoPlayerZ = playerPosition.z.toFixed(2);
+      root.akwantuoPlayerY = playerPosition.y.toFixed(2);
       root.akwantuoVehicleX = vehiclePosition.x.toFixed(2);
       root.akwantuoVehicleZ = vehiclePosition.z.toFixed(2);
       root.akwantuoInVehicle = String(inVehicle);
       root.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
+      root.akwantuoVehicleYaw = vehicleYaw.toFixed(3);
       root.akwantuoWeather = raining ? "rain" : "dry";
       root.akwantuoRoadWetness = roadWetness.toFixed(3);
       root.akwantuoLoadedChunks = String(chunks.loadedChunks.length);
@@ -869,6 +872,15 @@ async function boot() {
     }
   });
 
+  if (isBrowserTest) {
+    (window as Window & { __akwantuoTestHooks?: { movePlayerTo: (x: number, z: number) => void } }).__akwantuoTestHooks = {
+      movePlayerTo: (x, z) => {
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+        player.setPosition(x, 0, z);
+        roadStreaming.update({ x, z });
+      }
+    };
+  }
   window.addEventListener("resize", () => app.resizeCanvas());
   if (status) status.textContent = "GREATER ACCRA · GHANA";
   loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
