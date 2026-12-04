@@ -206,7 +206,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
-          }
         }
 
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
