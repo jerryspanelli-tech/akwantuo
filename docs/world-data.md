@@ -688,3 +688,10 @@ The audit currently accounts for nine non-endpoint crossings: two unresolved mot
 
 
 Landmark footprint safety: world creation validates the 12-entry footprint registry before building collision blockers. IDs must be unique, bounds finite and ordered, and each landmark centre must lie inside its registered bounds.
+
+
+## Landmark model bounds and Arts Centre access audit
+
+The PlayCanvas landmark builder now measures the horizontal bounds of every generated box, cylinder and sphere as each of the 12 landmark models is assembled. Rotated boxes use their yaw-adjusted axis-aligned extents. Before accepting the scene, the builder compares the measured geometry bounds against the registered site footprint and fails with the landmark ID and measured bounds if a model escapes its site. The collision blockers use the registered footprint half-width and half-depth directly, so visual geometry and collision no longer receive different extra padding.
+
+The Accra Arts Centre market link has been rerouted north of the registered market footprint. A short, separately named entrance spur now branches from the through-road near the site's northern edge. The local-street validator checks that the through-road and spur remain outside the footprint, that the spur joins the market link, and that its endpoint clears the site's northern boundary. This is an intentional schematic game-space access route, not a surveyed driveway or a claim about the exact real entrance alignment.
