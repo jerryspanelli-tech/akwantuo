@@ -16,10 +16,19 @@ async function hold(page, context, locator, durationMs, mobile) {
   const bounds = await locator.boundingBox();
   if (!bounds) throw new Error("Control has no visible bounds: " + await locator.getAttribute("id"));
   const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const startSimulationTime = await page.evaluate(() =>
+    window.__akwantuoTestHooks?.getVehicleState().simulationTime ?? 0
+  );
+  const targetSimulationTime = startSimulationTime + durationMs / 1000;
+  const waitForSimulationTime = () => page.waitForFunction((target) =>
+    (window.__akwantuoTestHooks?.getVehicleState().simulationTime ?? 0) >= target,
+    targetSimulationTime,
+    { timeout: Math.max(15000, durationMs * 8) }
+  );
   if (mobile) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
-    await page.waitForTimeout(durationMs);
+    await waitForSimulationTime();
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
@@ -39,7 +48,7 @@ async function hold(page, context, locator, durationMs, mobile) {
     await cdp.send("Input.dispatchMouseEvent", {
       type: "mousePressed", x: point.x, y: point.y, button: "left", buttons: 1, clickCount: 1
     });
-    await page.waitForTimeout(durationMs);
+    await waitForSimulationTime();
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
