@@ -91,6 +91,17 @@ function hasValidRoadCrossingAudit(): boolean {
       (item.roadIds as readonly string[]).includes(a) && (item.roadIds as readonly string[]).includes(b) &&
       Math.hypot(point.x - item.point.x, point.z - item.point.z) <= 8
     );
+  // A single authored road must not cross itself at non-adjacent segments.
+  for (const line of lines) {
+    for (let first = 0; first < line.points.length - 1; first++) {
+      for (let second = first + 2; second < line.points.length - 1; second++) {
+        if (intersect(
+          line.points[first], line.points[first + 1],
+          line.points[second], line.points[second + 1]
+        )) return false;
+      }
+    }
+  }
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     const first = lines[i], second = lines[j];
     for (let a = 0; a < first.points.length - 1; a++) for (let b = 0; b < second.points.length - 1; b++) {
