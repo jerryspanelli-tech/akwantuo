@@ -66,9 +66,22 @@ async function boot() {
     numWorkers: 1
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] });
-  // Conservative default for older iPhones. Desktop can use a higher cap.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6);
+  // Older iPhones (including iPhone 8 / iOS 16) do not expose WebGPU. Prefer
+  // the broadly supported WebGL2 path on Apple touch devices rather than
+  // attempting an unsupported WebGPU adapter first.
+  const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+  const requestedDeviceTypes = appleTouchDevice
+    ? [DEVICETYPE_WEBGL2]
+    : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2];
+  const device = await createGraphicsDevice(canvas, { deviceTypes: requestedDeviceTypes });
+  // Keep render-target memory and fill-rate conservative on mobile. A 1x
+  // backing buffer is materially lighter on older 2x/3x-density iPhones.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1 : 1.5);
+  document.documentElement.dataset.akwantuoRenderer = device.constructor?.name ?? "unknown";
+  document.documentElement.dataset.akwantuoRequestedRenderer = appleTouchDevice ? "webgl2" : "webgpu-webgl2-fallback";
+  document.documentElement.dataset.akwantuoPixelRatioCap = String(device.maxPixelRatio);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -557,11 +570,26 @@ async function boot() {
   let elapsed = 0, mapElapsed = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
+  let diagnosticElapsed = 0;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    diagnosticElapsed += dt;
+    if (diagnosticElapsed >= 0.5) {
+      diagnosticElapsed = 0;
+      const chunks = roadStreaming.getDebugState();
+      const activePosition = inVehicle ? vehicle.getPosition() : player.getPosition();
+      document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
+      document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
+      document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
+      document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
+      document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
+      document.documentElement.dataset.akwantuoInVehicle = String(inVehicle);
+      document.documentElement.dataset.akwantuoRoadWetness = roadWetness.toFixed(3);
+      document.documentElement.dataset.akwantuoWeatherRaining = String(worldClock % 7200 >= 6000);
+    }
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
