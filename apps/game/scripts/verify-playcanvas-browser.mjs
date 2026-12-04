@@ -131,24 +131,16 @@ try {
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
     }));
-    if (target.isMobile) {
-      const stick = await page.locator("#stick").boundingBox();
-      if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
-      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
-      await page.mouse.down();
-      // Left + down on the stick moves the player toward the taxi's spawn.
-      await page.mouse.move(stick.x + stick.width * 0.18, stick.y + stick.height * 0.82, { steps: 8 });
-      await page.waitForTimeout(2600);
-      await page.mouse.up();
-      await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
-      await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
-    } else {
-      await page.keyboard.down("s");
-      await page.keyboard.down("d");
-      await page.waitForTimeout(2600);
-      await page.keyboard.up("s");
-      await page.keyboard.up("d");
-    }
+    const stick = await page.locator("#stick").boundingBox();
+    if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
+    await page.mouse.down();
+    // Left + down on the on-screen stick moves toward the parked taxi.
+    await page.mouse.move(stick.x + stick.width * 0.18, stick.y + stick.height * 0.82, { steps: 8 });
+    await page.waitForTimeout(2600);
+    await page.mouse.up();
+    await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
+    await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
     await page.waitForTimeout(600);
     const afterMove = await page.evaluate(() => ({
       x: Number(document.documentElement.dataset.akwantuoPlayerX),
