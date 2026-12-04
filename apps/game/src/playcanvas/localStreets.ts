@@ -88,7 +88,7 @@ function hasValidRoadCrossingAudit(): boolean {
       item.roadSegmentIds.includes(a) && item.roadSegmentIds.includes(b) &&
       Math.hypot(point.x - item.approximatePoint.x, point.z - item.approximatePoint.z) <= 8
     ) || GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS.some((item) =>
-      item.roadIds.includes(a) && item.roadIds.includes(b) &&
+      (item.roadIds as readonly string[]).includes(a) && (item.roadIds as readonly string[]).includes(b) &&
       Math.hypot(point.x - item.point.x, point.z - item.point.z) <= 8
     );
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
