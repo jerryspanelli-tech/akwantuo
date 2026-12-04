@@ -67,6 +67,7 @@ function roadWidth(roadId: string): number {
 
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
+  setRoadWetness(wetness: number): void;
   dispose(): void;
 };
 
@@ -85,6 +86,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
+  const setRoadWetness = (wetness: number) => {
+    const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
+    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
+    asphalt.gloss = 8 + amount * 48;
+    asphalt.update();
+  };
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
   const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
@@ -316,6 +324,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   return {
     update(position) {
       if (!disposed) manager.update(position);
+    },
+    setRoadWetness(wetness) {
+      if (!disposed) setRoadWetness(wetness);
     },
     dispose() {
       if (disposed) return;
