@@ -129,7 +129,7 @@ export function createCompactMinimap(canvas: HTMLCanvasElement) {
     context.rotate(cameraAngle);
     context.beginPath();
     context.moveTo(0, 0);
-    context.arc(0, 0, radius * .72, -0.34, 0.34);
+    context.arc(0, 0, radius * .72, -Math.PI / 2 - 0.34, -Math.PI / 2 + 0.34);
     context.closePath();
     context.fillStyle = "rgba(104, 183, 170, .13)";
     context.fill();
