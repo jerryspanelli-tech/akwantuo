@@ -476,8 +476,9 @@ try {
     });
     console.log(target.name + ": PlayCanvas audit passed", {
       boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
-      vehicleModel, vehicleAssetStatus, decoderStatuses, vehicleMaterials,
-      consoleErrors, vehicleStart, vehicleEnd, vehicleYawBefore, vehicleYawAfter
+      vehicleModel, vehicleAssetStatus, decoderStatuses,
+      vehicleMaterialsJson: JSON.stringify(vehicleMaterials), consoleErrors,
+      vehicleStart, vehicleEnd, vehicleYawBefore, vehicleYawAfter
     });
     await context.close();
   }
