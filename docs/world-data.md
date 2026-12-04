@@ -710,3 +710,8 @@ The Adenta community connector now terminates at the east end of Madina commerci
 ### Osu Oxford Street connection
 
 The Osu Oxford Street local segment now terminates at its schematic intersection with the La Beach Road alignment (approximately `1783.3, -1600` in game-space coordinates). This is registered as a planned local-to-urban-road junction so the streamed road surface can close the join. It is a gameplay layout connection, not a surveyed street centreline or confirmed real-world junction location.
+
+
+### Labadi beach-road connection
+
+The Labadi local beach-road segment extends to its geometric intersection with the Teshie–Nungua connector at approximately `(3387.5, -2250)` in game-space coordinates. The join is registered as a planned local junction so the streamed road surfaces can meet. This is a schematic gameplay connection only; it does not represent a surveyed alignment or confirm a specific real-world access junction.
