@@ -154,7 +154,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
-  const arterialJunctionsByChunk = new Map<string, Array<RoadPoint & { width: number }>>();
   for (const path of GREATER_ACCRA_ROAD_PATHS) {
     if (!path.playableInFirstRelease) continue;
     const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
