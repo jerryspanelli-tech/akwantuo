@@ -1,5 +1,5 @@
 import { findShortestRoadRoute, isRoadRouteValid } from "./roadRouting";
-import { GREATER_ACCRA_ROAD_PATHS } from "./greaterAccraLayout";
+import { GREATER_ACCRA_ROAD_PATHS, GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS, isUnresolvedRoadCrossingPoint } from "./greaterAccraLayout";
 import { findNearestRoadProjection, getRoadLaneCenterOffset, getRoadLaneCenterPoint, isPointOnRoadNetwork, isRoadProjectionValid } from "./roadNavigation";
 import { isGreaterAccraMapLayoutValid } from "./greaterAccraLayout";
 import { isGreaterAccraRailNetworkValid } from "./railNetwork";
@@ -63,6 +63,14 @@ export function runTransportSmokeChecks(): void {
   assert(DISTRICT_BUILDINGS.every((building) => !building.interiorId || interiorIds.has(building.interiorId)),
     "every advertised building interior resolves to a known interior blueprint");
   assert(isGreaterAccraMapLayoutValid(), "Greater Accra map nodes, roads and coastline validate");
+  assert(GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.length === 2 &&
+    GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) => crossing.id === "n1-liberation-road-crossing") &&
+    GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) => crossing.id === "n1-spintex-flowerpot-crossing"),
+    "known N1/Liberation and N1/Flowerpot crossings remain explicitly registered for grade/topology review");
+  assert(isUnresolvedRoadCrossingPoint({ x: 4897.1, z: -116.3 }) &&
+    isUnresolvedRoadCrossingPoint({ x: 1169.8, z: 292 }) &&
+    !isUnresolvedRoadCrossingPoint({ x: 4897.1, z: -220 }),
+    "unresolved motorway crossings are protected from accidental flat junction pads without suppressing nearby unrelated roads");
   assert(isGreaterAccraRailNetworkValid(), "Greater Accra Cape-gauge rail routes and station nodes validate");
   assert(isGreaterAccraTrackDesignValid(), "Greater Accra rail track design assignments validate");
   assert(isGreaterAccraRoadDesignCatalogueValid(), "Greater Accra road cross-section assignments validate");
