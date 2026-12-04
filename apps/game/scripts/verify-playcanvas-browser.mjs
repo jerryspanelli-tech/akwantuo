@@ -111,27 +111,37 @@ try {
     await page.locator("#map-close").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
 
-    // Verify the on-foot touch stick emits movement and the jump action remains interactive.
+    // Move toward the parked taxi first: the spawn point is a few metres
+    // away, so the interaction must be earned through the real movement input.
+    const beforeMove = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoPlayerX),
+      z: Number(document.documentElement.dataset.akwantuoPlayerZ)
+    }));
     if (target.isMobile) {
-      const before = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerX));
       const stick = await page.locator("#stick").boundingBox();
       if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
       await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
       await page.mouse.down();
-      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 - stick.height * 0.32, { steps: 6 });
-      await page.waitForTimeout(900);
+      // Left + down on the stick moves the player toward the taxi's spawn.
+      await page.mouse.move(stick.x + stick.width * 0.18, stick.y + stick.height * 0.82, { steps: 8 });
+      await page.waitForTimeout(1300);
       await page.mouse.up();
-      await page.waitForTimeout(600);
-      const after = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerX));
-      if (!Number.isFinite(after) || Math.abs(after - before) < 0.01) {
-        // Forward movement may change Z instead of X; verify either axis.
-        const zAfter = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerZ));
-        if (!Number.isFinite(zAfter) || Math.abs(zAfter - runtime.playerZ) < 0.01) {
-          throw new Error(target.name + ": touch joystick did not move the player");
-        }
-      }
       await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
       await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
+    } else {
+      await page.keyboard.down("KeyS");
+      await page.keyboard.down("KeyD");
+      await page.waitForTimeout(1300);
+      await page.keyboard.up("KeyS");
+      await page.keyboard.up("KeyD");
+    }
+    await page.waitForTimeout(600);
+    const afterMove = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoPlayerX),
+      z: Number(document.documentElement.dataset.akwantuoPlayerZ)
+    }));
+    if (Math.hypot(afterMove.x - beforeMove.x, afterMove.z - beforeMove.z) < 0.1) {
+      throw new Error(target.name + ": movement input did not move the player");
     }
 
     // Player starts beside the taxi. Exercise enter, accelerator hold and exit.
