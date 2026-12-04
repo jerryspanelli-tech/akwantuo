@@ -560,6 +560,7 @@ async function boot() {
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
+  let minimapUpdateCount = 0;
   window.addEventListener("pagehide", () => minimap?.destroy(), { once: true });
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -914,6 +915,12 @@ async function boot() {
       const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
       const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
       minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
+      if (isBrowserTest) {
+        minimapUpdateCount += 1;
+        document.documentElement.dataset.akwantuoMinimapFocusX = mapFocus.x.toFixed(2);
+        document.documentElement.dataset.akwantuoMinimapFocusZ = mapFocus.z.toFixed(2);
+        document.documentElement.dataset.akwantuoMinimapUpdateCount = String(minimapUpdateCount);
+      }
       elapsed = 0;
     }
     elapsed += step;
