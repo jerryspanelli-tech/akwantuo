@@ -685,3 +685,6 @@ The local-street validator now checks intersections across all playable primary-
 
 The audit currently accounts for nine non-endpoint crossings: two unresolved motorway crossings and seven planned local-road joins. Junction geometry remains stylised; the audit establishes consistency of authored game data, not real-world engineering correctness.
 
+
+
+Landmark footprint safety: world creation validates the 12-entry footprint registry before building collision blockers. IDs must be unique, bounds finite and ordered, and each landmark centre must lie inside its registered bounds.
