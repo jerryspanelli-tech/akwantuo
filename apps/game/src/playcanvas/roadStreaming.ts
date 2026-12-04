@@ -110,6 +110,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
   const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
+  const localStreetJunctionsByChunk = new Map<string, Array<RoadPoint & { width: number; name: string }>>();
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
@@ -143,7 +144,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-    const points = subdividePolyline(street.points);
+    for (const point of street.points) {
+      addToBucket(localStreetJunctionsByChunk, chunkKey(point.x, point.z), { ...point, width: street.width, name: street.name });
+    }
+    const points = subdividePolyline(street.points, 55);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1], mid = midpoint(a, b);
       addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b, name: street.name, width: street.width });
@@ -158,11 +162,21 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
+  const arterialJunctionsByChunk = new Map<string, Array<RoadPoint & { width: number }>>();
   for (const path of GREATER_ACCRA_ROAD_PATHS) {
     if (!path.playableInFirstRelease) continue;
     const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
     const width = roadWidth(path.roadSegmentId);
-    const points = smoothRoadCentreline(path.points);
+    if (!motorway) {
+      for (const point of path.points) {
+        addToBucket(arterialJunctionsByChunk, chunkKey(point.x, point.z), { ...point, width });
+      }
+    }
+    // Keep authored alignments deterministic. The former Catmull-Rom smoothing
+    // pulled long road bends away from their junctions and could make parallel
+    // carriageways drift across local streets. Short straight chords preserve
+    // the road graph while keeping each streamed mesh piece manageable.
+    const points = subdividePolyline(path.points, 55);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
@@ -205,6 +219,16 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         root.addChild(entity);
       };
 
+      const addJunctionPad = (name: string, x: number, z: number, diameter: number) => {
+        // A shallow asphalt disc closes the wedge-shaped gaps where two road
+        // chords meet. Pads are authored only at real polyline vertices, not
+        // at every subdivision point, so the road surface stays uncluttered.
+        const pad = new Entity(name + " road junction");
+        pad.addComponent("render", { type: "cylinder", material: asphalt, castShadows: false, receiveShadows: true });
+        pad.setPosition(x, 0.125, z);
+        pad.setLocalScale(diameter, 0.16, diameter);
+        root.addChild(pad);
+      };
       const addStreetlight = (x: number, z: number, yaw: number, side: number) => {
         // Ghanaian urban streetlight: tapered-looking steel mast, short outreach
         // arm and a warm LED head. Actual point-light output follows the day cycle.
@@ -291,6 +315,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (!motorway && segmentIndex % 3 === 1) addStreetlight(x, z, yaw, segmentIndex % 2 ? 1 : -1);
         }
 
+        for (const point of arterialJunctionsByChunk.get(key) ?? []) {
+          addJunctionPad("Arterial", point.x, point.z, point.width * 1.12);
+        }
+
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
         for (const { a, b } of railSegmentsByChunk.get(key) ?? []) {
           const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
@@ -348,6 +376,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             }
           }
           if (streetIndex % 3 === 1) addStreetlight(x, z, yaw, streetIndex % 2 ? 1 : -1);
+        }
+        for (const point of localStreetJunctionsByChunk.get(key) ?? []) {
+          addJunctionPad(point.name, point.x, point.z, point.width * 1.12);
         }
       } catch (error) {
         root.destroy();
