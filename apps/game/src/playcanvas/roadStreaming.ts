@@ -17,28 +17,6 @@ function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   return material;
 }
 
-function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
-  if (points.length < 3) return [...points];
-  const result: RoadPoint[] = [points[0]];
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(4, Math.ceil(span / 100));
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps, t2 = t * t, t3 = t2 * t;
-      result.push({
-        x: 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
-        z: 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3)
-      });
-    }
-  }
-  return result;
-}
-
-
 /** Split authored polylines into short pieces so midpoint ownership cannot
  * leave long rail, coast or local-street meshes stranded in an unloaded chunk. */
 function subdividePolyline(points: readonly RoadPoint[], maxLength = 100): RoadPoint[] {
