@@ -664,3 +664,15 @@ Added `apps/game/src/vehicles/roadVehicleGeometry.ts` and `roadVehicleRig.ts`. T
 The standalone transport preview now includes a keyboard-driven demonstration car: W/S or arrow up/down for throttle/reverse, A/D or arrow left/right for steering, and Space for braking. The preview uses the existing bounded kinematic bicycle model and clears held controls when the browser window loses focus.
 
 This is a **developer-preview vehicle**, not yet a playable-world vehicle. It has no road collision, tyre grip, suspension, wheel animation, damage, fuel, entry/exit, interior, traffic AI, multiplayer authority or mobile touch-driving controls. The saloon model is a temporary generic visual and does not represent a specific licensed manufacturer or final Ghanaian vehicle asset.
+
+
+## Greater Accra unresolved motorway crossings
+
+The PlayCanvas road streamer now reads the explicit unresolved-crossing register in `apps/game/src/world/greaterAccraLayout.ts`. The current schematic map contains two known N1 centreline crossings that must not be rendered as flat circular junction pads:
+
+- N1 / Liberation Road: the game-layout crossing is approximately `(1169.8, 292)`. The road relationship and grade-separated details still need to be reconciled against reviewed map data.
+- N1 / Spintex / Flowerpot: the game-layout crossing is approximately `(4897.1, -116.3)`. The Department of Urban Roads describes the Flowerpot project as an 800 m-class dual-carriageway viaduct with motorway ramps, slip roads, auxiliary roads and redesigned roundabout approaches. The current game paths do not yet model that complete interchange.
+
+Sources for the Flowerpot structure: [Department of Urban Roads — Greater Accra projects](https://dur.gov.gh/greater-accra-region/), [Ghana News Agency — Flowerpot Interchange inauguration](https://gna.org.gh/2024/11/president-akufo-addo-inaugurates-flower-pot-interchange-14-others-in-progress/), and [Graphic Online — Flowerpot flyover opens to traffic](https://www.graphic.com.gh/news/general-news/flowerpot-flyover-opens-to-traffic-in-accra.html).
+
+The register is checked by `isGreaterAccraMapLayoutValid()`; the shared proximity helper is used by the PlayCanvas road streamer to suppress flat junction pads and is covered by transport smoke checks. These coordinates remain stylised game coordinates, not surveyed GPS positions. No bridge bearings, ramp geometry, deck heights or road connections are inferred from the source descriptions alone.
