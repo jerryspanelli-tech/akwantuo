@@ -213,6 +213,14 @@ export const GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS: readonly MapRoadCrossingAu
   }
 ];
 
+/** Returns true when a candidate point lies inside a known unresolved road crossing. */
+export function isUnresolvedRoadCrossingPoint(point: MapPoint, toleranceM = 60): boolean {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.z) || !Number.isFinite(toleranceM) || toleranceM < 0) return false;
+  return GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) =>
+    Math.hypot(point.x - crossing.approximatePoint.x, point.z - crossing.approximatePoint.z) <= toleranceM
+  );
+}
+
 export function getMapNodePosition(nodeId: string): MapNodePosition | undefined {
   return GREATER_ACCRA_MAP_NODES.find((node) => node.nodeId === nodeId);
 }
