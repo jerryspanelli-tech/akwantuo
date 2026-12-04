@@ -89,7 +89,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
-  const streetlightEntities: Entity[] = [];
+  const streetlightEntities = new Set<Entity>();
   let nightLevel = 0;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
@@ -224,7 +224,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         });
         lamp.setPosition(px - nx * 2.15, 6.35, pz - nz * 2.15);
         root.addChild(lamp);
-        streetlightEntities.push(lamp);
+        streetlightEntities.add(lamp);
         if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
       };
 
@@ -353,7 +353,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         throw error;
       }
 
-      return { dispose() { root.destroy(); } };
+      return { dispose() { for (const lamp of streetlightEntities) { if (lamp.parent === root) streetlightEntities.delete(lamp); } root.destroy(); } };
     }
   });
 
@@ -382,7 +382,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       if (disposed) return;
       disposed = true;
       manager.dispose();
-      streetlightEntities.length = 0;
+      streetlightEntities.clear();
       asphalt.destroy();
       yellow.destroy();
       white.destroy();
