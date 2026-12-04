@@ -37,7 +37,20 @@ try {
       return !!el && el.classList.contains("done") &&
         Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0) > 0;
     }, null, { timeout: 45000 });
-    await page.waitForTimeout(350);
+    await page.waitForFunction(() => {
+      const data = document.documentElement.dataset;
+      return Number(data.akwantuoStreetLights ?? 0) > 0 &&
+        Number(data.akwantuoTrafficVehicles ?? 0) >= 8 &&
+        Number(data.akwantuoPedestrians ?? 0) >= 6;
+    }, null, { timeout: 20000 });
+    const worldSystems = await page.evaluate(() => ({
+      streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
+      trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
+      pedestrians: Number(document.documentElement.dataset.akwantuoPedestrians ?? 0)
+    }));
+    if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6) {
+      throw new Error(target.name + ": streamed world systems are incomplete: " + JSON.stringify(worldSystems));
+    }
 
     const inspect = () => page.evaluate(() => {
       const canvas = document.querySelector("#minimap");
