@@ -123,6 +123,25 @@ function hasValidIntentionalRoadTermini(): boolean {
       }
     }
   }
+
+  // Every local-street endpoint must now have an explicit disposition:
+  // a registered intentional terminus, or a geometric connection to another
+  // playable road. This prevents newly added orphan endpoints from slipping
+  // into the world without review.
+  for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+    for (const point of [street.points[0], street.points[street.points.length - 1]]) {
+      const key = street.name + ":" + point.x + ":" + point.z;
+      if (endpoints.has(key)) continue;
+      const hasRoadConnection = allRoads.some((road) => {
+        if (road.id === street.name) return false;
+        for (let i = 0; i < road.points.length - 1; i++) {
+          if (distanceToSegment(point, road.points[i], road.points[i + 1]) <= 8) return true;
+        }
+        return false;
+      });
+      if (!hasRoadConnection) return false;
+    }
+  }
   return true;
 }
 
