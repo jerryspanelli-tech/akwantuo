@@ -387,19 +387,18 @@ async function boot() {
       throw new Error("Sports car GLB contains no visible render meshes.");
     }
 
-    if (isBrowserTest) {
-      // Test-only inspection: ensure the external GLB retains its imported
-      // material maps and record their GPU formats without production overhead.
-      const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
-      // Add a restrained clear-coat to painted body panels while preserving
-      // the GLB's original base-colour, roughness and normal texture maps.
-      for (const material of importedMaterials as any[]) {
-        if (/paint|body|exterior|car.?shell/i.test(material.name ?? "")) {
-          material.clearCoat = Math.max(Number(material.clearCoat ?? 0), 0.28);
-          material.clearCoatGloss = Math.max(Number(material.clearCoatGloss ?? 0), 0.82);
-          material.update();
-        }
+    const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
+    // Add a restrained clear-coat to painted body panels while preserving
+    // the GLB's original base-colour, roughness and normal texture maps.
+    for (const material of importedMaterials as any[]) {
+      if (/paint|body|exterior|car.?shell/i.test(material.name ?? "")) {
+        material.clearCoat = Math.max(Number(material.clearCoat ?? 0), 0.28);
+        material.clearCoatGloss = Math.max(Number(material.clearCoatGloss ?? 0), 0.82);
+        material.update();
       }
+    }
+    if (isBrowserTest) {
+      // Test-only inspection: record imported texture maps and GPU formats.
       const textureInfo = (texture: any) => texture ? {
         name: texture.name ?? "",
         width: texture.width ?? null,
