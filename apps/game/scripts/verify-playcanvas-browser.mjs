@@ -1,0 +1,182 @@
+import { chromium } from "playwright";
+
+const origin = "http://127.0.0.1:4173";
+const failures = [];
+
+const targets = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false },
+  {
+    name: "iphone-8-webgl2",
+    viewport: { width: 375, height: 667 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
+  }
+];
+
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
+});
+
+try {
+  for (const target of targets) {
+    const context = await browser.newContext({
+      viewport: target.viewport,
+      isMobile: target.isMobile,
+      hasTouch: target.hasTouch,
+      deviceScaleFactor: target.deviceScaleFactor ?? 1,
+      userAgent: target.userAgent
+    });
+    const page = await context.newPage();
+    const sameOriginFailures = [];
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("requestfailed", request => {
+      if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
+    });
+    page.on("response", response => {
+      if (response.url().startsWith(origin) && response.status() >= 400) {
+        sameOriginFailures.push(response.status() + " " + response.url());
+      }
+    });
+
+    const response = await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+    if (!response || response.status() !== 200) throw new Error(target.name + ": PlayCanvas entry returned " + (response?.status() ?? "no response"));
+
+    await page.waitForFunction(() => {
+      const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
+      return state === "true" || state === "false";
+    }, { timeout: 60000 });
+
+    const boot = await page.evaluate(() => ({
+      ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+      renderer: document.documentElement.dataset.akwantuoRenderer ?? "",
+      requestedRenderer: document.documentElement.dataset.akwantuoRequestedRenderer ?? "",
+      pixelRatioCap: Number(document.documentElement.dataset.akwantuoPixelRatioCap ?? 0),
+      worldStatus: document.querySelector("#world-status")?.textContent ?? "",
+      loadingMessage: document.querySelector("#loading-message")?.textContent ?? "",
+      canvas: (() => {
+        const element = document.querySelector("#application");
+        const rect = element?.getBoundingClientRect();
+        return !!element && !!rect && rect.width > 0 && rect.height > 0;
+      })(),
+      controls: ["#stick", "#jump", "#interact", "#map-toggle", "#vehicle-controls", "#accelerate", "#reverse", "#exit"]
+        .map(selector => [selector, !!document.querySelector(selector)])
+    }));
+
+    if (boot.ready !== "true") throw new Error(target.name + ": PlayCanvas boot failed: " + JSON.stringify(boot));
+    if (!boot.canvas) throw new Error(target.name + ": game canvas is missing or has zero size");
+    if (boot.controls.some(([, exists]) => !exists)) throw new Error(target.name + ": one or more actual PlayCanvas controls are missing: " + JSON.stringify(boot.controls));
+    if (target.isMobile && (boot.requestedRenderer !== "webgl2" || boot.pixelRatioCap > 1.01)) {
+      throw new Error(target.name + ": Apple touch renderer policy did not select low-memory WebGL2: " + JSON.stringify(boot));
+    }
+    await page.waitForFunction(() => {
+      const el = document.querySelector("#loading");
+      return !!el && el.classList.contains("done");
+    }, { timeout: 15000 });
+
+    await page.waitForFunction(() =>
+      Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0) > 0,
+      { timeout: 30000 }
+    );
+    const runtime = await page.evaluate(() => ({
+      loadedChunks: Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0),
+      pendingChunks: Number(document.documentElement.dataset.akwantuoPendingRoadChunks ?? 0),
+      chunkKeys: document.documentElement.dataset.akwantuoRoadChunkKeys ?? "",
+      playerX: Number(document.documentElement.dataset.akwantuoPlayerX ?? NaN),
+      playerZ: Number(document.documentElement.dataset.akwantuoPlayerZ ?? NaN),
+      wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
+      raining: document.documentElement.dataset.akwantuoWeatherRaining,
+      minimap: (() => {
+        const canvas = document.querySelector("#minimap");
+        const context = canvas?.getContext("2d");
+        if (!canvas || !context) return false;
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true;
+        return false;
+      })()
+    }));
+    if (runtime.loadedChunks < 1 || !runtime.chunkKeys || !Number.isFinite(runtime.playerX) ||
+        !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
+      throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
+    }
+
+    // Open and close the actual Greater Accra map panel.
+    await page.locator("#map-toggle").click();
+    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === false);
+    const mapDestinations = await page.locator("#map-destinations button").count();
+    if (mapDestinations < 1) throw new Error(target.name + ": world map has no destination buttons");
+    await page.locator("#map-close").click();
+    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
+
+    // Verify the on-foot touch stick emits movement and the jump action remains interactive.
+    if (target.isMobile) {
+      const before = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerX));
+      const stick = await page.locator("#stick").boundingBox();
+      if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
+      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 - stick.height * 0.32, { steps: 6 });
+      await page.waitForTimeout(900);
+      await page.mouse.up();
+      await page.waitForTimeout(600);
+      const after = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerX));
+      if (!Number.isFinite(after) || Math.abs(after - before) < 0.01) {
+        // Forward movement may change Z instead of X; verify either axis.
+        const zAfter = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoPlayerZ));
+        if (!Number.isFinite(zAfter) || Math.abs(zAfter - runtime.playerZ) < 0.01) {
+          throw new Error(target.name + ": touch joystick did not move the player");
+        }
+      }
+      await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
+      await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
+    }
+
+    // Player starts beside the taxi. Exercise enter, accelerator hold and exit.
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#interact");
+      return button instanceof HTMLButtonElement && !button.hidden;
+    }, { timeout: 10000 });
+    await page.locator("#interact").click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector("#vehicle-controls")?.hidden === false, { timeout: 5000 });
+    const vehicleStart = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoPlayerX),
+      z: Number(document.documentElement.dataset.akwantuoPlayerZ)
+    }));
+    const gas = await page.locator("#accelerate").boundingBox();
+    if (!gas) throw new Error(target.name + ": accelerator control has no bounds");
+    await page.mouse.move(gas.x + gas.width / 2, gas.y + gas.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1200);
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    const vehicleEnd = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoPlayerX),
+      z: Number(document.documentElement.dataset.akwantuoPlayerZ)
+    }));
+    if (Math.hypot(vehicleEnd.x - vehicleStart.x, vehicleEnd.z - vehicleStart.z) < 0.05) {
+      throw new Error(target.name + ": vehicle accelerator did not move the vehicle");
+    }
+    await page.locator("#exit").click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
+
+    if (pageErrors.length || sameOriginFailures.length) {
+      throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; same-origin asset failures=" + JSON.stringify(sameOriginFailures));
+    }
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
+    console.log(target.name + ": PlayCanvas startup, renderer, roads/chunks, weather, map, touch controls and vehicle interaction passed", {
+      boot, runtime, mapDestinations, vehicleStart, vehicleEnd
+    });
+    await context.close();
+  }
+
+  if (failures.length) throw new Error(failures.join("\n"));
+} catch (error) {
+  failures.push(error instanceof Error ? error.stack ?? error.message : String(error));
+  throw error;
+} finally {
+  await browser.close();
+}
