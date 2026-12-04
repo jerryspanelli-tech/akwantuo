@@ -108,12 +108,12 @@ try {
     await page.waitForFunction(() =>
       (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",").includes("5:-3"),
       null, { timeout: 30000 });
-    await page.waitForFunction(() => {
+    await page.waitForFunction((previousCount) => {
       const data = document.documentElement.dataset;
-      return Number(data.akwantuoMinimapUpdateCount ?? 0) > updatesBeforeMove &&
+      return Number(data.akwantuoMinimapUpdateCount ?? 0) > previousCount &&
         Math.abs(Number(data.akwantuoMinimapFocusX ?? NaN) - 3000) < 1 &&
         Math.abs(Number(data.akwantuoMinimapFocusZ ?? NaN) + 1500) < 1;
-    }, null, { timeout: 10000 });
+    }, updatesBeforeMove, { timeout: 10000 });
     const moved = await inspect();
     if (moved.width !== target.expected || moved.opaque < 500) throw new Error(target.name + ": minimap became invalid after moving: " + JSON.stringify(moved));
 
