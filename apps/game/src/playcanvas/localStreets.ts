@@ -281,13 +281,17 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
         const dashGap = 9;
         const ux = dx / length;
         const uz = dz / length;
-        for (let offset = dashLength / 2; offset < length - 1; offset += dashLength + dashGap) {
+        // Treat offset as the start of each dash, then place the marking at
+        // that dash's true midpoint. This keeps spacing consistent and ensures
+        // the final dash is clipped to the authored road segment.
+        for (let offset = 0; offset < length; offset += dashLength + dashGap) {
           const dash = Math.min(dashLength, length - offset);
+          const midpoint = offset + dash / 2;
           box(
             street.name + " broken centre marking",
-            a.x + ux * offset + ux * (dash / 2),
+            a.x + ux * midpoint,
             0.12,
-            a.z + uz * offset + uz * (dash / 2),
+            a.z + uz * midpoint,
             0.16, 0.025, dash, yellow, yaw
           );
         }
