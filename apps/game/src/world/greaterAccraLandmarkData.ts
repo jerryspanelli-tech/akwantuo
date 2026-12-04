@@ -146,5 +146,16 @@ export function isGreaterAccraLandmarkFootprintRegistryValid(): boolean {
     if (item.maxX <= item.minX || item.maxZ <= item.minZ) return false;
     if (item.x < item.minX || item.x > item.maxX || item.z < item.minZ || item.z > item.maxZ) return false;
   }
+  // Distinct landmark collision/streaming footprints must not occupy the
+  // same ground area. Touching edges are allowed; positive-area overlap is not.
+  for (let first = 0; first < GREATER_ACCRA_LANDMARK_FOOTPRINTS.length; first++) {
+    const a = GREATER_ACCRA_LANDMARK_FOOTPRINTS[first];
+    for (let second = first + 1; second < GREATER_ACCRA_LANDMARK_FOOTPRINTS.length; second++) {
+      const b = GREATER_ACCRA_LANDMARK_FOOTPRINTS[second];
+      const overlapsX = a.minX < b.maxX && a.maxX > b.minX;
+      const overlapsZ = a.minZ < b.maxZ && a.maxZ > b.minZ;
+      if (overlapsX && overlapsZ) return false;
+    }
+  }
   return ids.size === 12;
 }
