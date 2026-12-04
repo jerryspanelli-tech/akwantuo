@@ -105,7 +105,13 @@ try {
     const gearDisplay = page.locator("#vehicle-gear");
     if (await speedDisplay.textContent() !== "0") throw new Error(target.name + ": speedometer did not start at zero");
     const initial = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
-    await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
+    if (target.mobile) {
+      await hold(page, context, page.locator("#accelerate"), 1800, true);
+    } else {
+      await page.keyboard.down("w");
+      await page.waitForTimeout(1800);
+      await page.keyboard.up("w");
+    }
     const accelerated = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!accelerated || accelerated.speed < 5) {
       const inputDiagnostic = await page.evaluate(() => {
@@ -130,19 +136,37 @@ try {
       throw new Error(target.name + ": speedometer does not match actual vehicle speed: " + JSON.stringify({ shownSpeed, accelerated }));
     }
     const yawBefore = accelerated.yaw;
-    await drag(page, context, page.locator("#vehicle-stick"), target.mobile);
+    if (target.mobile) {
+      await drag(page, context, page.locator("#vehicle-stick"), true);
+    } else {
+      await page.keyboard.down("d");
+      await page.waitForTimeout(650);
+      await page.keyboard.up("d");
+    }
     const steered = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!steered || Math.abs(steered.yaw - yawBefore) < 0.05) {
       throw new Error(target.name + ": steering did not rotate the vehicle at road speed: " + JSON.stringify({ yawBefore, steered }));
     }
 
     const beforeBrake = steered.speed;
-    await hold(page, context, page.locator("#reverse"), 350, target.mobile);
+    if (target.mobile) {
+      await hold(page, context, page.locator("#reverse"), 350, true);
+    } else {
+      await page.keyboard.down("s");
+      await page.waitForTimeout(350);
+      await page.keyboard.up("s");
+    }
     const braking = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!braking || braking.speed < 0 || braking.speed >= beforeBrake) {
       throw new Error(target.name + ": brake pedal did not slow the forward-moving car before reversing: " + JSON.stringify({ beforeBrake, braking }));
     }
-    await hold(page, context, page.locator("#reverse"), 850, target.mobile);
+    if (target.mobile) {
+      await hold(page, context, page.locator("#reverse"), 850, true);
+    } else {
+      await page.keyboard.down("s");
+      await page.waitForTimeout(850);
+      await page.keyboard.up("s");
+    }
     const reversing = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!reversing || reversing.speed >= 0 || await gearDisplay.textContent() !== "REVERSE") {
       throw new Error(target.name + ": reverse gear did not engage after braking to a stop: " + JSON.stringify({ reversing, gear: await gearDisplay.textContent() }));
