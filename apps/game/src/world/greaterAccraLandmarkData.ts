@@ -75,11 +75,11 @@ export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
     "id": "kwame-nkrumah-memorial",
     "label": "Kwame Nkrumah Memorial Park",
     "x": -760,
-    "z": 160,
-    "minX": -820,
-    "maxX": -700,
-    "minZ": 100,
-    "maxZ": 220
+    "z": 300,
+    "minX": -808,
+    "maxX": -712,
+    "minZ": 258,
+    "maxZ": 342
   },
   {
     "id": "national-theatre",
