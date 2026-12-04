@@ -199,6 +199,22 @@ export function isGreaterAccraMapLayoutValid(): boolean {
   const nodeIds = new Set(GREATER_ACCRA_MAP_NODES.map((node) => node.nodeId));
   const regionAnchorIds = new Set(GREATER_ACCRA_REGION_ANCHORS.map((anchor) => anchor.regionId));
   const pathIds = new Set(GREATER_ACCRA_ROAD_PATHS.map((path) => path.roadSegmentId));
+  const playableSegments = GREATER_ACCRA_ROAD_NETWORK.segments.filter((segment) => !segment.futureExpansion);
+  const connectedNodeIds = new Set<string>();
+  const pendingNodeIds = playableSegments.length > 0 ? [playableSegments[0].fromNodeId] : [];
+  while (pendingNodeIds.length > 0) {
+    const nodeId = pendingNodeIds.pop()!;
+    if (connectedNodeIds.has(nodeId)) continue;
+    connectedNodeIds.add(nodeId);
+    for (const segment of playableSegments) {
+      if (segment.fromNodeId === nodeId && !connectedNodeIds.has(segment.toNodeId)) pendingNodeIds.push(segment.toNodeId);
+      if (segment.toNodeId === nodeId && !connectedNodeIds.has(segment.fromNodeId)) pendingNodeIds.push(segment.fromNodeId);
+    }
+  }
+
+  if (playableSegments.some((segment) =>
+    !connectedNodeIds.has(segment.fromNodeId) || !connectedNodeIds.has(segment.toNodeId)
+  )) return false;
 
   if (nodeIds.size !== GREATER_ACCRA_MAP_NODES.length ||
       regionAnchorIds.size !== GREATER_ACCRA_REGION_ANCHORS.length ||
