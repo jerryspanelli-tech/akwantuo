@@ -25,7 +25,7 @@ async function waitForReady(page, label) {
     const root = document.documentElement;
     return root.dataset.akwantuoPlayCanvasReady === "true" ||
       root.dataset.akwantuoPlayCanvasReady === "false";
-  }, { timeout: 60000 });
+  }, null, { timeout: 60000 });
   const startup = await page.evaluate(() => ({
     ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
     error: document.documentElement.dataset.akwantuoStartupError ?? "",
@@ -122,7 +122,7 @@ for (const target of targets) {
     await page.waitForFunction(() => {
       const model = document.documentElement.dataset.akwantuoPlayerModel;
       return Boolean(model) && model !== "loading";
-    }, { timeout: 30000 });
+    }, null, { timeout: 30000 });
     if (playerAssetStatus !== 200) {
       throw new Error(target.name + ": generated player GLB request status was " + playerAssetStatus);
     }
@@ -135,7 +135,7 @@ for (const target of targets) {
     await page.waitForFunction(() => {
       const chunks = (document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",");
       return chunks.includes("1:-3");
-    }, { timeout: 20000 });
+    }, null, { timeout: 20000 });
     let state = await readDiagnostics(page);
     if (state.renderer !== "webgl2" || !state.loadedChunks.includes("1:-3")) {
       throw new Error(target.name + ": renderer/chunk startup check failed: " + JSON.stringify(state));
@@ -191,7 +191,7 @@ for (const target of targets) {
 
     // Local-only spawn places the player next to the drivable taxi.
     await activate(page.locator("#interact"));
-    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", null, { timeout: 5000 });
     await page.locator("#vehicle-controls").waitFor({ state: "visible" });
     const beforeDrive = await readDiagnostics(page);
     const gas = await page.locator("#accelerate").boundingBox();
@@ -221,7 +221,7 @@ for (const target of targets) {
       throw new Error(target.name + ": vehicle steering input did not change heading.");
     }
     await activate(page.locator("#exit"));
-    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", null, { timeout: 5000 });
 
     // The on-foot jump button must still work after leaving the vehicle.
     await activate(page.locator("#jump"));
@@ -238,6 +238,7 @@ for (const target of targets) {
     });
     await page.waitForFunction(() =>
       (document.documentElement.dataset.akwantuoChunkKeys ?? "").split(",").includes("5:-3"),
+      null,
       { timeout: 30000 }
     );
     await page.waitForFunction(() =>
@@ -250,7 +251,7 @@ for (const target of targets) {
     await page.waitForFunction(() => {
       const d = document.documentElement.dataset;
       return d.akwantuoWeather === "rain" && Number(d.akwantuoRoadWetness ?? 0) > 0.1;
-    }, { timeout: 15000 });
+    }, null, { timeout: 15000 });
     state = await readDiagnostics(page);
     if (state.weather !== "rain" || state.wetness <= 0.1) {
       throw new Error(target.name + ": rain/wet-road response failed: " + JSON.stringify(state));
