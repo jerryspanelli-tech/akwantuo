@@ -265,6 +265,11 @@ try {
       throw new Error(target.name + ": generated player GLB exceeds the 10 MB mobile budget: " + playerAssetBytes + " bytes");
     }
 
+    // Capture the real starting district before the chunk-stream test moves the
+    // player into a deliberately empty outer grid cell.
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
+
     // Camera drag must rotate the live third-person camera.
     const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
     const canvasRect = await page.locator("#application").boundingBox();
@@ -456,7 +461,6 @@ try {
     if (pageErrors.length || sameOriginFailures.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; same-origin asset failures=" + JSON.stringify(sameOriginFailures));
     }
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
     console.log(target.name + ": PlayCanvas audit passed", {
       boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
       vehicleModel, vehicleAssetStatus, decoderStatuses, vehicleStart, vehicleEnd,
