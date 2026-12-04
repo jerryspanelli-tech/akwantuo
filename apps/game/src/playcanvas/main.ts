@@ -481,27 +481,34 @@ async function boot() {
   const bindHold = (button: HTMLButtonElement | null, key: keyof typeof vehicleInput) => {
     if (!button) return;
     const diagnosticKey = key === "accelerate" ? "akwantuoAcceleratorLastEvent" : "akwantuoReverseLastEvent";
+    let activePointerId: number | null = null;
     const release = (event: PointerEvent) => {
-      event.preventDefault();
+      if (activePointerId === null || event.pointerId !== activePointerId) return;
+      activePointerId = null;
       vehicleInput[key] = false;
       button.classList.remove("pressed");
       document.documentElement.dataset[diagnosticKey] = event.type;
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     };
     button.addEventListener("pointerdown", (event) => {
+      if (activePointerId !== null) return;
       event.preventDefault();
+      activePointerId = event.pointerId;
       vehicleInput[key] = true;
       button.classList.add("pressed");
       document.documentElement.dataset[diagnosticKey] = "pointerdown";
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "true";
-      button.setPointerCapture(event.pointerId);
     });
-    button.addEventListener("pointerup", release);
-    button.addEventListener("pointercancel", release);
-    button.addEventListener("lostpointercapture", () => {
+    // Track release at window level instead of capturing the pointer. This
+    // keeps held pedals reliable on iOS Safari and desktop browsers when the
+    // pointer moves outside the button while the player is steering.
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", () => {
+      activePointerId = null;
       vehicleInput[key] = false;
       button.classList.remove("pressed");
-      document.documentElement.dataset[diagnosticKey] = "lostpointercapture";
+      document.documentElement.dataset[diagnosticKey] = "blur";
       if (key === "accelerate") document.documentElement.dataset.akwantuoAccelerating = "false";
     });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
