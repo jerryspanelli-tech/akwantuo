@@ -124,14 +124,14 @@ try {
       await page.mouse.down();
       // Left + down on the stick moves the player toward the taxi's spawn.
       await page.mouse.move(stick.x + stick.width * 0.18, stick.y + stick.height * 0.82, { steps: 8 });
-      await page.waitForTimeout(1300);
+      await page.waitForTimeout(2600);
       await page.mouse.up();
       await page.locator("#jump").dispatchEvent("pointerdown", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 1 });
       await page.locator("#jump").dispatchEvent("pointerup", { pointerId: 7, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1, button: 0, buttons: 0 });
     } else {
       await page.keyboard.down("KeyS");
       await page.keyboard.down("KeyD");
-      await page.waitForTimeout(1300);
+      await page.waitForTimeout(2600);
       await page.keyboard.up("KeyS");
       await page.keyboard.up("KeyD");
     }
@@ -145,10 +145,17 @@ try {
     }
 
     // Player starts beside the taxi. Exercise enter, accelerator hold and exit.
+    const taxiDistance = await page.evaluate(() => Math.hypot(
+      Number(document.documentElement.dataset.akwantuoPlayerX) - Number(document.documentElement.dataset.akwantuoTaxiX),
+      Number(document.documentElement.dataset.akwantuoPlayerZ) - Number(document.documentElement.dataset.akwantuoTaxiZ)
+    ));
+    if (taxiDistance >= 4.3) {
+      throw new Error(target.name + ": player did not reach the taxi interaction radius after movement; distance=" + taxiDistance.toFixed(2));
+    }
     await page.waitForFunction(() => {
       const button = document.querySelector("#interact");
       return button instanceof HTMLButtonElement && !button.hidden;
-    }, { timeout: 10000 });
+    }, undefined, { timeout: 10000 });
     await page.locator("#interact").click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true", { timeout: 5000 });
     await page.waitForFunction(() => document.querySelector("#vehicle-controls")?.hidden === false, { timeout: 5000 });
