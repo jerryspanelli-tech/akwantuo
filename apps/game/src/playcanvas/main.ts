@@ -63,7 +63,7 @@ async function boot() {
   const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-  // The external sports-car GLB uses Meshopt-compressed geometry.
+  // The external yellow-taxi GLB uses Meshopt-compressed geometry.
   meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs", numWorkers: coarsePointer ? 1 : 2 });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
@@ -335,61 +335,65 @@ async function boot() {
   const timePart = (type: string) => Number(accraTimeParts.find((part) => part.type === type)?.value ?? 0);
   let worldClock = timePart("hour") * 3600 + timePart("minute") * 60 + timePart("second");
 
-  // Drivable sports car. Keep a lightweight fallback until the detailed GLB
+  // Drivable Ghanaian taxi. Keep a lightweight yellow taxi fallback until the detailed GLB
   // is ready, then replace only the visual child; the vehicle controller,
-  // collision footprint, enter/exit and camera remain unchanged.
-  const vehicle = new Entity("AKWANTUO Sports Car");
-  const vehiclePlaceholder = new Entity("Sports car loading fallback");
+  // collision footprint, enter/exit and camera remain shared.
+  const vehicle = new Entity("AKWANTUO Yellow Taxi");
+  const vehiclePlaceholder = new Entity("Taxi loading fallback");
   const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
   vehicle.addChild(vehicleVisualPivot);
   let vehicleBodyRoll = 0;
   let vehicleBodyPitch = 0;
-  // Do not show box/cylinder stand-ins: the drivable vehicle visual is the imported sports-car GLB.
+  // A compact yellow sedan silhouette is shown only until the taxi GLB is ready.
   vehiclePlaceholder.enabled = true;
-  const vehicleBody = new Entity("Fallback sports car body");
+  const vehicleBody = new Entity("Fallback taxi body");
   vehicleBody.addComponent("render", { type: "box", material: materials.vehicle, castShadows: true, receiveShadows: true });
-  vehicleBody.setLocalScale(2.06, 0.62, 4.6);
+  vehicleBody.setLocalScale(2.02, 0.72, 4.35);
   vehicleBody.setLocalPosition(0, 0.64, 0);
   vehiclePlaceholder.addChild(vehicleBody);
-  const fallbackCabin = new Entity("Fallback sports car cabin");
+  const fallbackCabin = new Entity("Fallback taxi cabin");
   fallbackCabin.addComponent("render", { type: "box", material: materials.glass });
-  fallbackCabin.setLocalScale(1.55, 0.56, 1.8);
-  fallbackCabin.setLocalPosition(0, 1.17, -0.12);
+  fallbackCabin.setLocalScale(1.68, 0.66, 1.95);
+  fallbackCabin.setLocalPosition(0, 1.23, -0.05);
   vehiclePlaceholder.addChild(fallbackCabin);
   for (const x of [-0.94, 0.94]) for (const z of [-1.48, 1.48]) {
-    const wheel = new Entity("Fallback sports car wheel");
+    const wheel = new Entity("Fallback taxi wheel");
     wheel.addComponent("render", { type: "cylinder", material: materials.tyre, castShadows: true, receiveShadows: true });
     wheel.setLocalScale(0.66, 0.24, 0.66);
     wheel.setLocalEulerAngles(0, 0, 90);
     wheel.setLocalPosition(x, 0.36, z);
     vehiclePlaceholder.addChild(wheel);
   }
+  const fallbackTaxiSign = new Entity("Fallback taxi roof sign");
+  fallbackTaxiSign.addComponent("render", { type: "box", material: materials.roof, castShadows: true, receiveShadows: true });
+  fallbackTaxiSign.setLocalScale(0.62, 0.16, 0.26);
+  fallbackTaxiSign.setLocalPosition(0, 1.66, -0.02);
+  vehiclePlaceholder.addChild(fallbackTaxiSign);
   vehicle.setPosition(world.taxiSpawn.x, 0, world.taxiSpawn.z);
   vehicle.setEulerAngles(0, 90, 0);
   app.root.addChild(vehicle);
 
-  // CC0 mid-engine supercar, LOD1 (44,632 triangles / about 1.9 MB):
-  // detailed body, glass engine cover, lights, intakes, rims and brake details.
-  // Fit the imported model from its measured bounds so its lowest point
-  // (the tyres) rests just above the road plane instead of hovering or clipping.
-  const sportsCarAssetPromise = new Promise<Asset>((resolve, reject) => {
+  // CC0 yellow taxi, LOD2 (the same optimized taxi asset used by Accra ambient traffic).
+  // Fit it from measured bounds so the tyres rest just above the road plane.
+  const taxiAssetPromise = new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl(
-      "https://tevy.dev/models/supercar/v2/lod1.glb",
+      "https://tevy.dev/models/yellow-taxi/v1/lod2.glb",
       "container",
       (error, asset) => {
-        if (error || !asset?.resource) reject(error ?? new Error("Sports car GLB returned no container resource."));
+        if (error || !asset?.resource) reject(error ?? new Error("Yellow taxi GLB returned no container resource."));
         else resolve(asset);
       }
     );
   });
-  void sportsCarAssetPromise.then((loadedAsset) => {
+  void taxiAssetPromise.then((loadedAsset) => {
     const container = loadedAsset.resource as any;
-    const sportsCar = container.instantiateRenderEntity({ castShadows: true });
-    sportsCar.name = "Detailed pearl-orange mid-engine sports car";
-    sportsCar.enabled = true;
-    vehicleVisualPivot.addChild(sportsCar);
-    sportsCar.syncHierarchy();
+    const taxiModel = container.instantiateRenderEntity({ castShadows: true });
+    taxiModel.name = "Detailed Accra yellow taxi";
+    taxiModel.setLocalScale(0.89, 0.87, 0.81);
+    taxiModel.enabled = true;
+    vehicleVisualPivot.addChild(taxiModel);
+    taxiModel.syncHierarchy();
 
     const meshInstances: any[] = [];
     const collectMeshes = (node: any) => {
@@ -400,10 +404,10 @@ async function boot() {
       }
       for (const child of node.children ?? []) collectMeshes(child);
     };
-    collectMeshes(sportsCar);
+    collectMeshes(taxiModel);
     if (meshInstances.length === 0) {
-      sportsCar.destroy();
-      throw new Error("Sports car GLB contains no visible render meshes.");
+      taxiModel.destroy();
+      throw new Error("Yellow taxi GLB contains no visible render meshes.");
     }
 
     const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
@@ -441,7 +445,7 @@ async function boot() {
         clearCoatGloss: material.clearCoatGloss ?? 0
       }));
       document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
-      console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
+      console.info("[AKWANTUO] Yellow taxi material diagnostics", materialDiagnostics);
     }
 
     // Mesh AABBs are measured after hierarchy sync. Center the model over the
@@ -461,25 +465,25 @@ async function boot() {
     const vehicleOrigin = vehicle.getPosition();
     // AABBs are world-space because the parent vehicle is already at its
     // spawn coordinates; convert the measured correction back to local space.
-    sportsCar.setLocalPosition(
+    taxiModel.setLocalPosition(
       vehicleOrigin.x - (minX + maxX) * 0.5,
       vehicleOrigin.y - minY + 0.035,
       vehicleOrigin.z - (minZ + maxZ) * 0.5
     );
-    sportsCar.syncHierarchy();
+    taxiModel.syncHierarchy();
     vehiclePlaceholder.enabled = false;
     document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
     document.documentElement.dataset.akwantuoVehicleDimensions =
       [maxX - minX, maxY - minY, maxZ - minZ].map((value) => value.toFixed(2)).join(",");
-    document.documentElement.dataset.akwantuoVehicleModel = "sports-car-3d";
-    console.info("[AKWANTUO] Detailed sports car loaded and grounded", {
+    document.documentElement.dataset.akwantuoVehicleModel = "yellow-taxi-3d";
+    console.info("[AKWANTUO] Detailed yellow taxi loaded and grounded", {
       meshCount: meshInstances.length,
       bounds: { width: maxX - minX, height: maxY - minY, length: maxZ - minZ },
       groundClearance: 0.035
     });
   }).catch((error) => {
     document.documentElement.dataset.akwantuoVehicleModel = "fallback";
-    console.error("[AKWANTUO] Sports car GLB failed to load; retaining drivable fallback.", error);
+    console.error("[AKWANTUO] Yellow taxi GLB failed to load; retaining drivable fallback.", error);
   });
 
   const keys = new Set<string>();
