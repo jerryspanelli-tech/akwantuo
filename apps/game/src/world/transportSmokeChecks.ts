@@ -89,7 +89,7 @@ export function runTransportSmokeChecks(): void {
       start: start + piece.offset, end: start + piece.offset + piece.length
     }))
   ).flat();
-  assert(localMarkSegments.map((piece) => `${piece.start}-${piece.end}`).join(",") === "0-7,16-23,23-28,32-39",
+  assert(localMarkSegments.map((piece) => `${piece.start}-${piece.end}`).join(",") === "0-5,5-7,16-23,32-39",
     "local collector dashes preserve a 7 m / 9 m route-relative phase across authored segment boundaries");
   expectThrow(() => getLocalStreetMarkSegments(-1, 10),
     "local street marking helper rejects negative route offsets");
