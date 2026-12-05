@@ -215,6 +215,9 @@ try {
       vehicleYaw: Number(document.documentElement.dataset.akwantuoVehicleYaw ?? NaN),
       wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
+      streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
+      trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0),
+      trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
       minimap: (() => {
         const canvas = document.querySelector("#minimap");
         const context = canvas?.getContext("2d");
@@ -228,6 +231,26 @@ try {
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
     }
+    if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8) {
+      throw new Error(target.name + ": streamed streetlights, junction signals or ambient traffic are missing: " + JSON.stringify(runtime));
+    }
+    await page.waitForFunction(() => Boolean(document.documentElement.dataset.akwantuoTrafficPositions) &&
+      Boolean(document.documentElement.dataset.akwantuoTrafficSignalStates));
+    const trafficBefore = await page.evaluate(() => ({
+      positions: JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"),
+      signalStates: JSON.parse(document.documentElement.dataset.akwantuoTrafficSignalStates ?? "{}")
+    }));
+    if (trafficBefore.positions.length !== 8 ||
+        trafficBefore.signalStates.green + trafficBefore.signalStates.amber + trafficBefore.signalStates.red !== 7) {
+      throw new Error(target.name + ": live traffic/signal diagnostics are inconsistent: " + JSON.stringify(trafficBefore));
+    }
+    await page.waitForTimeout(1200);
+    const trafficAfter = await page.evaluate(() => JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"));
+    const trafficMoved = trafficBefore.positions.some((before) => {
+      const after = trafficAfter.find((unit) => unit.name === before.name);
+      return after && Math.hypot(after.x - before.x, after.z - before.z) > 0.5;
+    });
+    if (!trafficMoved) throw new Error(target.name + ": ambient traffic did not move during the browser observation window");
 
     // Toggle the current live 3D map camera mode (the former destination-panel
     // UI was removed when the compact minimap and in-world 3D map were unified).
