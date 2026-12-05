@@ -165,6 +165,8 @@ async function boot() {
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
   const player = new Entity("Player");
   player.setPosition(world.spawn.x, 0, world.spawn.z);
+  // Face the initial Osu shop frontage; the camera begins behind the player.
+  player.setEulerAngles(0, 180, 0);
   app.root.addChild(player);
 
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
