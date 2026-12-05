@@ -77,7 +77,6 @@ export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI: readonly IntentionalRoadTer
   { id: "jamestown-lighthouse-terminus", roadId: "Jamestown coastal connector", point: { x: -2258, z: -1850 }, reason: "Coastal landmark approach terminates near the lighthouse area." },
   { id: "osu-castle-approach-terminus", roadId: "Osu Castle seafront approach", point: { x: 1185, z: -2030 }, reason: "Landmark access approach ends outside the castle footprint." },
   { id: "spintex-commercial-terminus", roadId: "Spintex commercial street", point: { x: 6200, z: -1450 }, reason: "Local commercial-street end; no verified safe connection across the arterial." },
-  { id: "spintex-warehouse-terminus", roadId: "Spintex warehouse access", point: { x: 6800, z: -1000 }, reason: "Warehouse access stub; no verified junction to the primary corridor." },
   { id: "tema-community-street-terminus", roadId: "Tema community street", point: { x: 9500, z: -1100 }, reason: "Community street terminus pending verified neighbourhood continuation." },
   { id: "tema-community-inner-terminus", roadId: "Tema community inner road", point: { x: 10000, z: -250 }, reason: "Inner-road neighbourhood terminus pending verified continuation." },
   { id: "achimota-taifa-terminus", roadId: "Achimota Taifa connector", point: { x: -500, z: 2850 }, reason: "Northern community connector terminus; no verified next street segment." },
