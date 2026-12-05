@@ -179,6 +179,17 @@ try {
     const speedDisplay = page.locator("#vehicle-speed");
     const gearDisplay = page.locator("#vehicle-gear");
     if (await speedDisplay.textContent() !== "0") throw new Error(target.name + ": speedometer did not start at zero");
+    const cameraAtEntry = await page.evaluate(() => ({
+      cameraYaw: Number(document.documentElement.dataset.akwantuoCameraYaw ?? NaN),
+      vehicleYaw: (window.__akwantuoTestHooks?.getVehicleState()?.yaw ?? NaN) * 180 / Math.PI
+    }));
+    const entryCameraDelta = Math.atan2(
+      Math.sin((cameraAtEntry.cameraYaw - cameraAtEntry.vehicleYaw) * Math.PI / 180),
+      Math.cos((cameraAtEntry.cameraYaw - cameraAtEntry.vehicleYaw) * Math.PI / 180)
+    );
+    if (!Number.isFinite(entryCameraDelta) || Math.abs(entryCameraDelta) > 0.08) {
+      throw new Error(target.name + ": camera did not align behind the taxi on entry: " + JSON.stringify(cameraAtEntry));
+    }
     const initial = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     // Exercise the same visible accelerator control on desktop and touch devices.
     const acceleratorHold = await hold(page, context, page.locator("#accelerate"), 1800, target.mobile);
@@ -224,6 +235,17 @@ try {
     const steered = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
     if (!steered || Math.abs(steered.yaw - yawBefore) < 0.05) {
       throw new Error(target.name + ": steering did not rotate the vehicle at road speed: " + JSON.stringify({ yawBefore, steered }));
+    }
+    const cameraAfterSteer = await page.evaluate(() => ({
+      cameraYaw: Number(document.documentElement.dataset.akwantuoCameraYaw ?? NaN),
+      vehicleYaw: (window.__akwantuoTestHooks?.getVehicleState()?.yaw ?? NaN) * 180 / Math.PI
+    }));
+    const steeringCameraDelta = Math.atan2(
+      Math.sin((cameraAfterSteer.cameraYaw - cameraAfterSteer.vehicleYaw) * Math.PI / 180),
+      Math.cos((cameraAfterSteer.cameraYaw - cameraAfterSteer.vehicleYaw) * Math.PI / 180)
+    );
+    if (!Number.isFinite(steeringCameraDelta) || Math.abs(steeringCameraDelta) > 0.08) {
+      throw new Error(target.name + ": third-person camera did not follow the taxi while steering: " + JSON.stringify(cameraAfterSteer));
     }
 
     const beforeBrake = steered.speed;
