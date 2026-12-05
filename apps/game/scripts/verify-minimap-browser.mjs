@@ -35,11 +35,32 @@ try {
     if (boot.ready !== "true" || !boot.canvas) throw new Error(target.name + ": PlayCanvas did not start: " + JSON.stringify(boot));
     await page.waitForFunction(() => {
       const el = document.querySelector("#loading");
-      const loadedKeys = (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",");
-      // The initial Osu spawn is in chunk 1:-3. Waiting for any loaded chunk
-      // can capture the player before the actual spawn-area roads/frontage exist.
-      return !!el && el.classList.contains("done") && loadedKeys.includes("1:-3");
+      const diagnostics = window.__akwantuoTestHooks?.getWorldVisualDiagnostics?.();
+      // The roadside Osu spawn and its shop row are in chunk 2:-3. Require the
+      // actual storefronts and a drained chunk queue before capturing the scene.
+      return !!el && el.classList.contains("done") &&
+        !!diagnostics?.osuProvisionShop && !!diagnostics?.osuPharmacyShop &&
+        diagnostics.loadedChunkKeys.includes("2:-3") && diagnostics.pendingChunks === 0;
     }, null, { timeout: 60000 });
+    const spawnReview = await page.evaluate(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      const diagnostics = window.__akwantuoTestHooks?.getWorldVisualDiagnostics?.();
+      if (!state || !diagnostics) return null;
+      const ax = 1450, az = -1350, bx = 1850, bz = -1650;
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((state.playerX - ax) * dx + (state.playerZ - az) * dz) / (dx * dx + dz * dz)));
+      const nearestX = ax + t * dx, nearestZ = az + t * dz;
+      return {
+        playerX: state.playerX, playerZ: state.playerZ,
+        roadShoulderDistance: Math.hypot(state.playerX - nearestX, state.playerZ - nearestZ),
+        taxiDistance: Math.hypot(state.playerX - state.vehicleX, state.playerZ - state.vehicleZ),
+        diagnostics
+      };
+    });
+    if (!spawnReview || spawnReview.roadShoulderDistance < 8 || spawnReview.roadShoulderDistance > 35 ||
+        spawnReview.taxiDistance > 6 || !spawnReview.diagnostics.osuProvisionShop || !spawnReview.diagnostics.osuPharmacyShop) {
+      throw new Error(target.name + ": Osu roadside spawn/frontage verification failed: " + JSON.stringify(spawnReview));
+    }
     await page.waitForFunction(() => {
       const data = document.documentElement.dataset;
       return Number(data.akwantuoStreetLights ?? 0) > 0 &&
