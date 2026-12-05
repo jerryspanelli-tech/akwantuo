@@ -6,6 +6,7 @@ import { isGreaterAccraRailNetworkValid } from "./railNetwork";
 import { isGreaterAccraTrackDesignValid } from "./railTrackDesign";
 import { isGreaterAccraRoadDesignCatalogueValid } from "./roadDesign";
 import { getArterialRoadMarkDistances } from "../playcanvas/roadStreaming";
+import { getLocalStreetMarkSegments } from "../playcanvas/localStreets";
 import { isPedestrianCrossingLayoutValid } from "./pedestrianCrossingGeometry";
 import { getTrafficSignalState, isTrafficSignalPlanValid, mayProceedOnTrafficSignal } from "./trafficSignals";
 import {
@@ -83,6 +84,15 @@ export function runTransportSmokeChecks(): void {
     "arterial centre markings keep a single 34 m route-distance phase across 55 m streamed segment boundaries");
   expectThrow(() => getArterialRoadMarkDistances(-1, 55),
     "arterial road marking helper rejects negative route offsets");
+  const localMarkSegments = [0, 5, 11, 23].map((start, index) =>
+    getLocalStreetMarkSegments(start, [5, 6, 12, 16][index]).map((piece) => ({
+      start: start + piece.offset, end: start + piece.offset + piece.length
+    }))
+  ).flat();
+  assert(localMarkSegments.map((piece) => `${piece.start}-${piece.end}`).join(",") === "0-7,16-23,23-28,32-39",
+    "local collector dashes preserve a 7 m / 9 m route-relative phase across authored segment boundaries");
+  expectThrow(() => getLocalStreetMarkSegments(-1, 10),
+    "local street marking helper rejects negative route offsets");
   assert(isGreaterAccraPublicTransportRouteCatalogueValid() &&
     GREATER_ACCRA_PUBLIC_TRANSPORT_ROUTE_PLANS.length === 4,
     "Greater Accra proposed public transport corridors validate against the primary-road graph");
