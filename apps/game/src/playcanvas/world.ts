@@ -550,8 +550,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     // Keep the commercial frontage beside, not on top of, the Ring Road / Osu connector.
     {name:"Osu Oxford Street",x:1580,z:-1180,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
     // Bring a compact, drivable neighbourhood frontage into the initial Osu spawn view.
-    // It sits north of the local street centreline and clear of the Ring Road approach.
-    {name:"Osu neighbourhood frontage",x:1120,z:-1370,shops:["PROVISIONS","PHONE SHOP","FOOD","PHARMACY","TAILOR"]},
+    // Place the frontage north of the Osu residential connector so it sits in the player camera view at spawn, while keeping the road corridor clear.
+    {name:"Osu neighbourhood frontage",x:1120,z:-1570,shops:["PROVISIONS","PHONE SHOP","FOOD","PHARMACY","TAILOR"]},
     // Makola's shop row sits north of the Circle approach, leaving the junction open.
     {name:"Makola Market",x:-400,z:610,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
     {name:"East Legon Shops",x:4300,z:1100,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
