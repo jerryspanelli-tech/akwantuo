@@ -114,6 +114,29 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
   };
+  type StreetlightPlacement = RoadPoint & { yaw: number; side: number };
+  const streetlightsByChunk = new Map<string, StreetlightPlacement[]>();
+  const indexStreetlights = (points: readonly RoadPoint[], spacing = 165) => {
+    if (points.length < 2) return;
+    let travelled = 0;
+    let nextPlacement = spacing / 2;
+    let placementIndex = 0;
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      while (nextPlacement <= travelled + length) {
+        const t = (nextPlacement - travelled) / length;
+        const point = { x: a.x + dx * t, z: a.z + dz * t };
+        const placement = { ...point, yaw: Math.atan2(dx, dz) * 180 / Math.PI, side: placementIndex % 2 === 0 ? 1 : -1 };
+        addToBucket(streetlightsByChunk, chunkKey(point.x, point.z), placement);
+        placementIndex++;
+        nextPlacement += spacing;
+      }
+      travelled += length;
+    }
+  };
   const midpoint = (a: RoadPoint, b: RoadPoint): RoadPoint => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
 
   // Pre-index every streamed geometry layer once. Chunk construction now
@@ -143,6 +166,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
+    indexStreetlights(street.points);
     authoredRoadLines.push({ id: street.name, points: street.points, width: street.width });
     registerJunctionEndpoint(street.name, street.points[0], street.width);
     registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
@@ -178,6 +202,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     // carriageways drift across local streets. Short straight chords preserve
     // the road graph while keeping each streamed mesh piece manageable.
     const points = subdividePolyline(path.points, 55);
+    if (!motorway) indexStreetlights(path.points);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
@@ -325,8 +350,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
         const arterialSegments = arterialSegmentsByChunk.get(key) ?? [];
-        for (let segmentIndex = 0; segmentIndex < arterialSegments.length; segmentIndex++) {
-            const segment = arterialSegments[segmentIndex];
+        for (const segment of arterialSegments) {
             const { roadSegmentId, motorway, width, a, b } = segment;
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
@@ -362,7 +386,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
-            if (!motorway && segmentIndex % 3 === 1) addStreetlight(x, z, yaw, segmentIndex % 2 ? 1 : -1);
+        }
+
+        for (const light of streetlightsByChunk.get(key) ?? []) {
+          addStreetlight(light.x, light.z, light.yaw, light.side);
         }
 
         for (const point of junctionsByChunk.get(key) ?? []) {
@@ -399,8 +426,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
         // Neighbourhood streets, market connectors and residential access roads.
         const localSegments = localStreetSegmentsByChunk.get(key) ?? [];
-        for (let streetIndex = 0; streetIndex < localSegments.length; streetIndex++) {
-          const street = localSegments[streetIndex];
+        for (const street of localSegments) {
           const { a, b, name, width } = street;
           const dx = b.x - a.x, dz = b.z - a.z;
           const length = Math.hypot(dx, dz);
@@ -438,7 +464,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
             }
           }
-          if (streetIndex % 3 === 1) addStreetlight(x, z, yaw, streetIndex % 2 ? 1 : -1);
         }
 
       } catch (error) {
