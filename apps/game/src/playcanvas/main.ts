@@ -475,7 +475,7 @@ async function boot() {
     document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
     document.documentElement.dataset.akwantuoVehicleDimensions =
       [maxX - minX, maxY - minY, maxZ - minZ].map((value) => value.toFixed(2)).join(",");
-    document.documentElement.dataset.akwantuoVehicleModel = "yellow-taxi-3d";
+    document.documentElement.dataset.akwantuoVehicleModel = "taxi-3d";
     console.info("[AKWANTUO] Detailed yellow taxi loaded and grounded", {
       meshCount: meshInstances.length,
       bounds: { width: maxX - minX, height: maxY - minY, length: maxZ - minZ },
