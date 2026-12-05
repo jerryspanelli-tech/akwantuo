@@ -642,9 +642,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
-    spawn: { x: 1180, z: -1500 },
-    // Park the first taxi within comfortable walking distance of the player spawn.
-    taxiSpawn: { x: 1182, z: -1501 },
+    spawn: { x: 1120, z: -1525 },
+    // Park the first taxi beside the player, just off the Osu frontage road.
+    taxiSpawn: { x: 1122, z: -1526 },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
