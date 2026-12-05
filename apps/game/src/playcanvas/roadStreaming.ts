@@ -7,6 +7,26 @@ import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
+/** Return route-relative dash positions that belong to one streamed segment. */
+export function getArterialRoadMarkDistances(
+  segmentStartDistance: number,
+  segmentLength: number,
+  spacing = 34,
+  phase = 12
+): number[] {
+  if (![segmentStartDistance, segmentLength, spacing, phase].every(Number.isFinite) ||
+      segmentStartDistance < 0 || segmentLength < 0 || spacing <= 0 || phase < 0) {
+    throw new Error("Invalid arterial road-marking distance configuration");
+  }
+  const first = phase + Math.ceil((segmentStartDistance - phase) / spacing) * spacing;
+  const marks: number[] = [];
+  for (let routeDistance = first; routeDistance < segmentStartDistance + segmentLength; routeDistance += spacing) {
+    const localDistance = routeDistance - segmentStartDistance;
+    if (localDistance >= 0) marks.push(localDistance);
+  }
+  return marks;
+}
+
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
   material.diffuse = new Color(r, g, b);
@@ -374,11 +394,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              const dashSpacing = 34;
-              const firstDash = 12 + Math.ceil((segment.markingOffset - 12) / dashSpacing) * dashSpacing;
-              for (let routeMark = firstDash; routeMark < segment.markingOffset + length; routeMark += dashSpacing) {
-                const localDistance = routeMark - segment.markingOffset;
-                if (localDistance < 0) continue;
+              for (const localDistance of getArterialRoadMarkDistances(segment.markingOffset, length)) {
                 const t = localDistance / length;
                 addBox(roadSegmentId + " broken yellow centre marking",
                   a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
