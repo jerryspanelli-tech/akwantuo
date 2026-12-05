@@ -8,6 +8,8 @@ on:
     paths:
       - .github/workflows/extract-greater-accra-roads.yml
       - scripts/validate-greater-accra-roads.mjs
+      - scripts/clip-greater-accra-roads.py
+      - scripts/project-greater-accra-roads.py
 
 permissions:
   contents: read
@@ -52,31 +54,44 @@ jobs:
             --attributes=timestamp,type,id \
             --output=greater-accra-roads.geojson
 
-      - name: Validate road geometry and write provenance manifest
-        id: validate
+      - name: Download OCHA Ghana administrative boundaries
         run: |
-          node scripts/validate-greater-accra-roads.mjs greater-accra-roads.geojson | tee greater-accra-road-report.json
-          cat > greater-accra-road-manifest.txt <<EOF
-          Dataset: Geofabrik Ghana latest OpenStreetMap PBF
-          Source: https://download.geofabrik.de/africa/ghana-latest.osm.pbf
-          Retrieved UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          Extract bounds: WGS84 longitude -0.8 to 0.7, latitude 5.2 to 6.3
-          Geometry: road ways, GeoJSON LineString, EPSG:4326
-          Source checksum:
-          $(cat ghana-source.sha256)
-          Licence: OpenStreetMap data, ODbL 1.0; attribution to OpenStreetMap contributors required.
-          Limitations: community-mapped reference data; not an authoritative survey or engineering alignment.
-          EOF
+          curl --fail --location --retry 3 --retry-delay 5 \
+            "https://data.humdata.org/dataset/dc4c17cf-59d9-478c-b2b7-acd889241194/resource/c8d647a7-f396-4108-9fe4-cf7b31731a73/download/gha_admin_boundaries.geojson.zip" \
+            --output gha-admin-boundaries.geojson.zip
+          sha256sum gha-admin-boundaries.geojson.zip | tee gha-boundary-source.sha256
 
       - name: Prepare Python GIS environment
         run: |
           python3 -m venv .venv-gis
-          .venv-gis/bin/python -m pip install --disable-pip-version-check pyproj==3.7.2
+          .venv-gis/bin/python -m pip install --disable-pip-version-check pyproj==3.7.2 shapely==2.1.2
+
+      - name: Clip road network to OCHA Greater Accra admin-1 boundary
+        run: |
+          .venv-gis/bin/python scripts/clip-greater-accra-roads.py \
+            greater-accra-roads.geojson \
+            gha-admin-boundaries.geojson.zip \
+            greater-accra-roads-region.geojson
+          node scripts/validate-greater-accra-roads.mjs greater-accra-roads-region.geojson | tee greater-accra-road-report.json
+          cat > greater-accra-road-manifest.txt <<EOF
+          Road dataset: Geofabrik Ghana latest OpenStreetMap PBF
+          Road source: https://download.geofabrik.de/africa/ghana-latest.osm.pbf
+          Administrative boundary: OCHA / Humanitarian Data Exchange, Ghana COD-AB admin-1
+          Boundary resource: https://data.humdata.org/dataset/cod-ab-gha
+          Retrieved UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          Road geometry: OSM ways clipped to Greater Accra admin-1 polygon, EPSG:4326
+          Road source checksum:
+          $(cat ghana-source.sha256)
+          Boundary source checksum:
+          $(cat gha-boundary-source.sha256)
+          Licence: OpenStreetMap data ODbL 1.0; OCHA COD-AB dataset terms apply.
+          Limitations: community-mapped road geometry; not an authoritative engineering survey or road-width/elevation source.
+          EOF
 
       - name: Project road geometry into local metric coordinates
         run: |
           .venv-gis/bin/python scripts/project-greater-accra-roads.py \
-            greater-accra-roads.geojson \
+            greater-accra-roads-region.geojson \
             greater-accra-roads-local-metric.geojson.gz
 
       - name: Upload validated and projected road reference data
