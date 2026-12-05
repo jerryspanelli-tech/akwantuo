@@ -1,4 +1,5 @@
 name: Extract Greater Accra OSM road reference data
+# Keep the regional clipping workflow path-triggered for reproducible GIS diagnostics.
 
 on:
   workflow_dispatch:
