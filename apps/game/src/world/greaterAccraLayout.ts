@@ -186,6 +186,71 @@ export const GREATER_ACCRA_ROAD_PATHS: readonly MapRoadPath[] = [
 ] as const;
 
 /**
+ * Road-network reference catalogue for the future GIS alignment pass.
+ * Source coordinates must be transformed into this compressed game grid;
+ * do not copy projected coordinates directly into MapPoint values.
+ */
+export type GreaterAccraRoadReferenceSource = Readonly<{
+  id: string;
+  publisher: string;
+  dataset: string;
+  vintage: string;
+  coverage: string;
+  geometryRole: "trunk-network" | "urban-road-network";
+  coordinateReference: string;
+  limitations: readonly string[];
+  sourceUrl: string;
+}>;
+
+export const GREATER_ACCRA_ROAD_REFERENCE_SOURCES: readonly GreaterAccraRoadReferenceSource[] = [
+  {
+    id: "ghana-highway-authority-greater-accra-2020",
+    publisher: "Ghana Highway Authority",
+    dataset: "Greater Accra Regional Trunk Road Map, sheet 706",
+    vintage: "2020",
+    coverage: "Greater Accra regional trunk roads",
+    geometryRole: "trunk-network",
+    coordinateReference: "Ghana Metre Grid / Transverse Mercator / Leigon datum",
+    limitations: [
+      "Regional trunk-road map; not a detailed urban street centreline dataset.",
+      "Map projection and datum differ from the game-space coordinate grid.",
+      "Map sheet must be georeferenced before extracting game-space geometry."
+    ],
+    sourceUrl: "https://static-gha.s3.amazonaws.com/static/pdf/road_network/GHA%20GREATER%20ACCRA%202020_CE.pdf"
+  },
+  {
+    id: "ghana-open-data-gama-roads-2016",
+    publisher: "Ghana Open Data Initiative",
+    dataset: "Shapefiles of Roads in Greater Accra Metropolitan Area (GAMA) 2016",
+    vintage: "2016",
+    coverage: "Greater Accra Metropolitan Area",
+    geometryRole: "urban-road-network",
+    coordinateReference: "Confirm from shapefile .prj metadata before transforming",
+    limitations: [
+      "2016 dataset; use as historical coverage reference, not current ground truth.",
+      "Download and inspect the shapefile metadata and geometry before importing.",
+      "Do not assume every mapped road remains open, public or drivable."
+    ],
+    sourceUrl: "https://data.gov.gh/dataset/shapefiles-roads-greater-accra-metropolitan-area-gama-2016/resource/61b5e55f-918f-42b9-8fcb"
+  },
+  {
+    id: "hotosm-ghana-roads-2021",
+    publisher: "Humanitarian OpenStreetMap Team / OpenStreetMap contributors",
+    dataset: "Ghana roads polyline feature layer",
+    vintage: "2021 layer snapshot",
+    coverage: "Ghana, including Greater Accra",
+    geometryRole: "urban-road-network",
+    coordinateReference: "ArcGIS layer spatial reference 104257; query and verify output SR explicitly",
+    limitations: [
+      "Community-mapped and explicitly not guaranteed exhaustive.",
+      "Layer metadata reports a 2021 snapshot and last data edit in July 2021.",
+      "OpenStreetMap ODbL attribution and share-alike obligations apply to derived database data."
+    ],
+    sourceUrl: "https://services6.arcgis.com/C0HVLQJI37vYnazu/ArcGIS/rest/services/Roads/FeatureServer/3"
+  }
+] as const;
+
+/**
  * Source-backed interchange requirements. These are reference facts for later
  * 3D geometry authoring, not game-space coordinates or a completed model.
  */
