@@ -24,7 +24,7 @@ type TrafficUnit = {
   signalOffset: number;
 };
 
-export function createAmbientLife(app: AppBase): (container: any) => void {
+export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0): (container: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.12, 0.27, 0.31),
@@ -52,6 +52,33 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     kente: makeMaterial(0.82, 0.57, 0.12)
   };
 
+  const headlightMaterial = makeMaterial(0.98, 0.94, 0.76);
+  headlightMaterial.emissive = new Color(0.92, 0.78, 0.48);
+  headlightMaterial.update();
+  const headlightLights: Entity[] = [];
+  let appliedHeadlightLevel = -1;
+  const attachVehicleHeadlights = (root: Entity): void => {
+    // A pair of visible warm-white lenses plus one forward-facing beam per car.
+    for (const side of [-1, 1]) {
+      part(root, root.name + " headlamp lens", "box", headlightMaterial,
+        [side * 0.58, 1.02, 1.94], [0.34, 0.17, 0.07]);
+    }
+    const beam = new Entity(root.name + " forward headlight beam");
+    beam.addComponent("light", {
+      type: "spot",
+      color: new Color(1, 0.88, 0.68),
+      intensity: 0,
+      range: 58,
+      innerConeAngle: 22,
+      outerConeAngle: 48,
+      castShadows: false
+    });
+    beam.setLocalPosition(0, 1.08, 1.82);
+    // PlayCanvas spotlights point down local -Z; rotate to the vehicle's +Z front.
+    beam.setLocalEulerAngles(0, 180, 0);
+    root.addChild(beam);
+    headlightLights.push(beam);
+  };
   function makeMaterial(r: number, g: number, b: number): StandardMaterial {
     const material = new StandardMaterial();
     material.diffuse = new Color(r, g, b);
@@ -151,6 +178,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         app.root.addChild(model);
         unit.root.destroy();
         unit.root = model;
+        attachVehicleHeadlights(model);
       } catch (modelError) {
         console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
       }
@@ -160,6 +188,8 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   replaceTrafficWithGlb(traffic[1], "https://tevy.dev/models/kei-van/v1/lod2.glb", [1.45, 1.04, 1.53]);
   replaceTrafficWithGlb(traffic[2], "https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.09, 0.81, 0.87]);
   replaceTrafficWithGlb(traffic[3], "https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.91, 0.91, 0.91]);
+  // The remaining traffic units keep the lightweight procedural vehicle models.
+  for (const unit of traffic.slice(4)) attachVehicleHeadlights(unit.root);
 
   function createWalker(name: string, position: Point, route: Point[], speed: number, skin: StandardMaterial, shirt: StandardMaterial, lower: StandardMaterial, phase: number): Walker {
     const root = new Entity(name);
@@ -266,6 +296,13 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
+    const headlightLevel = Math.max(0, Math.min(1, getNightLevel()));
+    if (Math.abs(headlightLevel - appliedHeadlightLevel) >= 0.025) {
+      appliedHeadlightLevel = headlightLevel;
+      for (const beam of headlightLights) {
+        if (beam.light) beam.light.intensity = headlightLevel * 8.5;
+      }
+    }
     for (const signal of signals) {
       const phase = (clock + signal.offset) % 32;
       signal.red.enabled = phase >= 18;
@@ -312,6 +349,8 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         return state;
       }, { green: 0, amber: 0, red: 0 });
       document.documentElement.dataset.akwantuoTrafficSignalStates = JSON.stringify(activeSignals);
+      document.documentElement.dataset.akwantuoVehicleHeadlights = String(headlightLights.length);
+      document.documentElement.dataset.akwantuoHeadlightIntensity = (headlightLevel * 8.5).toFixed(2);
       document.documentElement.dataset.akwantuoTrafficPositions = JSON.stringify(
         traffic.map((unit) => ({
           name: unit.root.name,
