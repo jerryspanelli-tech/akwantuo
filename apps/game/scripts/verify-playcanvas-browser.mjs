@@ -217,6 +217,8 @@ try {
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
       streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
       trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0),
+      vehicleHeadlights: Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0),
+      instructionPanel: Boolean(document.querySelector(".mission")),
       trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
       minimap: (() => {
         const canvas = document.querySelector("#minimap");
@@ -231,8 +233,13 @@ try {
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
     }
-    if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8) {
-      throw new Error(target.name + ": streamed streetlights, junction signals or ambient traffic are missing: " + JSON.stringify(runtime));
+    if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8 || runtime.instructionPanel) {
+      throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));
+    }
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0) >= 8, { timeout: 20000 });
+    const headlightCount = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0));
+    if (headlightCount < 8) {
+      throw new Error(target.name + ": ambient vehicles are missing forward headlights: " + headlightCount);
     }
     await page.waitForFunction(() => Boolean(document.documentElement.dataset.akwantuoTrafficPositions) &&
       Boolean(document.documentElement.dataset.akwantuoTrafficSignalStates));
