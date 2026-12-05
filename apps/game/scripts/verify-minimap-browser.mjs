@@ -56,6 +56,11 @@ try {
     if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6 || worldSystems.trafficSignals < 6) {
       throw new Error(target.name + ": streamed world systems are incomplete: " + JSON.stringify(worldSystems));
     }
+    // Wait until the car visual has either loaded or definitively fallen back so
+    // desktop and mobile spawn captures do not show a half-loaded vehicle.
+    await page.waitForFunction(() => ["sports-car-3d", "fallback"].includes(
+      document.documentElement.dataset.akwantuoVehicleModel ?? ""
+    ), null, { timeout: 30000 });
     // Preserve the actual initial Osu spawn view before later test repositioning.
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-osu-spawn.png", fullPage: false });
 
