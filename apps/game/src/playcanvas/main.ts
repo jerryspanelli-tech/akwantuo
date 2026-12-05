@@ -994,6 +994,7 @@ async function boot() {
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
         getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number; simulationTime: number; playerX: number; playerZ: number; vehicleX: number; vehicleZ: number; canEnter: boolean };
+        getWorldVisualDiagnostics: () => { osuProvisionShop: boolean; osuPharmacyShop: boolean; loadedChunkKeys: string[]; pendingChunks: number };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -1003,7 +1004,16 @@ async function boot() {
       },
       getPlayerY: () => player.getPosition().y,
       getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
-      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime, playerX: player.getPosition().x, playerZ: player.getPosition().z, vehicleX: vehicle.getPosition().x, vehicleZ: vehicle.getPosition().z, canEnter: canEnter() })
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime, playerX: player.getPosition().x, playerZ: player.getPosition().z, vehicleX: vehicle.getPosition().x, vehicleZ: vehicle.getPosition().z, canEnter: canEnter() }),
+      getWorldVisualDiagnostics: () => {
+        const chunks = roadStreaming.getDebugState();
+        return {
+          osuProvisionShop: !!app.root.findByName("Osu neighbourhood frontage PROVISIONS shop structure"),
+          osuPharmacyShop: !!app.root.findByName("Osu neighbourhood frontage PHARMACY shop structure"),
+          loadedChunkKeys: chunks.loadedChunkKeys,
+          pendingChunks: chunks.pendingChunks
+        };
+      }
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
