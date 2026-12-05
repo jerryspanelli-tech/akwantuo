@@ -144,7 +144,7 @@ try {
         playerAssetStatus = response.status();
         playerAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
       }
-      if (response.url().includes("/models/supercar/v2/lod1.glb")) vehicleAssetStatus = response.status();
+      if (response.url().includes("/models/yellow-taxi/v1/lod2.glb")) vehicleAssetStatus = response.status();
       if (response.url().includes("meshopt_decoder.mjs") || response.url().toLowerCase().includes("basis")) {
         decoderStatuses.push({ url: response.url(), status: response.status() });
       }
@@ -252,14 +252,15 @@ try {
     const returnedToGame = await page.locator("#map-toggle").getAttribute("aria-pressed");
     if (returnedToGame !== "false") throw new Error(target.name + ": 3D map mode did not return to gameplay");
 
-    // The actual 3D vehicle asset must be available, not just the procedural fallback.
+    // The live game uses the yellow taxi GLB; verify that exact asset and
+    // reject the procedural fallback rather than checking the retired sports-car path.
     await page.waitForFunction(() => {
       const model = document.documentElement.dataset.akwantuoVehicleModel;
-      return model === "sports-car-3d" || model === "fallback";
+      return model === "taxi-3d" || model === "fallback";
     }, undefined, { timeout: 30000 });
     const vehicleModel = await page.evaluate(() => document.documentElement.dataset.akwantuoVehicleModel ?? "");
-    if (vehicleModel !== "sports-car-3d" || vehicleAssetStatus !== 200) {
-      throw new Error(target.name + ": sports-car GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
+    if (vehicleModel !== "taxi-3d" || vehicleAssetStatus !== 200) {
+      throw new Error(target.name + ": yellow taxi GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
     }
     const meshoptDecoder = decoderStatuses.find(item => item.url.includes("meshopt_decoder.mjs"));
     const decoderFailures = decoderStatuses.filter(item => item.status >= 400);
