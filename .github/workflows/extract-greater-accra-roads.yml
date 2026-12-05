@@ -17,7 +17,8 @@ permissions:
 
 concurrency:
   group: greater-accra-road-extract-region-clip
-  cancel-in-progress: false
+  # New commits supersede stale diagnostics; avoid serial duplicate full-country downloads.
+  cancel-in-progress: true
 
 jobs:
   extract:
