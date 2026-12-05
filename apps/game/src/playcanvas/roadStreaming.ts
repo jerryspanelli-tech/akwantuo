@@ -2,7 +2,7 @@ import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS, isUnresolvedRoadCrossingPoint } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
-import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
+import { GREATER_ACCRA_LOCAL_STREETS, getGreaterAccraLocalStreetNetworkAudit } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
@@ -58,8 +58,13 @@ export type RoadStreaming = {
  * on mobile instead of allowing two independent queues to spike a frame.
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
-  if (!isGreaterAccraLocalStreetNetworkValid()) {
-    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
+  const streetAudit = getGreaterAccraLocalStreetNetworkAudit();
+  const failedStreetChecks = Object.entries(streetAudit)
+    .filter(([, valid]) => !valid)
+    .map(([name]) => name);
+  if (failedStreetChecks.length > 0) {
+    throw new Error("Cannot stream an invalid Greater Accra local-street network: " +
+      failedStreetChecks.join(", "));
   }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
