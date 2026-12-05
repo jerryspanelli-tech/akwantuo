@@ -91,7 +91,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       failedStreetChecks.join(", ") +
       (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 3000) : ""));
   }
-  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const asphalt = makeMaterial(0.15, 0.16, 0.17);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
@@ -102,7 +102,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   let appliedNightLevel = -1;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.15 * (1 - amount * 0.14), 0.16 * (1 - amount * 0.14), 0.17 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     // PlayCanvas gloss is normalized 0–1; rain increases reflectivity smoothly.
     asphalt.gloss = 0.14 + amount * 0.58;
