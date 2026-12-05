@@ -247,8 +247,7 @@ export const GREATER_ACCRA_ROAD_REFERENCE_SOURCES: readonly GreaterAccraRoadRefe
       "OpenStreetMap ODbL attribution and share-alike obligations apply to derived database data."
     ],
     sourceUrl: "https://services6.arcgis.com/C0HVLQJI37vYnazu/ArcGIS/rest/services/Roads/FeatureServer/3"
-  }
-  ,
+  },
   {
     id: "hotosm-ghana-roads-2026-12-01",
     publisher: "Humanitarian OpenStreetMap Team / OpenStreetMap contributors",
