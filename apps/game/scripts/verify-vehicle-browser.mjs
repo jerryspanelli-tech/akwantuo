@@ -117,7 +117,7 @@ try {
     if (await page.locator("html").getAttribute("data-akwantuo-play-canvas-ready") !== "true") {
       throw new Error(target.name + ": PlayCanvas startup failed");
     }
-    await page.waitForFunction(() => document.documentElement.dataset.akwantuoVehicleModel === "sports-car-3d" ||
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoVehicleModel === "taxi-3d" ||
       document.documentElement.dataset.akwantuoVehicleModel === "fallback", null, { timeout: 45000 });
     const model = await page.evaluate(() => ({
       type: document.documentElement.dataset.akwantuoVehicleModel,
@@ -125,8 +125,8 @@ try {
       dimensions: document.documentElement.dataset.akwantuoVehicleDimensions ?? "",
       materials: (() => { try { return JSON.parse(document.documentElement.dataset.akwantuoVehicleMaterials ?? "[]"); } catch { return []; } })()
     }));
-    if (model.type !== "sports-car-3d" || model.meshes < 1 || !model.dimensions) {
-      throw new Error(target.name + ": detailed vehicle model/mesh bounds failed: " + JSON.stringify(model));
+    if (model.type !== "taxi-3d" || model.meshes < 1 || !model.dimensions) {
+      throw new Error(target.name + ": detailed taxi model/mesh bounds failed: " + JSON.stringify(model));
     }
     // Put the test character within the real taxi interaction radius.
     // This changes only the localhost test hook, not normal gameplay spawns.
