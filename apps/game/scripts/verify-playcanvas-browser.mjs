@@ -252,13 +252,19 @@ try {
         trafficBefore.signalStates.green + trafficBefore.signalStates.amber + trafficBefore.signalStates.red !== 7) {
       throw new Error(target.name + ": live traffic/signal diagnostics are inconsistent: " + JSON.stringify(trafficBefore));
     }
-    await page.waitForTimeout(1200);
+    await page.waitForFunction((before) => {
+      const after = JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]");
+      return before.some((unit) => {
+        const current = after.find((candidate) => candidate.name === unit.name);
+        return current && Math.hypot(current.x - unit.x, current.z - unit.z) > 0.5;
+      });
+    }, trafficBefore.positions, { timeout: 5000 }).catch(() => null);
     const trafficAfter = await page.evaluate(() => JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"));
     const trafficMoved = trafficBefore.positions.some((before) => {
       const after = trafficAfter.find((unit) => unit.name === before.name);
       return after && Math.hypot(after.x - before.x, after.z - before.z) > 0.5;
     });
-    if (!trafficMoved) throw new Error(target.name + ": ambient traffic did not move during the browser observation window");
+    if (!trafficMoved) throw new Error(target.name + ": ambient traffic did not move within 5 seconds; before=" + JSON.stringify(trafficBefore.positions) + "; after=" + JSON.stringify(trafficAfter));
 
     // Toggle the current live 3D map camera mode (the former destination-panel
     // UI was removed when the compact minimap and in-world 3D map were unified).
