@@ -69,7 +69,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     ];
     throw new Error("Cannot stream an invalid Greater Accra local-street network: " +
       failedStreetChecks.join(", ") +
-      (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 700) : ""));
+      (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 3000) : ""));
   }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
