@@ -62,15 +62,32 @@ road_geometries = [
     for feature in source.get("features", [])
     if feature.get("geometry") and feature["geometry"].get("type") in ("LineString", "MultiLineString")
 ]
+road_bounds = None
+if road_geometries:
+    bounds = [geometry.bounds for geometry in road_geometries]
+    road_bounds = [
+        min(item[0] for item in bounds), min(item[1] for item in bounds),
+        max(item[2] for item in bounds), max(item[3] for item in bounds),
+    ]
+boundary_geometry = shape(matches[0][0]["geometry"])
+if boundary_geometry.geom_type == "Polygon":
+    sample_boundary_coordinate = list(boundary_geometry.exterior.coords[0])
+else:
+    sample_boundary_coordinate = list(boundary_geometry.geoms[0].exterior.coords[0])
+sample_road_coordinate = (
+    list(road_geometries[0].coords[0])
+    if road_geometries[0].geom_type == "LineString"
+    else list(road_geometries[0].geoms[0].coords[0])
+) if road_geometries else None
 print(json.dumps({
     "diagnostic": "clip-input-extents",
     "boundaryBounds": list(boundary.bounds),
-    "roadBounds": list(unary_union([g.envelope for g in road_geometries]).bounds) if road_geometries else None,
+    "roadBounds": road_bounds,
     "boundaryMatchProperties": [fields for _, fields in matches],
     "boundaryCrsDeclaration": boundary_document.get("crs"),
     "roadCrsDeclaration": source.get("crs"),
-    "sampleBoundaryCoordinate": next(iter(shape(matches[0][0]["geometry"]).coords), None) if matches[0][0]["geometry"].get("type") == "LineString" else None,
-    "sampleRoadCoordinate": next(iter(road_geometries[0].coords), None) if road_geometries[0].geom_type == "LineString" else None,
+    "sampleBoundaryCoordinate": sample_boundary_coordinate,
+    "sampleRoadCoordinate": sample_road_coordinate,
 }, default=str))
 kept = []
 removed = 0
