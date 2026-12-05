@@ -68,12 +68,25 @@ jobs:
           Limitations: community-mapped reference data; not an authoritative survey or engineering alignment.
           EOF
 
-      - name: Upload validated source extract
+      - name: Prepare Python GIS environment
+        run: |
+          python3 -m venv .venv-gis
+          .venv-gis/bin/python -m pip install --disable-pip-version-check pyproj==3.7.2
+
+      - name: Project road geometry into local metric coordinates
+        run: |
+          .venv-gis/bin/python scripts/project-greater-accra-roads.py \
+            greater-accra-roads.geojson \
+            greater-accra-roads-local-metric.geojson.gz
+
+      - name: Upload validated and projected road reference data
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: greater-accra-osm-roads-reference
           path: |
             greater-accra-roads.geojson
+            greater-accra-roads-local-metric.geojson.gz
+            greater-accra-roads-local-metric.geojson.gz.report.json
             greater-accra-road-report.json
             greater-accra-road-manifest.txt
           if-no-files-found: error
