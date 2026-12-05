@@ -248,6 +248,23 @@ export const GREATER_ACCRA_ROAD_REFERENCE_SOURCES: readonly GreaterAccraRoadRefe
     ],
     sourceUrl: "https://services6.arcgis.com/C0HVLQJI37vYnazu/ArcGIS/rest/services/Roads/FeatureServer/3"
   }
+  ,
+  {
+    id: "hotosm-ghana-roads-2026-12-01",
+    publisher: "Humanitarian OpenStreetMap Team / OpenStreetMap contributors",
+    dataset: "Roads of Ghana, HOT/HDX GeoParquet and GeoPackage export",
+    vintage: "OpenStreetMap snapshot 2026-12-01",
+    coverage: "Ghana; catalogue reports 107,706 features tagged Greater Accra",
+    geometryRole: "urban-road-network",
+    coordinateReference: "EPSG:4326 (WGS 84); project to a suitable local metric CRS before fitting the game-space transform",
+    limitations: [
+      "Community-mapped road geometry; coverage is not guaranteed exhaustive or authoritative.",
+      "Only highway classification is consistently populated; 95.27% of names, 98.80% of lane counts, 99.88% of widths and 99.38% of bridge tags are missing.",
+      "Do not infer road width, lane count, bridge status, ramp geometry or grade separation from absent tags.",
+      "ODbL attribution and share-alike obligations apply to derived database data; retain source snapshot and attribution."
+    ],
+    sourceUrl: "https://data.humdata.org/dataset/hotosm_gha_roads"
+  }
 ] as const;
 
 /**
