@@ -549,9 +549,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const strips=[
     // Keep the commercial frontage beside, not on top of, the Ring Road / Osu connector.
     {name:"Osu Oxford Street",x:1580,z:-1180,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
-    // Bring a compact, drivable neighbourhood frontage into the initial Osu spawn view.
-    // Place the frontage north of the Osu residential connector so it sits in the player camera view at spawn, while keeping the road corridor clear.
-    {name:"Osu neighbourhood frontage",x:1120,z:-1570,shops:["PROVISIONS","PHONE SHOP","FOOD","PHARMACY","TAILOR"]},
+    // Place the Osu shop row beside the La Beach Road approach, with its frontage
+    // facing the roadside spawn. Keep the row west of the diagonal road centreline.
+    {name:"Osu neighbourhood frontage",x:1585,z:-1490,shops:["PROVISIONS","PHONE SHOP","FOOD","PHARMACY","TAILOR"]},
     // Makola's shop row sits north of the Circle approach, leaving the junction open.
     {name:"Makola Market",x:-400,z:610,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
     {name:"East Legon Shops",x:4300,z:1100,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
@@ -642,9 +642,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
-    spawn: { x: 1120, z: -1525 },
-    // Park the first taxi beside the player, just off the Osu frontage road.
-    taxiSpawn: { x: 1122, z: -1526 },
+    spawn: { x: 1565, z: -1437 },
+    // Keep the first taxi beside the player at the Osu roadside spawn.
+    taxiSpawn: { x: 1577, z: -1437 },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
