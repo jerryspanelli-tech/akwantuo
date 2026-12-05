@@ -136,7 +136,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   };
   type StreetlightPlacement = RoadPoint & { yaw: number; side: number };
   const streetlightsByChunk = new Map<string, StreetlightPlacement[]>();
-  const indexStreetlights = (points: readonly RoadPoint[], spacing = 165) => {
+  const indexStreetlights = (points: readonly RoadPoint[], spacing = 112) => {
     if (points.length < 2) return;
     let travelled = 0;
     let nextPlacement = spacing / 2;
@@ -342,13 +342,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           type: "omni",
           color: new Color(1, 0.78, 0.48),
           intensity: 0,
-          range: 30,
+          range: 62,
           castShadows: false
         });
         lamp.setPosition(px - nx * 2.15, 6.35, pz - nz * 2.15);
         root.addChild(lamp);
         streetlightEntities.add(lamp);
-        if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
+        if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
       };
 
       try {
@@ -513,7 +513,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       if (Math.abs(nightLevel - appliedNightLevel) < 0.025) return;
       appliedNightLevel = nightLevel;
       for (const lamp of streetlightEntities) {
-        if (lamp.light) lamp.light.intensity = nightLevel * 1.6;
+        if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
       }
     },
     getDebugState() {
