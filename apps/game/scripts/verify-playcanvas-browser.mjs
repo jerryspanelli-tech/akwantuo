@@ -516,7 +516,7 @@ try {
       catch { return []; }
     });
     console.log(target.name + ": PlayCanvas audit passed", {
-      boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
+      boot, runtime, playerModel, playerAssetStatus, playerAssetBytes,
       vehicleModel, vehicleAssetStatus, decoderStatuses,
       vehicleMaterialsJson: JSON.stringify(vehicleMaterials), consoleErrors,
       vehicleStart, vehicleEnd, vehicleYawBefore, vehicleYawAfter
