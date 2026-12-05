@@ -152,8 +152,10 @@ try {
     }, null, { timeout: 15000 });
     const interact = page.locator("#interact");
     if (target.mobile) await interact.tap(); else await interact.click();
-    await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true" &&
-      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 }).catch(async () => {
+    await page.waitForFunction(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      return state?.inVehicle === true && document.querySelector("#vehicle-controls")?.hidden === false;
+    }, null, { timeout: 5000 }).catch(async () => {
       const diagnostic = await page.evaluate(() => {
         const button = document.querySelector("#interact");
         const controls = document.querySelector("#vehicle-controls");
