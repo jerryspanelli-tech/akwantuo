@@ -5,6 +5,7 @@ import { isGreaterAccraMapLayoutValid } from "./greaterAccraLayout";
 import { isGreaterAccraRailNetworkValid } from "./railNetwork";
 import { isGreaterAccraTrackDesignValid } from "./railTrackDesign";
 import { isGreaterAccraRoadDesignCatalogueValid } from "./roadDesign";
+import { getArterialRoadMarkDistances } from "../playcanvas/roadStreaming";
 import { isPedestrianCrossingLayoutValid } from "./pedestrianCrossingGeometry";
 import { getTrafficSignalState, isTrafficSignalPlanValid, mayProceedOnTrafficSignal } from "./trafficSignals";
 import {
@@ -74,6 +75,14 @@ export function runTransportSmokeChecks(): void {
   assert(isGreaterAccraRailNetworkValid(), "Greater Accra Cape-gauge rail routes and station nodes validate");
   assert(isGreaterAccraTrackDesignValid(), "Greater Accra rail track design assignments validate");
   assert(isGreaterAccraRoadDesignCatalogueValid(), "Greater Accra road cross-section assignments validate");
+
+  const markingSegments = [0, 55, 110].map((start) =>
+    getArterialRoadMarkDistances(start, 55).map((local) => start + local)
+  ).flat();
+  assert(markingSegments.join(",") === "12,46,80,114,148",
+    "arterial centre markings keep a single 34 m route-distance phase across 55 m streamed segment boundaries");
+  expectThrow(() => getArterialRoadMarkDistances(-1, 55),
+    "arterial road marking helper rejects negative route offsets");
   assert(isGreaterAccraPublicTransportRouteCatalogueValid() &&
     GREATER_ACCRA_PUBLIC_TRANSPORT_ROUTE_PLANS.length === 4,
     "Greater Accra proposed public transport corridors validate against the primary-road graph");
