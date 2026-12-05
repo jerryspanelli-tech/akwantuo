@@ -334,11 +334,27 @@ try {
     }));
     const stick = await page.locator("#stick").boundingBox();
     if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
-    // Left + down on the on-screen stick moves toward the parked taxi.
+    // Aim the on-screen joystick toward the taxi in camera-relative space.
+    // This keeps the interaction test valid when the camera yaw changes.
+    const taxiApproach = await page.evaluate(() => {
+      const root = document.documentElement;
+      const dx = Number(root.dataset.akwantuoTaxiX) - Number(root.dataset.akwantuoPlayerX);
+      const dz = Number(root.dataset.akwantuoTaxiZ) - Number(root.dataset.akwantuoPlayerZ);
+      const yaw = Number(root.dataset.akwantuoCameraYaw ?? 0) * Math.PI / 180;
+      const distance = Math.max(0.001, Math.hypot(dx, dz));
+      const worldX = dx / distance;
+      const worldZ = dz / distance;
+      const forward = worldX * Math.sin(yaw) + worldZ * Math.cos(yaw);
+      const strafe = worldX * Math.cos(yaw) - worldZ * Math.sin(yaw);
+      return { screenX: -strafe, screenY: forward, distance };
+    });
     await drag(
       { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 },
-      { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 },
-      900
+      {
+        x: stick.x + stick.width / 2 + taxiApproach.screenX * stick.width * 0.34,
+        y: stick.y + stick.height / 2 + taxiApproach.screenY * stick.height * 0.34
+      },
+      650
     );
     await page.waitForTimeout(400);
     await page.evaluate(() => {
