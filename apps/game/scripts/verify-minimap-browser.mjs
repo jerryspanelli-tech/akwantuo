@@ -29,6 +29,7 @@ try {
     const boot = await page.evaluate(() => ({
       ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
       status: document.querySelector("#world-status")?.textContent ?? "",
+      startupError: document.documentElement.dataset.akwantuoStartupError ?? "",
       canvas: !!document.querySelector("#application")
     }));
     if (boot.ready !== "true" || !boot.canvas) throw new Error(target.name + ": PlayCanvas did not start: " + JSON.stringify(boot));
