@@ -20,13 +20,13 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   // End the market street at its authored Ring Road Central junction;
   // avoid carrying the local road across the arterial into an unplanned stub.
   { name: "Makola market street", width: 11, points: [{ x: -450, z: 450 }, { x: -450, z: 80 }, { x: 100, z: 80 }, { x: 438, z: 80 }] },
-  { name: "Accra central grid road", width: 10, points: [{ x: -450, z: 450 }, { x: -100, z: 700 }, { x: 250, z: 700 }, { x: 650, z: 450 }] },
+  { name: "Accra central grid road", width: 10, points: [{ x: -450, z: 450 }, { x: -100, z: 700 }, { x: 250, z: 700 }, { x: 650, z: 450 }, { x: 900, z: 450 }, { x: 1150, z: 450 }] },
   { name: "Nima Mamobi connector", width: 11, points: [{ x: -450, z: 450 }, { x: -650, z: 750 }, { x: -950, z: 1100 }, { x: -1250, z: 1350 }] },
   { name: "Airport City access loop", width: 12, points: [{ x: 1050, z: 850 }, { x: 800, z: 1050 }, { x: 650, z: 850 }, { x: 800, z: 600 }, { x: 1150, z: 450 }] },
   { name: "Independence Square approach", width: 13, points: [{ x: 1450, z: -1350 }, { x: 1000, z: -1500 }, { x: 450, z: -1600 }, { x: -110, z: -1550 }] },
   { name: "Jamestown coastal connector", width: 11, points: [{ x: -110, z: -1550 }, { x: -100, z: -1710 }, { x: -900, z: -1710 }, { x: -1600, z: -1750 }, { x: -2258, z: -1850 }] },
   { name: "Osu Castle seafront approach", width: 11, points: [{ x: 1450, z: -1350 }, { x: 1350, z: -1700 }, { x: 1185, z: -2030 }] },
-  { name: "Osu residential connector", width: 12, points: [{ x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }] },
+  { name: "Osu residential connector", width: 12, points: [{ x: 1150, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }] },
   { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1783.333, z: -1600 }] },
   { name: "Cantonments residential link", width: 10, points: [{ x: 1250, z: -350 }, { x: 1600, z: -650 }, { x: 1950, z: -900 }, { x: 1850, z: -1650 }] },
   { name: "Labone neighbourhood street", width: 10, points: [{ x: 1850, z: -1650 }, { x: 2150, z: -1450 }, { x: 2550, z: -1450 }, { x: 2750, z: -1750 }, { x: 2750, z: -2100 }] },
@@ -80,6 +80,7 @@ export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI: readonly IntentionalRoadTer
   { id: "tema-community-street-terminus", roadId: "Tema community street", point: { x: 9500, z: -1100 }, reason: "Community street terminus pending verified neighbourhood continuation." },
   { id: "tema-community-inner-terminus", roadId: "Tema community inner road", point: { x: 10000, z: -250 }, reason: "Inner-road neighbourhood terminus pending verified continuation." },
   { id: "achimota-taifa-terminus", roadId: "Achimota Taifa connector", point: { x: -500, z: 2850 }, reason: "Northern community connector terminus; no verified next street segment." },
+  { id: "achimota-residential-terminus", roadId: "Achimota residential street", point: { x: -1200, z: 1900 }, reason: "Residential access street terminus; no verified continuation is authored in this first-release neighbourhood layout." },
   { id: "legon-campus-avenue-north-terminus", roadId: "Legon campus avenue", point: { x: 3560, z: 3550 }, reason: "Campus avenue endpoint; do not extend beyond the authored campus area without a verified campus layout." },
   { id: "legon-campus-avenue-east-terminus", roadId: "Legon campus avenue", point: { x: 3900, z: 3100 }, reason: "Campus avenue endpoint; its connection to the access road is intentionally explicit at the opposite end." },
   { id: "nima-mamobi-terminus", roadId: "Nima Mamobi connector", point: { x: -1250, z: 1350 }, reason: "Neighbourhood connector terminus; no verified street continuation." }
