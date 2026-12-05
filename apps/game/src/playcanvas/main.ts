@@ -366,6 +366,7 @@ async function boot() {
     vehiclePlaceholder.addChild(wheel);
   }
   vehicle.setPosition(world.taxiSpawn.x, 0, world.taxiSpawn.z);
+  vehicle.setEulerAngles(0, 180, 0);
   app.root.addChild(vehicle);
 
   // CC0 mid-engine supercar, LOD1 (44,632 triangles / about 1.9 MB):
@@ -583,7 +584,7 @@ async function boot() {
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
+  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = Math.PI;
   let cameraYaw = 180, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
