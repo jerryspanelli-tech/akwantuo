@@ -69,7 +69,9 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
  * Registering them prevents a future endpoint cleanup from blindly extending
  * a road through a landmark or across a controlled-access arterial.
  */
-export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI = [
+type IntentionalRoadTerminus = { id: string; roadId: string; point: Point; reason: string };
+
+export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI: readonly IntentionalRoadTerminus[] = [
   { id: "kaneshie-market-terminus", roadId: "Kaneshie market street", point: { x: -2200, z: -470 }, reason: "Neighbourhood market-street terminus; no verified continuation authored." },
   { id: "arts-centre-entrance-terminus", roadId: "Accra Arts Centre entrance spur", point: { x: -1250, z: 322 }, reason: "Short access spur stops outside the market footprint; not a surveyed driveway." },
   { id: "jamestown-lighthouse-terminus", roadId: "Jamestown coastal connector", point: { x: -2258, z: -1850 }, reason: "Coastal landmark approach terminates near the lighthouse area." },
