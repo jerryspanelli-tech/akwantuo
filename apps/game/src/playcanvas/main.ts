@@ -157,8 +157,9 @@ async function boot() {
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  let currentNightLevel = 0;
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app);
+  const upgradeAmbientPedestrians = createAmbientLife(app, () => currentNightLevel);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
@@ -751,6 +752,7 @@ async function boot() {
     const daylightRaw = clamp((sunElevation + 0.14) / 0.38, 0, 1);
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
+    currentNightLevel = night;
     roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
