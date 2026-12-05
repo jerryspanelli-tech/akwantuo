@@ -29,7 +29,7 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Osu residential connector", width: 12, points: [{ x: 1150, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 }] },
   // Give the initial Osu spawn a real neighbourhood street between the player and the shop frontage.
   // Both ends tie into existing Osu roads; the route remains schematic pending GIS alignment.
-  { name: "Osu neighbourhood frontage road", width: 10, points: [{ x: 1150, z: -1450 }, { x: 1120, z: -1535 }, { x: 1250, z: -1535 }, { x: 1450, z: -1600 }] },
+  { name: "Osu neighbourhood frontage road", width: 10, points: [{ x: 1150, z: -1450 }, { x: 1120, z: -1535 }, { x: 1250, z: -1535 }, { x: 1180, z: -1450 }] },
   { name: "Osu Oxford Street", width: 12, points: [{ x: 1450, z: -1450 }, { x: 1450, z: -1600 }, { x: 1783.333, z: -1600 }] },
   { name: "Cantonments residential link", width: 10, points: [{ x: 1250, z: -350 }, { x: 1600, z: -650 }, { x: 1950, z: -900 }, { x: 1850, z: -1650 }] },
   { name: "Labone neighbourhood street", width: 10, points: [{ x: 1850, z: -1650 }, { x: 2150, z: -1450 }, { x: 2550, z: -1450 }, { x: 2750, z: -1750 }, { x: 2750, z: -2100 }] },
