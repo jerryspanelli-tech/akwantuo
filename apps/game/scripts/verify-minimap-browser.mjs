@@ -54,6 +54,8 @@ try {
     if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6 || worldSystems.trafficSignals < 6) {
       throw new Error(target.name + ": streamed world systems are incomplete: " + JSON.stringify(worldSystems));
     }
+    // Preserve the actual initial Osu spawn view before later test repositioning.
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-osu-spawn.png", fullPage: false });
 
     const inspect = () => page.evaluate(() => {
       const canvas = document.querySelector("#minimap");
