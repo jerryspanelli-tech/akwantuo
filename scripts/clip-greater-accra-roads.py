@@ -115,7 +115,8 @@ for index, feature in enumerate(source.get("features", [])):
     parts = []
     def collect_lines(item):
         if item.geom_type == "LineString":
-            if item.length >= 0.5:
+            # Coordinates are longitude/latitude degrees; 0.000005° is about 0.55 m here.
+            if item.length >= 0.000005:
                 parts.append(item)
         elif item.geom_type in ("MultiLineString", "GeometryCollection"):
             for child in item.geoms:
@@ -124,7 +125,7 @@ for index, feature in enumerate(source.get("features", [])):
     if not parts:
         removed += 1
         continue
-    if cut.length + 0.01 < line.length:
+    if cut.length + 0.0000001 < line.length:
         clipped += 1
     geometry_out = mapping(parts[0]) if len(parts) == 1 else mapping(unary_union(parts))
     feature_out = dict(feature)
