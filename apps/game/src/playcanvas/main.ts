@@ -867,6 +867,8 @@ async function boot() {
       const yawRate = steer * speedForSteering * 1.22 * wetGrip * (vehicleSpeed >= 0 ? 1 : -1);
       vehicleYaw += yawRate * step;
       cameraYaw = vehicleYaw * 180 / Math.PI + vehicleCameraYawOffset;
+      // Publish the follow-camera heading immediately; the broader world diagnostics are throttled.
+      document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
       const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
