@@ -76,6 +76,8 @@ on:
       - "apps/game/scripts/verify-greater-accra-map.mjs"
       - "apps/game/transport-preview.html"
       - "apps/game/vite.config.ts"
+      - "apps/game/vite.legacy.config.ts"
+      - "apps/game/scripts/verify-playcanvas-production-build.mjs"
       - "apps/game/package.json"
       - "package.json"
       - "package-lock.json"
