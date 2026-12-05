@@ -99,7 +99,8 @@ jobs:
         with:
           name: greater-accra-osm-roads-reference
           path: |
-            greater-accra-roads.geojson
+            greater-accra-roads-region.geojson
+            greater-accra-roads-region.geojson.report.json
             greater-accra-roads-local-metric.geojson.gz
             greater-accra-roads-local-metric.geojson.gz.report.json
             greater-accra-road-report.json
