@@ -179,6 +179,15 @@ try {
     const speedDisplay = page.locator("#vehicle-speed");
     const gearDisplay = page.locator("#vehicle-gear");
     if (await speedDisplay.textContent() !== "0") throw new Error(target.name + ": speedometer did not start at zero");
+    await page.waitForFunction(() => {
+      const cameraYaw = Number(document.documentElement.dataset.akwantuoCameraYaw ?? NaN);
+      const vehicleYaw = (window.__akwantuoTestHooks?.getVehicleState()?.yaw ?? NaN) * 180 / Math.PI;
+      const delta = Math.atan2(
+        Math.sin((cameraYaw - vehicleYaw) * Math.PI / 180),
+        Math.cos((cameraYaw - vehicleYaw) * Math.PI / 180)
+      );
+      return Number.isFinite(delta) && Math.abs(delta) <= 0.08;
+    }, null, { timeout: 3000 });
     const cameraAtEntry = await page.evaluate(() => ({
       cameraYaw: Number(document.documentElement.dataset.akwantuoCameraYaw ?? NaN),
       vehicleYaw: (window.__akwantuoTestHooks?.getVehicleState()?.yaw ?? NaN) * 180 / Math.PI
