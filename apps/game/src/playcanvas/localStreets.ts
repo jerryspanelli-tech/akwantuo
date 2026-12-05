@@ -58,6 +58,7 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
   { id: "madina-adenta-community-link", roadIds: ["Madina commercial street", "Adenta community connector"], point: { x: 6000, z: 1500 } },
   { id: "makola-market-ring-road", roadIds: ["ring-road-central", "Makola market street"], point: { x: 438, z: 80 } },
   { id: "independence-osu-residential", roadIds: ["Independence Square approach", "Osu residential connector"], point: { x: 1150, z: -1450 } },
+  { id: "independence-osu-frontage-road", roadIds: ["Independence Square approach", "Osu neighbourhood frontage road"], point: { x: 1150, z: -1450 } },
   { id: "osu-castle-residential", roadIds: ["Osu Castle seafront approach", "Osu residential connector"], point: { x: 1421.4, z: -1450 } },
   { id: "osu-residential-oxford", roadIds: ["Osu residential connector", "Osu Oxford Street"], point: { x: 1450, z: -1450 } },
   { id: "osu-oxford-la-beach-road", roadIds: ["Osu Oxford Street", "la-beach-road"], point: { x: 1783.333, z: -1600 } },
