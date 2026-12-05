@@ -262,6 +262,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
 
   // Update only the small ambient population; static streets and buildings never move.
   let clock = 0;
+  let diagnosticsElapsed = 0;
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
@@ -300,6 +301,24 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
       const laneZ = (-dx / length) * unit.lane;
       unit.root.setPosition(a.x + dx * t + laneX, 0, a.z + dz * t + laneZ);
       unit.root.setEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
+    }
+    diagnosticsElapsed += step;
+    if (diagnosticsElapsed >= 0.5) {
+      diagnosticsElapsed = 0;
+      const activeSignals = signals.reduce((state, signal) => {
+        if (signal.green.enabled) state.green += 1;
+        else if (signal.amber.enabled) state.amber += 1;
+        else if (signal.red.enabled) state.red += 1;
+        return state;
+      }, { green: 0, amber: 0, red: 0 });
+      document.documentElement.dataset.akwantuoTrafficSignalStates = JSON.stringify(activeSignals);
+      document.documentElement.dataset.akwantuoTrafficPositions = JSON.stringify(
+        traffic.map((unit) => ({
+          name: unit.root.name,
+          x: Number(unit.root.getPosition().x.toFixed(2)),
+          z: Number(unit.root.getPosition().z.toFixed(2))
+        }))
+      );
     }
     for (const walker of walkers) {
       const a = walker.route[walker.segment];
