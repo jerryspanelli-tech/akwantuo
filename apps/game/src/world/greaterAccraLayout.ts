@@ -186,6 +186,49 @@ export const GREATER_ACCRA_ROAD_PATHS: readonly MapRoadPath[] = [
 ] as const;
 
 /**
+ * Source-backed interchange requirements. These are reference facts for later
+ * 3D geometry authoring, not game-space coordinates or a completed model.
+ */
+export type InterchangeReferenceDesign = Readonly<{
+  id: string;
+  relatedRoadIds: readonly [string, string];
+  geometryStatus: "reference-confirmed-geometry-pending";
+  documentedFeatures: readonly string[];
+  documentedDimensionsM: readonly Readonly<{ element: string; length: number }>[];
+  sourceUrls: readonly string[];
+  implementationNote: string;
+}>;
+
+export const GREATER_ACCRA_INTERCHANGE_REFERENCE_DESIGNS: readonly InterchangeReferenceDesign[] = [
+  {
+    id: "flowerpot-martey-tsuru-interchange",
+    relatedRoadIds: ["n1-tema-corridor", "spintex-road"],
+    geometryStatus: "reference-confirmed-geometry-pending",
+    documentedFeatures: [
+      "802 m dual-carriageway viaduct from the Palace Mall / Spintex approach to Boundary Road in East Legon",
+      "140 m ramp from Shiashie onto the viaduct toward Airport Hills",
+      "80 m ramp from the viaduct onto the motorway toward Tema",
+      "Motorway slip road to the Boundary Road roundabout",
+      "Redesigned Flowerpot roundabout and approaches",
+      "East Legon access through the old tunnel",
+      "Pedestrian walkways on both sides of the flyover",
+      "Street lighting, road markings, traffic signals and drainage"
+    ],
+    documentedDimensionsM: [
+      { element: "dual-carriageway viaduct", length: 802 },
+      { element: "Shiashie-to-viaduct ramp", length: 140 },
+      { element: "viaduct-to-motorway-Tema ramp", length: 80 }
+    ],
+    sourceUrls: [
+      "https://dur.gov.gh/greater-accra-region/",
+      "https://www.myjoyonline.com/akufo-addo-to-commission-flower-pot-interchange-on-november-19/",
+      "https://gna.org.gh/2024/11/president-akufo-addo-inaugurates-flower-pot-interchange-14-others-in-progress/"
+    ],
+    implementationNote: "The published project scope confirms the interchange components and selected lengths, but does not provide a georeferenced alignment in this schematic map coordinate system. Do not place ramps or assign deck elevations until the game-space alignment is reconciled against a suitable plan or aerial reference."
+  }
+] as const;
+
+/**
  * Geometric intersections discovered in the stylised map that do not yet
  * have an authored junction / grade-separation design. Keep these explicit:
  * the road streamer must not infer a flat junction from 2D line crossings.
