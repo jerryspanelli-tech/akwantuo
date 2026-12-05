@@ -366,7 +366,7 @@ async function boot() {
     vehiclePlaceholder.addChild(wheel);
   }
   vehicle.setPosition(world.taxiSpawn.x, 0, world.taxiSpawn.z);
-  vehicle.setEulerAngles(0, 180, 0);
+  vehicle.setEulerAngles(0, 90, 0);
   app.root.addChild(vehicle);
 
   // CC0 mid-engine supercar, LOD1 (44,632 triangles / about 1.9 MB):
@@ -584,7 +584,7 @@ async function boot() {
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = Math.PI;
+  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = Math.PI / 2;
   let cameraYaw = 180, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
@@ -689,8 +689,8 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
-    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; cameraYaw = player.getEulerAngles().y; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
+    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; cameraYaw = vehicleYaw * 180 / Math.PI; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
