@@ -344,6 +344,34 @@ async function boot() {
   const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
   vehicle.addChild(vehicleVisualPivot);
+  const taxiHeadlampMaterial = new StandardMaterial();
+  taxiHeadlampMaterial.diffuse = new Color(0.98, 0.94, 0.78);
+  taxiHeadlampMaterial.emissive = new Color(0.92, 0.78, 0.48);
+  taxiHeadlampMaterial.update();
+  const taxiHeadlightBeam = new Entity("Player taxi forward headlight beam");
+  taxiHeadlightBeam.addComponent("light", {
+    type: "spot",
+    color: new Color(1, 0.88, 0.68),
+    intensity: 0,
+    range: 66,
+    innerConeAngle: 22,
+    outerConeAngle: 48,
+    castShadows: false
+  });
+  taxiHeadlightBeam.setLocalPosition(0, 1.08, 1.84);
+  taxiHeadlightBeam.setLocalEulerAngles(0, 180, 0);
+  vehicleVisualPivot.addChild(taxiHeadlightBeam);
+  for (const side of [-1, 1]) {
+    const lens = new Entity("Player taxi illuminated headlamp");
+    lens.addComponent("render", { type: "box", material: taxiHeadlampMaterial, castShadows: false, receiveShadows: false });
+    lens.setLocalPosition(side * 0.59, 1.02, 2.08);
+    lens.setLocalScale(0.36, 0.17, 0.08);
+    vehicleVisualPivot.addChild(lens);
+    const fallbackLens = lens.clone();
+    fallbackLens.name = "Fallback taxi illuminated headlamp";
+    fallbackLens.setLocalPosition(side * 0.68, 0.96, 2.2);
+    vehiclePlaceholder.addChild(fallbackLens);
+  }
   let vehicleBodyRoll = 0;
   let vehicleBodyPitch = 0;
   // A compact yellow sedan silhouette is shown only until the taxi GLB is ready.
@@ -736,6 +764,7 @@ async function boot() {
       document.documentElement.dataset.akwantuoVehicleYaw = vehicleYaw.toFixed(3);
       document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
       document.documentElement.dataset.akwantuoInVehicle = String(inVehicle);
+      document.documentElement.dataset.akwantuoPlayerVehicleHeadlights = taxiHeadlightBeam.light ? "2" : "0";
       document.documentElement.dataset.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
       document.documentElement.dataset.akwantuoAccelerating = String(vehicleInput.accelerate);
       document.documentElement.dataset.akwantuoRoadWetness = roadWetness.toFixed(3);
@@ -753,6 +782,7 @@ async function boot() {
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
     currentNightLevel = night;
+    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 9.5;
     roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
