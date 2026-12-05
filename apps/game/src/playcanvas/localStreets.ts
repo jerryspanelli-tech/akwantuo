@@ -69,21 +69,21 @@ export const GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS = [
  * Registering them prevents a future endpoint cleanup from blindly extending
  * a road through a landmark or across a controlled-access arterial.
  */
-type IntentionalRoadTerminus = { id: string; roadId: string; point: Point; reason: string };
+type IntentionalRoadTerminus = { id: string; roadId: string; point: Point; evidenceStatus: "schematic-only" | "source-verified"; reason: string };
 
 export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI: readonly IntentionalRoadTerminus[] = [
-  { id: "kaneshie-market-terminus", roadId: "Kaneshie market street", point: { x: -2200, z: -470 }, reason: "Neighbourhood market-street terminus; no verified continuation authored." },
-  { id: "arts-centre-entrance-terminus", roadId: "Accra Arts Centre entrance spur", point: { x: -1250, z: 322 }, reason: "Short access spur stops outside the market footprint; not a surveyed driveway." },
-  { id: "jamestown-lighthouse-terminus", roadId: "Jamestown coastal connector", point: { x: -2258, z: -1850 }, reason: "Coastal landmark approach terminates near the lighthouse area." },
-  { id: "osu-castle-approach-terminus", roadId: "Osu Castle seafront approach", point: { x: 1185, z: -2030 }, reason: "Landmark access approach ends outside the castle footprint." },
-  { id: "spintex-commercial-terminus", roadId: "Spintex commercial street", point: { x: 6200, z: -1450 }, reason: "Local commercial-street end; no verified safe connection across the arterial." },
-  { id: "tema-community-street-terminus", roadId: "Tema community street", point: { x: 9500, z: -1100 }, reason: "Community street terminus pending verified neighbourhood continuation." },
-  { id: "tema-community-inner-terminus", roadId: "Tema community inner road", point: { x: 10000, z: -250 }, reason: "Inner-road neighbourhood terminus pending verified continuation." },
-  { id: "achimota-taifa-terminus", roadId: "Achimota Taifa connector", point: { x: -500, z: 2850 }, reason: "Northern community connector terminus; no verified next street segment." },
-  { id: "achimota-residential-terminus", roadId: "Achimota residential street", point: { x: -1200, z: 1900 }, reason: "Residential access street terminus; no verified continuation is authored in this first-release neighbourhood layout." },
-  { id: "legon-campus-avenue-north-terminus", roadId: "Legon campus avenue", point: { x: 3560, z: 3550 }, reason: "Campus avenue endpoint; do not extend beyond the authored campus area without a verified campus layout." },
-  { id: "legon-campus-avenue-east-terminus", roadId: "Legon campus avenue", point: { x: 3900, z: 3100 }, reason: "Campus avenue endpoint; its connection to the access road is intentionally explicit at the opposite end." },
-  { id: "nima-mamobi-terminus", roadId: "Nima Mamobi connector", point: { x: -1250, z: 1350 }, reason: "Neighbourhood connector terminus; no verified street continuation." }
+  { id: "kaneshie-market-terminus", roadId: "Kaneshie market street", point: { x: -2200, z: -470 }, evidenceStatus: "schematic-only", reason: "Neighbourhood market-street terminus; no verified continuation authored." },
+  { id: "arts-centre-entrance-terminus", roadId: "Accra Arts Centre entrance spur", point: { x: -1250, z: 322 }, evidenceStatus: "schematic-only", reason: "Short access spur stops outside the market footprint; not a surveyed driveway." },
+  { id: "jamestown-lighthouse-terminus", roadId: "Jamestown coastal connector", point: { x: -2258, z: -1850 }, evidenceStatus: "schematic-only", reason: "Coastal landmark approach terminates near the lighthouse area." },
+  { id: "osu-castle-approach-terminus", roadId: "Osu Castle seafront approach", point: { x: 1185, z: -2030 }, evidenceStatus: "schematic-only", reason: "Landmark access approach ends outside the castle footprint." },
+  { id: "spintex-commercial-terminus", roadId: "Spintex commercial street", point: { x: 6200, z: -1450 }, evidenceStatus: "schematic-only", reason: "Local commercial-street end; no verified safe connection across the arterial." },
+  { id: "tema-community-street-terminus", roadId: "Tema community street", point: { x: 9500, z: -1100 }, evidenceStatus: "schematic-only", reason: "Community street terminus pending verified neighbourhood continuation." },
+  { id: "tema-community-inner-terminus", roadId: "Tema community inner road", point: { x: 10000, z: -250 }, evidenceStatus: "schematic-only", reason: "Inner-road neighbourhood terminus pending verified continuation." },
+  { id: "achimota-taifa-terminus", roadId: "Achimota Taifa connector", point: { x: -500, z: 2850 }, evidenceStatus: "schematic-only", reason: "Northern community connector terminus; no verified next street segment." },
+  { id: "achimota-residential-terminus", roadId: "Achimota residential street", point: { x: -1200, z: 1900 }, evidenceStatus: "schematic-only", reason: "Residential access street terminus; no verified continuation is authored in this first-release neighbourhood layout." },
+  { id: "legon-campus-avenue-north-terminus", roadId: "Legon campus avenue", point: { x: 3560, z: 3550 }, evidenceStatus: "schematic-only", reason: "Campus avenue endpoint; do not extend beyond the authored campus area without a verified campus layout." },
+  { id: "legon-campus-avenue-east-terminus", roadId: "Legon campus avenue", point: { x: 3900, z: 3100 }, evidenceStatus: "schematic-only", reason: "Campus avenue endpoint; its connection to the access road is intentionally explicit at the opposite end." },
+  { id: "nima-mamobi-terminus", roadId: "Nima Mamobi connector", point: { x: -1250, z: 1350 }, evidenceStatus: "schematic-only", reason: "Neighbourhood connector terminus; no verified street continuation." }
 ] as const;
 
 function getIntentionalRoadTerminiAudit() {
@@ -106,6 +106,9 @@ function getIntentionalRoadTerminiAudit() {
   };
   const invalidTermini: string[] = [];
   const unaccountedEndpoints: string[] = [];
+  const unverifiedTermini = GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI
+    .filter((terminal) => terminal.evidenceStatus !== "source-verified")
+    .map((terminal) => terminal.id);
 
   for (const terminal of GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI) {
     const street = GREATER_ACCRA_LOCAL_STREETS.find((item) => item.name === terminal.roadId);
@@ -159,7 +162,8 @@ function getIntentionalRoadTerminiAudit() {
     registeredTerminiValid: invalidTermini.length === 0,
     localEndpointCoverageValid: unaccountedEndpoints.length === 0,
     invalidTermini,
-    unaccountedEndpoints
+    unaccountedEndpoints,
+    unverifiedTermini
   };
 }
 
@@ -345,6 +349,7 @@ export function getGreaterAccraLocalStreetNetworkAudit() {
     localEndpointCoverageValid: terminiAudit.localEndpointCoverageValid,
     invalidTermini: terminiAudit.invalidTermini,
     unaccountedEndpoints: terminiAudit.unaccountedEndpoints,
+    unverifiedTermini: terminiAudit.unverifiedTermini,
     roadCrossingAuditValid: hasValidRoadCrossingAudit(),
     landmarkClearanceValid: hasClearRoadLandmarkSeparation(),
     artsCentreAccessValid: hasClearArtsCentreRoadAccess()
