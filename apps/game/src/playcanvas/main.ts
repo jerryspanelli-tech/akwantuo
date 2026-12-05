@@ -1009,5 +1009,5 @@ boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
   loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
-  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
+  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 3000) : String(error).slice(0, 3000);
 });
