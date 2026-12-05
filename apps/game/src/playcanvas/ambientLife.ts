@@ -167,11 +167,15 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
         console.warn("[AKWANTUO] Traffic GLB could not be loaded; keeping fallback vehicle", url, error);
+        attachVehicleHeadlights(unit.root);
         return;
       }
       try {
         const container = asset.resource as any;
-        if (!Array.isArray(container.renders) || container.renders.length === 0) return;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          attachVehicleHeadlights(unit.root);
+          return;
+        }
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
         model.setLocalScale(scale[0], scale[1], scale[2]);
@@ -181,6 +185,7 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         attachVehicleHeadlights(model);
       } catch (modelError) {
         console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
+        attachVehicleHeadlights(unit.root);
       }
     });
   };
