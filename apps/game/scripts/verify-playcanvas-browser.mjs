@@ -229,27 +229,28 @@ try {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
     }
 
-    // Open and close the actual Greater Accra map panel.
+    // Toggle the current live 3D map camera mode (the former destination-panel
+    // UI was removed when the compact minimap and in-world 3D map were unified).
     await tap(page.locator("#map-toggle"));
-    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === false);
-    const mapDestinations = await page.locator("#map-destinations button").count();
-    if (mapDestinations < 1) throw new Error(target.name + ": world map has no destination buttons");
-    await tap(page.locator("#map-destinations button").first());
-    const mapInteraction = await page.locator("#map-route-status").textContent();
-    if (!mapInteraction || mapInteraction.includes("Choose a district")) {
-      throw new Error(target.name + ": choosing a map destination did not update route guidance");
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "3d");
+    const mapMode = await page.evaluate(() => ({
+      mode: document.documentElement.dataset.akwantuoMapView ?? "",
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed") ?? "",
+      label: document.querySelector("#map-toggle")?.textContent?.trim() ?? "",
+      activeClass: document.querySelector("#game")?.classList.contains("map-view-active") ?? false,
+      scrollWidth: document.documentElement.scrollWidth
+    }));
+    if (mapMode.mode !== "3d" || mapMode.pressed !== "true" ||
+        mapMode.label !== "RETURN TO GAME" || !mapMode.activeClass) {
+      throw new Error(target.name + ": live 3D map mode did not activate: " + JSON.stringify(mapMode));
     }
-    if (target.isMobile) {
-      const mapFits = await page.evaluate(() => {
-        const panel = document.querySelector("#world-map-panel");
-        const rect = panel?.getBoundingClientRect();
-        return !!rect && rect.left >= 0 && rect.right <= window.innerWidth + 1 &&
-          document.documentElement.scrollWidth <= window.innerWidth + 1;
-      });
-      if (!mapFits) throw new Error(target.name + ": world map causes horizontal overflow on the phone viewport");
+    if (target.isMobile && mapMode.scrollWidth > target.viewport.width + 1) {
+      throw new Error(target.name + ": 3D map mode causes horizontal overflow: " + JSON.stringify(mapMode));
     }
-    await tap(page.locator("#map-close"));
-    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
+    await tap(page.locator("#map-toggle"));
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "game");
+    const returnedToGame = await page.locator("#map-toggle").getAttribute("aria-pressed");
+    if (returnedToGame !== "false") throw new Error(target.name + ": 3D map mode did not return to gameplay");
 
     // The actual 3D vehicle asset must be available, not just the procedural fallback.
     await page.waitForFunction(() => {
