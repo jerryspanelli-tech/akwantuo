@@ -58,7 +58,7 @@ try {
     }
     // Wait until the car visual has either loaded or definitively fallen back so
     // desktop and mobile spawn captures do not show a half-loaded vehicle.
-    await page.waitForFunction(() => ["sports-car-3d", "fallback"].includes(
+    await page.waitForFunction(() => ["taxi-3d", "fallback"].includes(
       document.documentElement.dataset.akwantuoVehicleModel ?? ""
     ), null, { timeout: 30000 });
     // Preserve the actual initial Osu spawn view before later test repositioning.
