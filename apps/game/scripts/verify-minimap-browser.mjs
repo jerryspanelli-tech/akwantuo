@@ -35,9 +35,11 @@ try {
     if (boot.ready !== "true" || !boot.canvas) throw new Error(target.name + ": PlayCanvas did not start: " + JSON.stringify(boot));
     await page.waitForFunction(() => {
       const el = document.querySelector("#loading");
-      return !!el && el.classList.contains("done") &&
-        Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0) > 0;
-    }, null, { timeout: 45000 });
+      const loadedKeys = (document.documentElement.dataset.akwantuoRoadChunkKeys ?? "").split(",");
+      // The initial Osu spawn is in chunk 1:-3. Waiting for any loaded chunk
+      // can capture the player before the actual spawn-area roads/frontage exist.
+      return !!el && el.classList.contains("done") && loadedKeys.includes("1:-3");
+    }, null, { timeout: 60000 });
     await page.waitForFunction(() => {
       const data = document.documentElement.dataset;
       return Number(data.akwantuoStreetLights ?? 0) > 0 &&
