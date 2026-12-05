@@ -55,6 +55,23 @@ if boundary.is_empty or not boundary.is_valid:
     raise SystemExit("Greater Accra boundary could not be repaired into a valid polygon")
 
 source = json.loads(roads_path.read_text(encoding="utf-8"))
+# Emit CRS/extent diagnostics before intersection so a source-axis or CRS mismatch
+# is visible in CI rather than silently producing an empty regional extract.
+road_geometries = [
+    shape(feature["geometry"])
+    for feature in source.get("features", [])
+    if feature.get("geometry") and feature["geometry"].get("type") in ("LineString", "MultiLineString")
+]
+print(json.dumps({
+    "diagnostic": "clip-input-extents",
+    "boundaryBounds": list(boundary.bounds),
+    "roadBounds": list(unary_union([g.envelope for g in road_geometries]).bounds) if road_geometries else None,
+    "boundaryMatchProperties": [fields for _, fields in matches],
+    "boundaryCrsDeclaration": boundary_document.get("crs"),
+    "roadCrsDeclaration": source.get("crs"),
+    "sampleBoundaryCoordinate": next(iter(shape(matches[0][0]["geometry"]).coords), None) if matches[0][0]["geometry"].get("type") == "LineString" else None,
+    "sampleRoadCoordinate": next(iter(road_geometries[0].coords), None) if road_geometries[0].geom_type == "LineString" else None,
+}, default=str))
 kept = []
 removed = 0
 clipped = 0
