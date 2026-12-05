@@ -15,10 +15,20 @@ if len(sys.argv) != 4:
 
 roads_path, boundary_zip, output_path = map(Path, sys.argv[1:])
 with zipfile.ZipFile(boundary_zip) as archive:
+    # COD-AB archives bundle several administrative levels and auxiliary layers.
+    # Select the standard admin-1 polygon layer explicitly (regions), not admin-2
+    # districts, admin-0, edge-matched variants, or boundary line layers.
     geojson_names = [name for name in archive.namelist() if name.lower().endswith((".geojson", ".json"))]
-    if len(geojson_names) != 1:
-        raise SystemExit(f"Expected one GeoJSON in boundary archive; found {geojson_names}")
-    boundary_document = json.loads(archive.read(geojson_names[0]))
+    admin1_names = [
+        name for name in geojson_names
+        if Path(name).name.casefold() in ("gha_admin1.geojson", "gha_admin1.json")
+    ]
+    if len(admin1_names) != 1:
+        raise SystemExit(
+            "Expected exactly one standard Ghana admin-1 GeoJSON layer "
+            f"(gha_admin1.geojson); found {admin1_names}; archive contains {geojson_names}"
+        )
+    boundary_document = json.loads(archive.read(admin1_names[0]))
 
 matches = []
 for feature in boundary_document.get("features", []):
