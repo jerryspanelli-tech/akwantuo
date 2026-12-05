@@ -3,7 +3,7 @@ name: AKWANTUO Transport Preview
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, feat/compact-follow-minimap]
   push:
     branches: [main]
     paths:
