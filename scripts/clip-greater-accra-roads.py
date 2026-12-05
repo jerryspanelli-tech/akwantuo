@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from shapely.geometry import shape, mapping
+from shapely.geometry import shape, mapping, Point
 from shapely.ops import unary_union
 
 if len(sys.argv) != 4:
@@ -79,6 +79,8 @@ sample_road_coordinate = (
     if road_geometries[0].geom_type == "LineString"
     else list(road_geometries[0].geoms[0].coords[0])
 ) if road_geometries else None
+sample_point = Point(-0.1718437, 5.6084679)  # OSM sample near central Accra
+sample_boundary_point = Point(*sample_boundary_coordinate)
 print(json.dumps({
     "diagnostic": "clip-input-extents",
     "boundaryBounds": list(boundary.bounds),
@@ -88,6 +90,11 @@ print(json.dumps({
     "roadCrsDeclaration": source.get("crs"),
     "sampleBoundaryCoordinate": sample_boundary_coordinate,
     "sampleRoadCoordinate": sample_road_coordinate,
+    "boundaryCentroid": [boundary.centroid.x, boundary.centroid.y],
+    "centralAccraPointCovered": boundary.covers(sample_point),
+    "sampleBoundaryVertexCovered": boundary.covers(sample_boundary_point),
+    "sampleRoadPointCovered": boundary.covers(Point(*sample_road_coordinate)) if sample_road_coordinate else None,
+    "roadFeaturesIntersectingBoundary": sum(1 for geometry in road_geometries[:5000] if geometry.intersects(boundary)),
 }, default=str))
 kept = []
 removed = 0
