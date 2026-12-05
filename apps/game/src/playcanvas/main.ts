@@ -13,6 +13,7 @@ import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
+const mapToggleButton = document.querySelector<HTMLButtonElement>("#map-toggle");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -264,6 +265,14 @@ async function boot() {
   // Exposure is a Scene setting in PlayCanvas 2.24, not a CameraComponent option.
   app.scene.exposure = 1.05;
   app.root.addChild(camera);
+  let mapViewActive = false;
+  mapToggleButton?.addEventListener("click", () => {
+    mapViewActive = !mapViewActive;
+    document.querySelector<HTMLElement>("#game")?.classList.toggle("map-view-active", mapViewActive);
+    mapToggleButton.setAttribute("aria-pressed", String(mapViewActive));
+    mapToggleButton.textContent = mapViewActive ? "RETURN TO GAME" : "3D MAP";
+    document.documentElement.dataset.akwantuoMapView = mapViewActive ? "3d" : "game";
+  });
   const sun = new Entity("Ghana afternoon sun");
   sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
   sun.setEulerAngles(48, 32, 0);
@@ -572,6 +581,7 @@ async function boot() {
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
+  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
@@ -599,6 +609,11 @@ async function boot() {
     document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPointerMove = `${event.pointerId}:${dx.toFixed(1)}:${dy.toFixed(1)}`;
+    // Keep the minimap field-of-view indicator in lockstep with touch/mouse
+    // camera input instead of waiting for the next throttled simulation tick.
+    const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+    const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
+    minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
   };
   canvas.addEventListener("pointermove", updateCameraDrag);
   window.addEventListener("pointermove", updateCameraDrag);
@@ -619,7 +634,6 @@ async function boot() {
   const vehicleMaxReverseSpeed = 8; // about 29 km/h
   const vehicleEngineAcceleration = 5.2;
   const vehicleBrakeDeceleration = 13.5;
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   const vehicleSpeedDisplay = document.querySelector<HTMLElement>("#vehicle-speed");
   const vehicleGearDisplay = document.querySelector<HTMLElement>("#vehicle-gear");
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
@@ -685,12 +699,14 @@ async function boot() {
   });
 
   let elapsed = 0;
+  let simulationTime = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   let diagnosticElapsed = 0;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    simulationTime += step;
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
     diagnosticElapsed += dt;
@@ -700,6 +716,7 @@ async function boot() {
       const activePosition = inVehicle ? vehicle.getPosition() : player.getPosition();
       document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
       document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
+      document.documentElement.dataset.akwantuoStreetLights = String(chunks.streetLights);
       document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
       document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
       document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
@@ -726,6 +743,7 @@ async function boot() {
     const daylightRaw = clamp((sunElevation + 0.14) / 0.38, 0, 1);
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
+    roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
@@ -922,10 +940,21 @@ async function boot() {
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = inVehicle ? 10 : 7.5;
-    const height = inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    if (mapViewActive) {
+      // Elevated oblique view of the live 3D scene: roads, buildings, coastline
+      // and landmarks remain real world geometry and continue streaming nearby.
+      const mapDistance = 190;
+      const mapHeight = 165;
+      camera.setPosition(focus.x - Math.sin(yaw) * mapDistance, focus.y + mapHeight, focus.z - Math.cos(yaw) * mapDistance);
+      camera.lookAt(focus.x, focus.y, focus.z);
+      if (camera.camera) { camera.camera.fov = 48; camera.camera.farClip = 900; }
+    } else {
+      const distance = inVehicle ? 10 : 7.5;
+      const height = inVehicle ? 4.4 : 3.6;
+      camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
+      camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+      if (camera.camera) { camera.camera.fov = 60; camera.camera.farClip = 280; }
+    }
     if (elapsed > 0.10) {
       updateButtons();
       const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
@@ -953,7 +982,7 @@ async function boot() {
         movePlayerTo: (x: number, z: number) => void;
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
-        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number };
+        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number; simulationTime: number; playerX: number; playerZ: number; vehicleX: number; vehicleZ: number; canEnter: boolean };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -963,7 +992,7 @@ async function boot() {
       },
       getPlayerY: () => player.getPosition().y,
       getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
-      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed })
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime, playerX: player.getPosition().x, playerZ: player.getPosition().z, vehicleX: vehicle.getPosition().x, vehicleZ: vehicle.getPosition().z, canEnter: canEnter() })
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
@@ -980,5 +1009,5 @@ boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
   loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
-  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
+  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 3000) : String(error).slice(0, 3000);
 });

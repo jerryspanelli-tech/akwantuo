@@ -1,10 +1,12 @@
 import { findShortestRoadRoute, isRoadRouteValid } from "./roadRouting";
-import { GREATER_ACCRA_ROAD_PATHS } from "./greaterAccraLayout";
+import { GREATER_ACCRA_ROAD_PATHS, GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS, isUnresolvedRoadCrossingPoint } from "./greaterAccraLayout";
 import { findNearestRoadProjection, getRoadLaneCenterOffset, getRoadLaneCenterPoint, isPointOnRoadNetwork, isRoadProjectionValid } from "./roadNavigation";
 import { isGreaterAccraMapLayoutValid } from "./greaterAccraLayout";
 import { isGreaterAccraRailNetworkValid } from "./railNetwork";
 import { isGreaterAccraTrackDesignValid } from "./railTrackDesign";
 import { isGreaterAccraRoadDesignCatalogueValid } from "./roadDesign";
+import { getArterialRoadMarkDistances } from "../playcanvas/roadStreaming";
+import { getLocalStreetMarkSegments } from "../playcanvas/localStreets";
 import { isPedestrianCrossingLayoutValid } from "./pedestrianCrossingGeometry";
 import { getTrafficSignalState, isTrafficSignalPlanValid, mayProceedOnTrafficSignal } from "./trafficSignals";
 import {
@@ -63,9 +65,34 @@ export function runTransportSmokeChecks(): void {
   assert(DISTRICT_BUILDINGS.every((building) => !building.interiorId || interiorIds.has(building.interiorId)),
     "every advertised building interior resolves to a known interior blueprint");
   assert(isGreaterAccraMapLayoutValid(), "Greater Accra map nodes, roads and coastline validate");
+  assert(GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.length === 2 &&
+    GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) => crossing.id === "n1-liberation-road-crossing") &&
+    GREATER_ACCRA_UNRESOLVED_ROAD_CROSSINGS.some((crossing) => crossing.id === "n1-spintex-flowerpot-crossing"),
+    "known N1/Liberation and N1/Flowerpot crossings remain explicitly registered for grade/topology review");
+  assert(isUnresolvedRoadCrossingPoint({ x: 4897.1, z: -116.3 }) &&
+    isUnresolvedRoadCrossingPoint({ x: 1169.8, z: 292 }) &&
+    !isUnresolvedRoadCrossingPoint({ x: 4897.1, z: -220 }),
+    "unresolved motorway crossings are protected from accidental flat junction pads without suppressing nearby unrelated roads");
   assert(isGreaterAccraRailNetworkValid(), "Greater Accra Cape-gauge rail routes and station nodes validate");
   assert(isGreaterAccraTrackDesignValid(), "Greater Accra rail track design assignments validate");
   assert(isGreaterAccraRoadDesignCatalogueValid(), "Greater Accra road cross-section assignments validate");
+
+  const markingSegments = [0, 55, 110].map((start) =>
+    getArterialRoadMarkDistances(start, 55).map((local) => start + local)
+  ).flat();
+  assert(markingSegments.join(",") === "12,46,80,114,148",
+    "arterial centre markings keep a single 34 m route-distance phase across 55 m streamed segment boundaries");
+  expectThrow(() => getArterialRoadMarkDistances(-1, 55),
+    "arterial road marking helper rejects negative route offsets");
+  const localMarkSegments = [0, 5, 11, 23].map((start, index) =>
+    getLocalStreetMarkSegments(start, [5, 6, 12, 16][index]).map((piece) => ({
+      start: start + piece.offset, end: start + piece.offset + piece.length
+    }))
+  ).flat();
+  assert(localMarkSegments.map((piece) => `${piece.start}-${piece.end}`).join(",") === "0-5,5-7,16-23,32-39",
+    "local collector dashes preserve a 7 m / 9 m route-relative phase across authored segment boundaries");
+  expectThrow(() => getLocalStreetMarkSegments(-1, 10),
+    "local street marking helper rejects negative route offsets");
   assert(isGreaterAccraPublicTransportRouteCatalogueValid() &&
     GREATER_ACCRA_PUBLIC_TRANSPORT_ROUTE_PLANS.length === 4,
     "Greater Accra proposed public transport corridors validate against the primary-road graph");

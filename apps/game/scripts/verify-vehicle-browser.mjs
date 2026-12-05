@@ -16,10 +16,19 @@ async function hold(page, context, locator, durationMs, mobile) {
   const bounds = await locator.boundingBox();
   if (!bounds) throw new Error("Control has no visible bounds: " + await locator.getAttribute("id"));
   const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const startSimulationTime = await page.evaluate(() =>
+    window.__akwantuoTestHooks?.getVehicleState().simulationTime ?? 0
+  );
+  const targetSimulationTime = startSimulationTime + durationMs / 1000;
+  const waitForSimulationTime = () => page.waitForFunction((target) =>
+    (window.__akwantuoTestHooks?.getVehicleState().simulationTime ?? 0) >= target,
+    targetSimulationTime,
+    { timeout: Math.max(30000, durationMs * 25) }
+  );
   if (mobile) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
-    await page.waitForTimeout(durationMs);
+    await waitForSimulationTime();
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
@@ -29,31 +38,27 @@ async function hold(page, context, locator, durationMs, mobile) {
     await cdp.detach();
     return heldState;
   } else {
-    // Dispatch a stable primary-pointer hold directly at the visible control.
-    // Playwright's mouse helper can synthesize an early release when Chromium
-    // changes focus during WebGL rendering; a fixed pointer ID lets this test
-    // measure the full hold interval and then exercise the window-level release.
-    await page.evaluate(({ x, y }) => {
-      const button = document.querySelector("#accelerate");
-      if (!(button instanceof HTMLButtonElement)) throw new Error("Accelerator button is missing.");
-      button.dispatchEvent(new PointerEvent("pointerdown", {
-        bubbles: true, cancelable: true, pointerId: 77, pointerType: "mouse",
-        isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y
-      }));
-    }, point);
-    await page.waitForTimeout(durationMs);
+    // Use Chromium's input pipeline rather than dispatching a synthetic DOM
+    // PointerEvent. This exercises the same trusted pointer lifecycle as a
+    // real mouse hold and keeps the pedal down for the entire measurement.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved", x: point.x, y: point.y, button: "none", buttons: 0
+    });
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mousePressed", x: point.x, y: point.y, button: "left", buttons: 1, clickCount: 1
+    });
+    await waitForSimulationTime();
     const heldState = await page.evaluate(() => ({
       vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null,
       accelerating: document.documentElement.dataset.akwantuoAccelerating ?? "",
       pressed: document.querySelector("#accelerate")?.classList.contains("pressed") ?? false,
       lastEvent: document.documentElement.dataset.akwantuoAcceleratorLastEvent ?? ""
     }));
-    await page.evaluate(({ x, y }) => {
-      window.dispatchEvent(new PointerEvent("pointerup", {
-        bubbles: true, pointerId: 77, pointerType: "mouse",
-        isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y
-      }));
-    }, point);
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", x: point.x, y: point.y, button: "left", buttons: 0, clickCount: 1
+    });
+    await cdp.detach();
     return heldState;
   }
 }
@@ -132,7 +137,14 @@ try {
       if (!Number.isFinite(taxiX) || !Number.isFinite(taxiZ) || !window.__akwantuoTestHooks) {
         throw new Error("Taxi spawn diagnostics or test movement hook are missing.");
       }
-      window.__akwantuoTestHooks.movePlayerTo(taxiX - 2.4, taxiZ);
+      window.__akwantuoTestHooks.movePlayerTo(taxiX - 3.5, taxiZ);
+    });
+    await page.waitForFunction(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      return !!state && state.canEnter;
+    }, null, { timeout: 5000 }).catch(async () => {
+      const state = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState() ?? null);
+      throw new Error(target.name + ": player could not reach taxi interaction range after test reposition: " + JSON.stringify(state));
     });
     await page.waitForFunction(() => {
       const button = document.querySelector("#interact");
@@ -141,7 +153,26 @@ try {
     const interact = page.locator("#interact");
     if (target.mobile) await interact.tap(); else await interact.click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "true" &&
-      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 });
+      document.querySelector("#vehicle-controls")?.hidden === false, null, { timeout: 5000 }).catch(async () => {
+      const diagnostic = await page.evaluate(() => {
+        const button = document.querySelector("#interact");
+        const controls = document.querySelector("#vehicle-controls");
+        const rect = button?.getBoundingClientRect();
+        const hit = rect ? document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
+        return {
+          inVehicle: document.documentElement.dataset.akwantuoInVehicle ?? "",
+          buttonHidden: button?.hidden ?? null,
+          buttonDisabled: button instanceof HTMLButtonElement ? button.disabled : null,
+          buttonLabel: button?.getAttribute("aria-label") ?? "",
+          buttonRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+          hit: hit ? { id: hit.id, tag: hit.tagName, pointerEvents: getComputedStyle(hit).pointerEvents } : null,
+          controlsFound: !!controls,
+          controlsHidden: controls?.hidden ?? null,
+          state: window.__akwantuoTestHooks?.getVehicleState() ?? null
+        };
+      });
+      throw new Error(target.name + ": taxi entry control did not enter vehicle: " + JSON.stringify(diagnostic));
+    });
 
     const speedDisplay = page.locator("#vehicle-speed");
     const gearDisplay = page.locator("#vehicle-gear");
@@ -168,9 +199,22 @@ try {
       throw new Error(target.name + ": accelerator failed to build road speed: " +
         JSON.stringify({ initial, accelerated, inputDiagnostic }));
     }
-    const shownSpeed = Number(await speedDisplay.textContent());
-    if (Math.abs(shownSpeed - Math.round(Math.abs(accelerated.speed) * 3.6)) > 1) {
-      throw new Error(target.name + ": speedometer does not match actual vehicle speed: " + JSON.stringify({ shownSpeed, accelerated }));
+    // The simulation clock can cross the hold target between rendered frames.
+    // Wait for the HUD's next render to catch up, then compare it with the live
+    // physics state rather than a potentially one-frame-old DOM sample.
+    await page.waitForFunction(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      const display = Number(document.querySelector("#vehicle-speed")?.textContent ?? NaN);
+      return !!state && Number.isFinite(display) &&
+        Math.abs(display - Math.round(Math.abs(state.speed) * 3.6)) <= 1;
+    }, null, { timeout: 3000 });
+    const speedometerCheck = await page.evaluate(() => ({
+      shownSpeed: Number(document.querySelector("#vehicle-speed")?.textContent ?? NaN),
+      vehicle: window.__akwantuoTestHooks?.getVehicleState() ?? null
+    }));
+    if (!speedometerCheck.vehicle || !Number.isFinite(speedometerCheck.shownSpeed) ||
+        Math.abs(speedometerCheck.shownSpeed - Math.round(Math.abs(speedometerCheck.vehicle.speed) * 3.6)) > 1) {
+      throw new Error(target.name + ": speedometer does not match live vehicle speed: " + JSON.stringify(speedometerCheck));
     }
     const yawBefore = accelerated.yaw;
     // Use the actual in-game steering stick on both viewport types.
@@ -191,7 +235,7 @@ try {
     if (!reversing || reversing.speed >= 0 || await gearDisplay.textContent() !== "REVERSE") {
       throw new Error(target.name + ": reverse gear did not engage after braking to a stop: " + JSON.stringify({ reversing, gear: await gearDisplay.textContent() }));
     }
-    const bounds = await page.locator("#vehicle-speedometer").boundingBox();
+    const bounds = await page.locator(".vehicle-speedometer").boundingBox();
     if (!bounds || bounds.x < 0 || bounds.x + bounds.width > target.viewport.width + 1) {
       throw new Error(target.name + ": speedometer overflows the screen: " + JSON.stringify(bounds));
     }

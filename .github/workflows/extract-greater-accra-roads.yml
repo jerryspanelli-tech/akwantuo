@@ -1,0 +1,109 @@
+name: Extract Greater Accra OSM road reference data
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/greater-accra-world-3d
+    paths:
+      - .github/workflows/extract-greater-accra-roads.yml
+      - scripts/validate-greater-accra-roads.mjs
+      - scripts/clip-greater-accra-roads.py
+      - scripts/project-greater-accra-roads.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greater-accra-road-extract-region-clip
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Download, clip and validate Greater Accra roads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Osmium
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes osmium-tool
+
+      - name: Download current Ghana OSM snapshot
+        run: |
+          curl --fail --location --retry 3 --retry-delay 5 \
+            https://download.geofabrik.de/africa/ghana-latest.osm.pbf \
+            --output ghana-latest.osm.pbf
+          sha256sum ghana-latest.osm.pbf | tee ghana-source.sha256
+
+      - name: Clip Greater Accra reference window
+        run: |
+          osmium extract \
+            --bbox=-0.8,5.2,0.7,6.3 \
+            --strategy=complete_ways \
+            --output=greater-accra.osm.pbf \
+            ghana-latest.osm.pbf
+          osmium tags-filter greater-accra.osm.pbf w/highway \
+            --output=greater-accra-roads.osm.pbf
+          osmium export greater-accra-roads.osm.pbf \
+            --geometry-types=linestring \
+            --add-unique-id=type_id \
+            --attributes=timestamp,type,id \
+            --output=greater-accra-roads.geojson
+
+      - name: Download OCHA Ghana administrative boundaries
+        run: |
+          curl --fail --location --retry 3 --retry-delay 5 \
+            "https://data.humdata.org/dataset/dc4c17cf-59d9-478c-b2b7-acd889241194/resource/c8d647a7-f396-4108-9fe4-cf7b31731a73/download/gha_admin_boundaries.geojson.zip" \
+            --output gha-admin-boundaries.geojson.zip
+          sha256sum gha-admin-boundaries.geojson.zip | tee gha-boundary-source.sha256
+
+      - name: Prepare Python GIS environment
+        run: |
+          python3 -m venv .venv-gis
+          .venv-gis/bin/python -m pip install --disable-pip-version-check pyproj==3.7.2 shapely==2.1.2
+
+      - name: Clip road network to OCHA Greater Accra admin-1 boundary
+        run: |
+          .venv-gis/bin/python scripts/clip-greater-accra-roads.py \
+            greater-accra-roads.geojson \
+            gha-admin-boundaries.geojson.zip \
+            greater-accra-roads-region.geojson
+          node scripts/validate-greater-accra-roads.mjs greater-accra-roads-region.geojson | tee greater-accra-road-report.json
+          cat > greater-accra-road-manifest.txt <<EOF
+          Road dataset: Geofabrik Ghana latest OpenStreetMap PBF
+          Road source: https://download.geofabrik.de/africa/ghana-latest.osm.pbf
+          Administrative boundary: OCHA / Humanitarian Data Exchange, Ghana COD-AB admin-1
+          Boundary resource: https://data.humdata.org/dataset/cod-ab-gha
+          Retrieved UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          Road geometry: OSM ways clipped to Greater Accra admin-1 polygon, EPSG:4326
+          Road source checksum:
+          $(cat ghana-source.sha256)
+          Boundary source checksum:
+          $(cat gha-boundary-source.sha256)
+          Licence: OpenStreetMap data ODbL 1.0; OCHA COD-AB dataset terms apply.
+          Limitations: community-mapped road geometry; not an authoritative engineering survey or road-width/elevation source.
+          EOF
+
+      - name: Project road geometry into local metric coordinates
+        run: |
+          .venv-gis/bin/python scripts/project-greater-accra-roads.py \
+            greater-accra-roads-region.geojson \
+            greater-accra-roads-local-metric.geojson.gz
+
+      - name: Upload validated and projected road reference data
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: greater-accra-osm-roads-reference
+          path: |
+            greater-accra-roads-region.geojson
+            greater-accra-roads-region.geojson.report.json
+            greater-accra-roads-local-metric.geojson.gz
+            greater-accra-roads-local-metric.geojson.gz.report.json
+            greater-accra-road-report.json
+            greater-accra-road-manifest.txt
+          if-no-files-found: error
+          retention-days: 14
