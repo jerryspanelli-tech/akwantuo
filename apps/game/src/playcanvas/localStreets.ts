@@ -84,7 +84,7 @@ export const GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI = [
   { id: "nima-mamobi-terminus", roadId: "Nima Mamobi connector", point: { x: -1250, z: 1350 }, reason: "Neighbourhood connector terminus; no verified street continuation." }
 ] as const;
 
-function hasValidIntentionalRoadTermini(): boolean {
+function getIntentionalRoadTerminiAudit() {
   const ids = new Set<string>();
   const endpoints = new Set<string>();
   const allRoads = [
@@ -102,32 +102,40 @@ function hasValidIntentionalRoadTermini(): boolean {
     ));
     return Math.hypot(point.x - (a.x + t * dx), point.z - (a.z + t * dz));
   };
+  const invalidTermini: string[] = [];
+  const unaccountedEndpoints: string[] = [];
+
   for (const terminal of GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI) {
     const street = GREATER_ACCRA_LOCAL_STREETS.find((item) => item.name === terminal.roadId);
-    if (!terminal.id.trim() || ids.has(terminal.id) || !terminal.reason.trim() || !street) return false;
+    const label = terminal.id || terminal.roadId + " (unnamed)";
+    if (!terminal.id.trim() || ids.has(terminal.id) || !terminal.reason.trim() || !street) {
+      invalidTermini.push(label + ": missing/duplicate ID, reason, or street");
+      continue;
+    }
     ids.add(terminal.id);
     const first = street.points[0], last = street.points[street.points.length - 1];
     const isEndpoint = [first, last].some((point) =>
       Math.hypot(point.x - terminal.point.x, point.z - terminal.point.z) <= 0.01
     );
     const key = terminal.roadId + ":" + terminal.point.x + ":" + terminal.point.z;
-    if (!isEndpoint || endpoints.has(key)) return false;
+    if (!isEndpoint || endpoints.has(key)) {
+      invalidTermini.push(label + ": does not identify a unique street endpoint");
+      continue;
+    }
     endpoints.add(key);
 
-    // A declared dead end must not secretly sit on another playable road.
-    // Use a small centreline tolerance; nearby but unconnected roads remain valid.
     for (const road of allRoads) {
       if (road.id === terminal.roadId) continue;
       for (let i = 0; i < road.points.length - 1; i++) {
-        if (distanceToSegment(terminal.point, road.points[i], road.points[i + 1]) <= 8) return false;
+        if (distanceToSegment(terminal.point, road.points[i], road.points[i + 1]) <= 8) {
+          invalidTermini.push(label + ": overlaps road " + road.id);
+          break;
+        }
       }
+      if (invalidTermini[invalidTermini.length - 1]?.startsWith(label + ": overlaps")) break;
     }
   }
 
-  // Every local-street endpoint must now have an explicit disposition:
-  // a registered intentional terminus, or a geometric connection to another
-  // playable road. This prevents newly added orphan endpoints from slipping
-  // into the world without review.
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
     for (const point of [street.points[0], street.points[street.points.length - 1]]) {
       const key = street.name + ":" + point.x + ":" + point.z;
@@ -139,10 +147,23 @@ function hasValidIntentionalRoadTermini(): boolean {
         }
         return false;
       });
-      if (!hasRoadConnection) return false;
+      if (!hasRoadConnection) unaccountedEndpoints.push(
+        street.name + " @ (" + point.x + ", " + point.z + ")"
+      );
     }
   }
-  return true;
+
+  return {
+    registeredTerminiValid: invalidTermini.length === 0,
+    localEndpointCoverageValid: unaccountedEndpoints.length === 0,
+    invalidTermini,
+    unaccountedEndpoints
+  };
+}
+
+function hasValidIntentionalRoadTermini(): boolean {
+  const audit = getIntentionalRoadTerminiAudit();
+  return audit.registeredTerminiValid && audit.localEndpointCoverageValid;
 }
 
 function hasValidRoadCrossingAudit(): boolean {
@@ -314,9 +335,14 @@ export function getGreaterAccraLocalStreetNetworkAudit() {
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
+  const terminiAudit = getIntentionalRoadTerminiAudit();
   return {
     streetGeometryValid,
-    intentionalTerminiValid: hasValidIntentionalRoadTermini(),
+    intentionalTerminiValid: terminiAudit.registeredTerminiValid && terminiAudit.localEndpointCoverageValid,
+    registeredTerminiValid: terminiAudit.registeredTerminiValid,
+    localEndpointCoverageValid: terminiAudit.localEndpointCoverageValid,
+    invalidTermini: terminiAudit.invalidTermini,
+    unaccountedEndpoints: terminiAudit.unaccountedEndpoints,
     roadCrossingAuditValid: hasValidRoadCrossingAudit(),
     landmarkClearanceValid: hasClearRoadLandmarkSeparation(),
     artsCentreAccessValid: hasClearArtsCentreRoadAccess()
