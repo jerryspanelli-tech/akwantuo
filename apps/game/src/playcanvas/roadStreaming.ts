@@ -60,11 +60,16 @@ export type RoadStreaming = {
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
   const streetAudit = getGreaterAccraLocalStreetNetworkAudit();
   const failedStreetChecks = Object.entries(streetAudit)
-    .filter(([, valid]) => !valid)
+    .filter(([name, valid]) => typeof valid === "boolean" && !valid)
     .map(([name]) => name);
   if (failedStreetChecks.length > 0) {
+    const endpointDetails = [
+      ...(streetAudit.invalidTermini ?? []),
+      ...(streetAudit.unaccountedEndpoints ?? [])
+    ];
     throw new Error("Cannot stream an invalid Greater Accra local-street network: " +
-      failedStreetChecks.join(", "));
+      failedStreetChecks.join(", ") +
+      (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 700) : ""));
   }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
