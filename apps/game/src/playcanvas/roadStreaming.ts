@@ -187,7 +187,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   // every chunk load while preserving the same half-open midpoint ownership.
   type ArterialSegment = {
     roadSegmentId: string; motorway: boolean; width: number;
-    a: RoadPoint; b: RoadPoint;
+    a: RoadPoint; b: RoadPoint; markingOffset: number;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
   for (const path of GREATER_ACCRA_ROAD_PATHS) {
@@ -203,11 +203,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     // the road graph while keeping each streamed mesh piece manageable.
     const points = subdividePolyline(path.points, 55);
     if (!motorway) indexStreetlights(path.points);
+    let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = chunkKey(x, z);
-      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
+      const segmentLength = Math.hypot(b.x - a.x, b.z - a.z);
+      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b, markingOffset: routeDistance };
+      routeDistance += segmentLength;
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
@@ -371,9 +374,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              for (let mark = 12; mark < length - 4; mark += 34) {
-                const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+              const dashSpacing = 34;
+              const firstDash = 12 + Math.ceil((segment.markingOffset - 12) / dashSpacing) * dashSpacing;
+              for (let routeMark = firstDash; routeMark < segment.markingOffset + length; routeMark += dashSpacing) {
+                const localDistance = routeMark - segment.markingOffset;
+                if (localDistance < 0) continue;
+                const t = localDistance / length;
+                addBox(roadSegmentId + " broken yellow centre marking",
+                  a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
