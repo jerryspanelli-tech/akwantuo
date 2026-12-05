@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: greater-accra-road-extract
+  group: greater-accra-road-extract-region-clip
   cancel-in-progress: false
 
 jobs:
