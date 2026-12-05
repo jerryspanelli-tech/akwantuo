@@ -249,6 +249,23 @@ export const GREATER_ACCRA_ROAD_REFERENCE_SOURCES: readonly GreaterAccraRoadRefe
     sourceUrl: "https://services6.arcgis.com/C0HVLQJI37vYnazu/ArcGIS/rest/services/Roads/FeatureServer/3"
   },
   {
+    id: "geofabrik-ghana-latest-osm-pbf",
+    publisher: "Geofabrik / OpenStreetMap contributors",
+    dataset: "Ghana latest OpenStreetMap raw PBF extract",
+    vintage: "Daily rolling snapshot; record retrieval timestamp when importing",
+    coverage: "Entire Ghana; must be spatially clipped to Greater Accra before conversion",
+    geometryRole: "urban-road-network",
+    coordinateReference: "EPSG:4326 (WGS 84); project to a suitable local metric CRS before fitting the game-space transform",
+    limitations: [
+      "Country-wide raw PBF extract; not a Greater Accra-only road layer and requires a GIS extraction step.",
+      "OpenStreetMap community data is not authoritative or guaranteed exhaustive; validate important roads and junction topology against independent references.",
+      "PBF contains OSM tags and geometry, but road width, lane count, bridge and layer attributes may be absent; do not infer missing values.",
+      "Record the exact retrieval timestamp and file checksum so the imported snapshot is reproducible.",
+      "ODbL attribution and share-alike obligations apply to derived database data; retain source attribution."
+    ],
+    sourceUrl: "https://download.geofabrik.de/africa/ghana-latest.osm.pbf"
+  },
+  {
     id: "hotosm-ghana-roads-2026-12-01",
     publisher: "Humanitarian OpenStreetMap Team / OpenStreetMap contributors",
     dataset: "Roads of Ghana, HOT/HDX GeoParquet and GeoPackage export",
