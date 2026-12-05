@@ -360,6 +360,31 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
   return Object.values(getGreaterAccraLocalStreetNetworkAudit()).every(Boolean);
 }
 
+/** Return clipped broken-line dash pieces for one route-relative segment. */
+export function getLocalStreetMarkSegments(
+  segmentStartDistance: number,
+  segmentLength: number,
+  dashLength = 7,
+  dashGap = 9
+): Array<{ offset: number; length: number }> {
+  if (![segmentStartDistance, segmentLength, dashLength, dashGap].every(Number.isFinite) ||
+      segmentStartDistance < 0 || segmentLength < 0 || dashLength <= 0 || dashGap < 0) {
+    throw new Error("Invalid local street marking distance configuration");
+  }
+  const period = dashLength + dashGap;
+  const segmentEnd = segmentStartDistance + segmentLength;
+  const pieces: Array<{ offset: number; length: number }> = [];
+  for (let dashStart = Math.floor(segmentStartDistance / period) * period;
+       dashStart < segmentEnd; dashStart += period) {
+    const clippedStart = Math.max(segmentStartDistance, dashStart);
+    const clippedEnd = Math.min(segmentEnd, dashStart + dashLength);
+    if (clippedEnd > clippedStart) {
+      pieces.push({ offset: clippedStart - segmentStartDistance, length: clippedEnd - clippedStart });
+    }
+  }
+  return pieces;
+}
+
 export function addGreaterAccraLocalStreets(app: AppBase): void {
   const audit = getGreaterAccraLocalStreetNetworkAudit();
   if (!Object.values(audit).every(Boolean)) {
@@ -390,6 +415,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
 
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
     const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(street.name);
+    let routeDistance = 0;
     for (let index = 0; index < street.points.length - 1; index++) {
       const a = street.points[index];
       const b = street.points[index + 1];
@@ -410,18 +436,16 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
         const dashGap = 9;
         const ux = dx / length;
         const uz = dz / length;
-        // Treat offset as the start of each dash, then place the marking at
-        // that dash's true midpoint. This keeps spacing consistent and ensures
-        // the final dash is clipped to the authored road segment.
-        for (let offset = 0; offset < length; offset += dashLength + dashGap) {
-          const dash = Math.min(dashLength, length - offset);
-          const midpoint = offset + dash / 2;
+        // Dash phase follows the complete street route, not each authored
+        // segment, and pieces are clipped at bends so spacing stays continuous.
+        for (const piece of getLocalStreetMarkSegments(routeDistance, length, dashLength, dashGap)) {
+          const midpoint = piece.offset + piece.length / 2;
           box(
             street.name + " broken centre marking",
             a.x + ux * midpoint,
             0.12,
             a.z + uz * midpoint,
-            0.16, 0.025, dash, yellow, yaw
+            0.16, 0.025, piece.length, yellow, yaw
           );
         }
       }
@@ -433,6 +457,7 @@ export function addGreaterAccraLocalStreets(app: AppBase): void {
           box(street.name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
         }
       }
+      routeDistance += length;
       if (/market|Oxford|beach/i.test(street.name)) {
         for (const side of [-1, 1]) {
           const offset = side * (street.width / 2 + 0.18);
