@@ -2,6 +2,12 @@ name: Extract Greater Accra OSM road reference data
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - audit/greater-accra-world-3d
+    paths:
+      - .github/workflows/extract-greater-accra-roads.yml
+      - scripts/validate-greater-accra-roads.mjs
 
 permissions:
   contents: read
