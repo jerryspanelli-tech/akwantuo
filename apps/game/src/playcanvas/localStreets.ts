@@ -298,7 +298,7 @@ function hasClearArtsCentreRoadAccess(): boolean {
     spurEnd.z > footprint.maxZ + entranceSpur.width / 2;
 }
 
-export function isGreaterAccraLocalStreetNetworkValid(): boolean {
+export function getGreaterAccraLocalStreetNetworkAudit() {
   const names = new Set<string>();
   const streetGeometryValid = GREATER_ACCRA_LOCAL_STREETS.every((street) => {
     if (!street.name.trim() || names.has(street.name) || street.width < 7 || street.width > 18 || street.points.length < 2) return false;
@@ -308,22 +308,31 @@ export function isGreaterAccraLocalStreetNetworkValid(): boolean {
       point.x >= -8000 && point.x <= 13000 && point.z >= -5000 && point.z <= 8500
     );
     if (!coordinatesValid) return false;
-    // Zero-length authored segments create degenerate road meshes and can
-    // confuse crossing detection at junctions. Require every consecutive
-    // pair to describe a real segment before streaming the network.
     return street.points.every((point, index) => {
       if (index === 0) return true;
       const previous = street.points[index - 1];
       return Math.hypot(point.x - previous.x, point.z - previous.z) >= 2;
     });
   });
-  return streetGeometryValid && hasValidIntentionalRoadTermini() &&
-    hasValidRoadCrossingAudit() && hasClearRoadLandmarkSeparation() &&
-    hasClearArtsCentreRoadAccess();
+  return {
+    streetGeometryValid,
+    intentionalTerminiValid: hasValidIntentionalRoadTermini(),
+    roadCrossingAuditValid: hasValidRoadCrossingAudit(),
+    landmarkClearanceValid: hasClearRoadLandmarkSeparation(),
+    artsCentreAccessValid: hasClearArtsCentreRoadAccess()
+  };
+}
+
+export function isGreaterAccraLocalStreetNetworkValid(): boolean {
+  return Object.values(getGreaterAccraLocalStreetNetworkAudit()).every(Boolean);
 }
 
 export function addGreaterAccraLocalStreets(app: AppBase): void {
-  if (!isGreaterAccraLocalStreetNetworkValid()) throw new Error("Invalid Greater Accra local street network");
+  const audit = getGreaterAccraLocalStreetNetworkAudit();
+  if (!Object.values(audit).every(Boolean)) {
+    throw new Error("Invalid Greater Accra local street network: " +
+      Object.entries(audit).filter(([, valid]) => !valid).map(([name]) => name).join(", "));
+  }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
