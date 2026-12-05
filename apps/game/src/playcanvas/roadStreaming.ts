@@ -305,11 +305,11 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const addBox = (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
-        material: StandardMaterial, yaw: number, castShadows = false
+        material: StandardMaterial, yaw: number, castShadows = false, receiveShadows = true
       ) => {
         const entity = new Entity(name);
         entity.addComponent("render", {
-          type: "box", material, castShadows, receiveShadows: true
+          type: "box", material, castShadows, receiveShadows
         });
         entity.setPosition(x, y, z);
         entity.setLocalScale(sx, sy, sz);
@@ -322,7 +322,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // chords meet. Pads are authored only at real polyline vertices, not
         // at every subdivision point, so the road surface stays uncluttered.
         const pad = new Entity(name + " road junction");
-        pad.addComponent("render", { type: "cylinder", material: asphalt, castShadows: false, receiveShadows: true });
+        pad.addComponent("render", { type: "cylinder", material: asphalt, castShadows: false, receiveShadows: false });
         pad.setPosition(x, 0.125, z);
         pad.setLocalScale(diameter, 0.16, diameter);
         root.addChild(pad);
@@ -385,7 +385,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw, false, false);
               addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
               addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
@@ -393,7 +393,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw, false, false);
               for (const localDistance of getArterialRoadMarkDistances(segment.markingOffset, length)) {
                 const t = localDistance / length;
                 addBox(roadSegmentId + " broken yellow centre marking",
@@ -458,7 +458,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(name);
-          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
+          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw, false, false);
           // Residential width alone does not justify lane paint: only named
           // market and collector streets receive broken centre lines. Keep dash
           // phase continuous across streamed pieces.
