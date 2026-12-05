@@ -1,0 +1,74 @@
+name: Extract Greater Accra OSM road reference data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greater-accra-road-extract
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Download, clip and validate Greater Accra roads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Osmium
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes osmium-tool
+
+      - name: Download current Ghana OSM snapshot
+        run: |
+          curl --fail --location --retry 3 --retry-delay 5 \
+            https://download.geofabrik.de/africa/ghana-latest.osm.pbf \
+            --output ghana-latest.osm.pbf
+          sha256sum ghana-latest.osm.pbf | tee ghana-source.sha256
+
+      - name: Clip Greater Accra reference window
+        run: |
+          osmium extract \
+            --bbox=-0.8,5.2,0.7,6.3 \
+            --strategy=complete_ways \
+            --output=greater-accra.osm.pbf \
+            ghana-latest.osm.pbf
+          osmium tags-filter greater-accra.osm.pbf w/highway \
+            --output=greater-accra-roads.osm.pbf
+          osmium export greater-accra-roads.osm.pbf \
+            --geometry-types=linestring \
+            --add-unique-id=type_id \
+            --attributes=timestamp,type,id \
+            --output=greater-accra-roads.geojson
+
+      - name: Validate road geometry and write provenance manifest
+        id: validate
+        run: |
+          node scripts/validate-greater-accra-roads.mjs greater-accra-roads.geojson | tee greater-accra-road-report.json
+          cat > greater-accra-road-manifest.txt <<EOF
+          Dataset: Geofabrik Ghana latest OpenStreetMap PBF
+          Source: https://download.geofabrik.de/africa/ghana-latest.osm.pbf
+          Retrieved UTC: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          Extract bounds: WGS84 longitude -0.8 to 0.7, latitude 5.2 to 6.3
+          Geometry: road ways, GeoJSON LineString, EPSG:4326
+          Source checksum:
+          $(cat ghana-source.sha256)
+          Licence: OpenStreetMap data, ODbL 1.0; attribution to OpenStreetMap contributors required.
+          Limitations: community-mapped reference data; not an authoritative survey or engineering alignment.
+          EOF
+
+      - name: Upload validated source extract
+        uses: actions/upload-artifact@v4
+        with:
+          name: greater-accra-osm-roads-reference
+          path: |
+            greater-accra-roads.geojson
+            greater-accra-road-report.json
+            greater-accra-road-manifest.txt
+          if-no-files-found: error
+          retention-days: 14
