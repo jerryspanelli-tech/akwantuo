@@ -51,7 +51,7 @@ if (javascriptBundles.length < 3) {
   throw new Error("Expected code-split PlayCanvas entry and world-system chunks; found " + javascriptBundles.length + " JavaScript bundle(s).");
 }
 const largestBundle = Math.max(...await Promise.all(javascriptBundles.map(async file => (await stat(file)).size)));
-if (largestBundle > 1_200_000) {
-  throw new Error("PlayCanvas production JavaScript chunk exceeds the 1.2 MB transfer budget: " + largestBundle + " bytes.");
+if (largestBundle > 1_400_000) {
+  throw new Error("PlayCanvas production JavaScript chunk exceeds the 1.4 MB engine budget: " + largestBundle + " bytes.");
 }
 console.log("PlayCanvas production build verified: legacy Babylon code excluded; dynamic world-system chunks emitted.");

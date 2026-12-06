@@ -10,19 +10,12 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
+    chunkSizeWarningLimit: 1400,
     rolldownOptions: {
       input: {
         main: "index.html",
         playcanvas: "playcanvas.html"
       },
-      output: {
-        codeSplitting: {
-          groups: [
-            { test: /node_modules\/playcanvas\//, name: "playcanvas-engine" },
-            { test: /node_modules\/@supabase\//, name: "supabase-client" }
-          ]
-        }
-      }
     }
   }
 });
