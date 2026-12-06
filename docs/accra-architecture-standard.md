@@ -1,0 +1,51 @@
+# AKWANTUO — Greater Accra Architecture Standard
+
+Status: first visual direction and first reusable asset prototype  
+Engine target: PlayCanvas / GLB  
+Primary performance target: iPhone 8 Plus (WebGL2)
+
+## Design intent
+
+Replace the repeated generic block-building look with recognisable Ghanaian urban architecture. Buildings should read as lived-in, climate-aware, properly constructed places: shaded openings, believable floor heights, roof edges, service areas, balconies, verandas, shopfronts, compound walls, gates and varied materials. Do not use one facade kit across every district.
+
+## District identity
+
+- **Airport City:** contemporary commercial towers, curtain-wall and bronze-glass facades, podiums, shaded drop-offs, landscaped forecourts and rooftop plant screens.
+- **East Legon:** premium detached homes, modern villas and low-rise apartments; varied rooflines, garages, boundary walls, gates, pools and mature tropical landscaping.
+- **Osu:** compact mixed-use streets, shopfronts, upper-floor balconies, shaded verandas, older masonry beside newer infill.
+- **Accra Central / Makola:** dense commercial blocks, market halls, awnings, loading/service access and varied shop signage.
+- **Kaneshie:** busy mixed commercial frontage, market structures, transport-facing shop rows and practical upper-floor residences.
+- **Madina / Nima:** dense, varied residential fabric with compound houses, incremental extensions, balconies, water tanks and narrow local streets.
+- **Labadi:** coastal hospitality, beach facilities, low-rise residences, shaded outdoor spaces and tropical planting.
+- **Tema / Spintex:** industrial compounds, warehouses, workshops, logistics yards and newer commercial buildings.
+
+## First generated reusable asset
+
+Creations3D model: Aa2K6gKHUkjsJlubXAjh  
+Asset: contemporary Accra mixed-use apartment / retail block  
+Format: GLB  
+Measured geometry: 20,140 triangles  
+Measured dimensions: 9.54 m × 12.27 m × 20.00 m  
+Export size: 470,576 bytes  
+Export budget: 22,000 triangles  
+Intended use: one reusable PlayCanvas building asset after the GLB is added to the repository's stable asset storage.
+
+The first generation attempt failed and was refunded. The successful second attempt used 4 credits. The asset's current signed download URL is temporary; do not put that expiring URL into production game code.
+
+## Mobile asset budgets
+
+- Prefer reusable GLB assets with shared materials and texture atlases.
+- Keep ordinary repeated buildings in low-cost LODs; reserve higher detail for visible landmarks and nearby hero buildings.
+- Target 20k–25k triangles for a hero mid-rise prototype, then produce lower LODs before wide deployment.
+- Use 512–1024 px textures for common buildings; reserve 2K for exceptional close-up landmarks.
+- Avoid many unique real-time lights, transparent facade layers and expensive per-building shadow casters.
+- Stream assets by district/chunk and release distant instances; do not load the whole city at startup.
+- Preserve existing road alignments, road clearances, collision blockers, landmarks and gameplay routes.
+
+## Integration gate
+
+Before integrating the generated GLB, place the binary in stable repository or CDN storage. The current Creations3D download link is signed and expires, so it is not a production-safe asset URL. Once stored, load it through PlayCanvas' container asset loader, check its root scale/orientation/materials, create a mobile LOD, and verify it on the iPhone 8 Plus viewport.
+
+## Visual reference
+
+The first JANCTION Render showcase established the material direction: warm sandstone and plaster, terracotta sun-shading, dark bronze glazing, concrete sidewalks, asphalt, tropical planting and human-scaled street furniture. This is a direction study, not a replacement for the in-game Greater Accra world.
