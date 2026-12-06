@@ -1,10 +1,4 @@
-import {
-  AppBase, AppOptions, CameraComponentSystem, LightComponentSystem, RenderComponentSystem,
-  basisInitialize, meshoptInitialize,
-  AnimComponentSystem, ContainerHandler, TextureHandler, Asset, Color, StandardMaterial,
-  createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2, FILLMODE_FILL_WINDOW,
-  RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
-} from "playcanvas";
+import type { Asset } from "playcanvas";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -54,15 +48,23 @@ const showNotice = (message: string) => {
 };
 
 
-const mat = (r: number, g: number, b: number) => {
-  const material = new StandardMaterial();
-  material.diffuse = new Color(r, g, b);
-  material.specular = new Color(0.04, 0.04, 0.04);
-  material.update();
-  return material;
-};
-
 async function boot() {
+  // Keep the 1.3 MB PlayCanvas engine in its own cached module chunk instead
+  // of forcing every first-time visitor to parse it with the UI entry bundle.
+  const pc = await import("playcanvas");
+  const {
+    AppBase, AppOptions, CameraComponentSystem, LightComponentSystem, RenderComponentSystem,
+    basisInitialize, meshoptInitialize, AnimComponentSystem, ContainerHandler, TextureHandler,
+    Color, StandardMaterial, createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2,
+    FILLMODE_FILL_WINDOW, RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
+  } = pc;
+  const mat = (r: number, g: number, b: number) => {
+    const material = new StandardMaterial();
+    material.diffuse = new Color(r, g, b);
+    material.specular = new Color(0.04, 0.04, 0.04);
+    material.update();
+    return material;
+  };
   // Resolve device capabilities before configuring worker counts. Keeping the
   // coarse-pointer check ahead of decoder initialization avoids a temporal
   // dead-zone ReferenceError on every device.
