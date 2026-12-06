@@ -325,7 +325,7 @@ try {
       signalStates: JSON.parse(document.documentElement.dataset.akwantuoTrafficSignalStates ?? "{}")
     }));
     if (trafficBefore.positions.length !== 8 ||
-        trafficBefore.signalStates.green + trafficBefore.signalStates.amber + trafficBefore.signalStates.red !== 7) {
+        trafficBefore.signalStates.green + trafficBefore.signalStates.amber + trafficBefore.signalStates.red !== 13) {
       throw new Error(target.name + ": live traffic/signal diagnostics are inconsistent: " + JSON.stringify(trafficBefore));
     }
     await page.waitForFunction((before) => {
