@@ -215,6 +215,14 @@ try {
       Number(document.documentElement.dataset.akwantuoRiggedPedestrians ?? 0) >= 10,
       { timeout: 30000 }
     );
+    // The detailed taxi GLB is intentionally loaded asynchronously after the
+    // player and crowd. Wait for its real mesh hierarchy and all four wheel
+    // pivots instead of sampling a valid-but-still-loading intermediate state.
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.akwantuoTaxiLod === "lod0" &&
+      Number(document.documentElement.dataset.akwantuoTaxiWheelNodes ?? 0) === 4,
+      undefined, { timeout: 30000 }
+    );
     if (maleNpcAssetStatus !== 200 || femaleAssetStatus !== 200 ||
         (maleNpcAssetBytes !== null && maleNpcAssetBytes > 8*1024*1024) ||
         (femaleAssetBytes !== null && femaleAssetBytes > 8*1024*1024)) {
