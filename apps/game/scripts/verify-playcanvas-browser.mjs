@@ -260,6 +260,10 @@ try {
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
       streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
       trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0),
+      trafficGlbModels: Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0),
+      trafficGlbFallbacks: Number(document.documentElement.dataset.akwantuoTrafficGlbFallbacks ?? 0),
+      darkVehicleGlazing: Number(document.documentElement.dataset.akwantuoDarkVehicleGlazing ?? 0),
+      clippedRoadSegments: Number(document.documentElement.dataset.akwantuoRoadSegmentsClippedAtBuildings ?? 0),
       cedarCrestHomes: Number(document.documentElement.dataset.akwantuoCedarCrestHomes ?? 0),
       cedarCrestRoadPieces: Number(document.documentElement.dataset.akwantuoCedarCrestRoadPieces ?? 0),
       cedarCrestVehicleProps: Number(document.documentElement.dataset.akwantuoCedarCrestVehicleProps ?? -1),
@@ -310,8 +314,12 @@ try {
     if (runtime.taxiLod !== "lod0" || runtime.taxiWheelNodes !== 4 || vehicleAssetStatus !== 200) {
       throw new Error(target.name + ": detailed CC0 taxi LOD0 or animated wheel pivots failed: "+JSON.stringify({taxiLod:runtime.taxiLod,wheels:runtime.taxiWheelNodes,vehicleAssetStatus,loadError:runtime.taxiLoadError,pageErrors,consoleErrors:consoleErrors.slice(-8)}));
     }
-    if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
+    if (runtime.streetLights < 1 || runtime.trafficSignals !== 13 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
       throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));
+    }
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0) === 8, { timeout: 45000 });
+    if (runtime.trafficGlbFallbacks !== 0) {
+      throw new Error(target.name + ": one or more ambient traffic units fell back to box geometry: " + JSON.stringify(runtime));
     }
     await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0) >= 8, { timeout: 20000 });
     const headlightCount = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0));
