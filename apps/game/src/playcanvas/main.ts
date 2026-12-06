@@ -1,4 +1,4 @@
-import type { Asset } from "playcanvas";
+import type { Asset, Entity as EntityType, StandardMaterial as StandardMaterialType } from "playcanvas";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -169,7 +169,7 @@ async function boot() {
     });
   });
 
-  const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, blocker = false) => {
+  const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterialType, blocker = false) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "box", material, castShadows: true, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -178,7 +178,7 @@ async function boot() {
     if (blocker) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw: 0 });
     return entity;
   };
-  const addPlane = (name: string, x: number, y: number, z: number, sx: number, sz: number, material: StandardMaterial) => {
+  const addPlane = (name: string, x: number, y: number, z: number, sx: number, sz: number, material: StandardMaterialType) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material });
     entity.setPosition(x, y, z);
@@ -186,7 +186,7 @@ async function boot() {
     app.root.addChild(entity);
     return entity;
   };
-  const addCylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterial) => {
+  const addCylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterialType) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material });
     entity.setPosition(x, y, z);
@@ -226,7 +226,7 @@ async function boot() {
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
   // rendered character as a direct scene child (not a child of the movement
   // controller) so imported GLB root transforms cannot hide or offset it.
-  let playerCharacter: Entity | null = null;
+  let playerCharacter: EntityType | null = null;
   let playerAnimationNames = { idle: "", walk: "", run: "" };
   let activePlayerAnimation = "";
   document.documentElement.dataset.akwantuoPlayerModel = "loading";
@@ -363,7 +363,7 @@ async function boot() {
   const starMaterial = mat(0.78, 0.84, 1);
   starMaterial.emissive = new Color(0.68, 0.76, 1);
   starMaterial.update();
-  const stars: Entity[] = [];
+  const stars: EntityType[] = [];
   for (let i = 0; i < 32; i++) {
     const star = new Entity("Accra night sky star");
     star.addComponent("render", { type: "sphere", material: starMaterial, castShadows: false, receiveShadows: false });
@@ -377,7 +377,7 @@ async function boot() {
   // A small rain pool is reused around the player; no particles are allocated
   // during gameplay and the count stays bounded for mobile GPUs.
   const rainMaterial = mat(0.48, 0.66, 0.78);
-  const rainDrops: Entity[] = [];
+  const rainDrops: EntityType[] = [];
   for (let i = 0; i < (coarsePointer ? 12 : 24); i++) {
     const drop = new Entity("Accra tropical rain streak");
     drop.addComponent("render", { type: "box", material: rainMaterial, castShadows: false, receiveShadows: false });
@@ -415,7 +415,7 @@ async function boot() {
   taxiHeadlightBeam.setLocalPosition(0, 1.08, 1.84);
   taxiHeadlightBeam.setLocalEulerAngles(-90, 0, 0);
   vehicleVisualPivot.addChild(taxiHeadlightBeam);
-  const taxiHeadlampLenses: Entity[] = [];
+  const taxiHeadlampLenses: EntityType[] = [];
   const taxiTaillampMaterial = new StandardMaterial();
   taxiTaillampMaterial.diffuse = new Color(0.52,0.035,0.025);
   taxiTaillampMaterial.emissive = new Color(0.08,0.008,0.006);
