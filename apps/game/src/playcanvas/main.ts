@@ -464,10 +464,13 @@ async function boot() {
   app.root.addChild(vehicle);
 
   // CC0 yellow taxi, LOD2 (the same optimized taxi asset used by Accra ambient traffic).
-  // Fit it from measured bounds so the tyres rest just above the road plane.
+  // The player-controlled taxi uses the full CC0 LOD0 mesh; ambient traffic stays on LOD2.
+  // The 679 KB / 39.7k-triangle LOD0 is still small enough for the mobile-first build.
+  let taxiWheelNodes: EntityType[] = [];
+  let taxiWheelBaseAngles: Array<{x:number;y:number;z:number}> = [];
   const taxiAssetPromise = new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl(
-      "https://tevy.dev/models/yellow-taxi/v1/lod2.glb",
+      "https://tevy.dev/models/yellow-taxi/v1/lod0.glb",
       "container",
       (error, asset) => {
         if (error || !asset?.resource) reject(error ?? new Error("Yellow taxi GLB returned no container resource."));
@@ -478,8 +481,8 @@ async function boot() {
   void taxiAssetPromise.then((loadedAsset) => {
     const container = loadedAsset.resource as any;
     const taxiModel = container.instantiateRenderEntity({ castShadows: true });
-    taxiModel.name = "Detailed Accra yellow taxi";
-    taxiModel.setLocalScale(0.89, 0.87, 0.81);
+    taxiModel.name = "Detailed Accra yellow taxi · LOD0";
+    taxiModel.setLocalScale(1, 1, 1);
     taxiModel.enabled = true;
     vehicleVisualPivot.addChild(taxiModel);
     taxiModel.syncHierarchy();
@@ -498,6 +501,14 @@ async function boot() {
       taxiModel.destroy();
       throw new Error("Yellow taxi GLB contains no visible render meshes.");
     }
+    taxiWheelNodes = ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]
+      .map(name => taxiModel.findByName(name))
+      .filter((node): node is EntityType => Boolean(node));
+    taxiWheelBaseAngles = taxiWheelNodes.map(wheel => {
+      const angles=wheel.getLocalEulerAngles();return{x:angles.x,y:angles.y,z:angles.z};
+    });
+    document.documentElement.dataset.akwantuoTaxiLod = "lod0";
+    document.documentElement.dataset.akwantuoTaxiWheelNodes = String(taxiWheelNodes.length);
 
     const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
     // Add a restrained clear-coat to painted body panels while preserving
@@ -1057,6 +1068,12 @@ async function boot() {
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
+      // Rotate the four authored wheel pivots using the actual vehicle speed.
+      const wheelRotation = vehicleSpeed * step / 0.34 * 180 / Math.PI;
+      taxiWheelNodes.forEach((wheel,index)=>{
+        const base=taxiWheelBaseAngles[index];
+        if(base)wheel.setLocalEulerAngles(base.x+wheelRotation,base.y,base.z);
+      });
       // Subtle chassis movement communicates suspension and weight transfer
       // without adding physics bodies or expensive per-frame allocations.
       const rollTarget = -steer * clamp(Math.abs(vehicleSpeed) / 18, 0, 1) * 3.2;

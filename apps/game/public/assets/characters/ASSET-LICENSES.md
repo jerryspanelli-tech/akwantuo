@@ -9,3 +9,9 @@
 - CMU Graphics Lab motion-capture clips permit commercial product use; motion data must not be resold separately.
 
 The player and NPC GLBs are generated and optimized during the game build; generated binary files are not committed to the repository.
+
+## Vehicles
+
+- Player-controlled yellow taxi: [tevy Yellow Taxi Cab](https://tevy.dev/models/yellow-taxi), pinned v1 LOD0 GLB. CC0 1.0 public-domain dedication; 39,690 triangles, approximately 679 KB, 2.13 × 1.67 × 5.05 m. Four wheel pivots are animated from vehicle speed.
+- Ambient taxi, city taxi, kei van and pickup traffic use tevy pinned v1 LOD2 GLBs for lower mobile rendering cost. tevy's model catalogue and documentation state that its models are CC0 1.0 and directly downloadable without an account.
+
