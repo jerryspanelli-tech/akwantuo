@@ -255,6 +255,9 @@ try {
       cedarCrestHomes: Number(document.documentElement.dataset.akwantuoCedarCrestHomes ?? 0),
       cedarCrestRoadPieces: Number(document.documentElement.dataset.akwantuoCedarCrestRoadPieces ?? 0),
       cedarCrestVehicleProps: Number(document.documentElement.dataset.akwantuoCedarCrestVehicleProps ?? -1),
+      cedarCrestGarages: Number(document.documentElement.dataset.akwantuoCedarCrestGarages ?? 0),
+      cedarCrestPools: Number(document.documentElement.dataset.akwantuoCedarCrestPools ?? 0),
+      cedarCrestFlowerBeds: Number(document.documentElement.dataset.akwantuoCedarCrestFlowerBeds ?? 0),
       vehicleHeadlights: Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0),
       instructionPanel: Boolean(document.querySelector(".mission")),
       playerVehicleHeadlights: Number(document.documentElement.dataset.akwantuoPlayerVehicleHeadlights ?? 0),
@@ -291,8 +294,10 @@ try {
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
     }
-    if (runtime.cedarCrestHomes !== 12 || runtime.cedarCrestRoadPieces < 20 || runtime.cedarCrestVehicleProps !== 0) {
-      throw new Error(target.name + ": Cedar Crest Estates homes, access roads or vehicle-free check failed: " + JSON.stringify(runtime));
+    if (runtime.cedarCrestHomes !== 12 || runtime.cedarCrestRoadPieces < 20 ||
+        runtime.cedarCrestVehicleProps !== 0 || runtime.cedarCrestGarages !== 12 ||
+        runtime.cedarCrestPools !== 12 || runtime.cedarCrestFlowerBeds < 90) {
+      throw new Error(target.name + ": Cedar Crest Estates homes, garages, pools, landscaping, access roads or vehicle-free check failed: " + JSON.stringify(runtime));
     }
     if (runtime.taxiLod !== "lod0" || runtime.taxiWheelNodes !== 4 || vehicleAssetStatus !== 200) {
       throw new Error(target.name + ": detailed CC0 taxi LOD0 or animated wheel pivots failed: "+JSON.stringify({taxiLod:runtime.taxiLod,wheels:runtime.taxiWheelNodes,vehicleAssetStatus,loadError:runtime.taxiLoadError,pageErrors,consoleErrors:consoleErrors.slice(-8)}));
