@@ -77,7 +77,35 @@ export type RoadStreaming = {
  * both layers in one manager caps combined construction at one chunk at a time
  * on mobile instead of allowing two independent queues to spike a frame.
  */
-export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
+export type RoadBlockerFootprint = Readonly<{ x: number; z: number; hx: number; hz: number; yaw: number }>;
+
+export function createRoadStreaming(
+  app: AppBase,
+  districtVisuals: readonly DistrictVisualDescriptor[] = [],
+  roadBlockers: readonly RoadBlockerFootprint[] = []
+): RoadStreaming {
+  // Clip authored road surfaces against solid building/site footprints. The
+  // map is schematic, so this is a conservative visual safety guard rather
+  // than a substitute for a surveyed road-alignment dataset.
+  let clippedRoadSegments = 0;
+  const overlapsSolidFootprint = (a: RoadPoint, b: RoadPoint, halfWidth: number): boolean => {
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const samples = Math.max(2, Math.ceil(length / 3));
+    for (let sample = 0; sample <= samples; sample++) {
+      const t = sample / samples;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      for (const blocker of roadBlockers) {
+        const radians = blocker.yaw * Math.PI / 180;
+        const dx = x - blocker.x, dz = z - blocker.z;
+        const localX = dx * Math.cos(radians) - dz * Math.sin(radians);
+        const localZ = dx * Math.sin(radians) + dz * Math.cos(radians);
+        if (Math.abs(localX) <= blocker.hx + halfWidth + 2.5 &&
+            Math.abs(localZ) <= blocker.hz + halfWidth + 2.5) return true;
+      }
+    }
+    return false;
+  };
   const streetAudit = getGreaterAccraLocalStreetNetworkAudit();
   const failedStreetChecks = Object.entries(streetAudit)
     .filter(([name, valid]) => typeof valid === "boolean" && !valid)
@@ -226,11 +254,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     authoredRoadLines.push({ id: street.name, points: street.points, width: street.width });
     registerJunctionEndpoint(street.name, street.points[0], street.width);
     registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
-    const points = subdividePolyline(street.points, 55);
+    const points = subdividePolyline(street.points, 18);
     let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1], mid = midpoint(a, b);
       const length = Math.hypot(b.x - a.x, b.z - a.z);
+      if (overlapsSolidFootprint(a, b, street.width / 2)) { clippedRoadSegments++; routeDistance += length; continue; }
       addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), {
         a, b, name: street.name, width: street.width, markingOffset: routeDistance
       });
@@ -257,7 +286,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     // pulled long road bends away from their junctions and could make parallel
     // carriageways drift across local streets. Short straight chords preserve
     // the road graph while keeping each streamed mesh piece manageable.
-    const points = subdividePolyline(path.points, 55);
+    const points = subdividePolyline(path.points, 18);
     if (!motorway) indexStreetlights(path.points);
     let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
@@ -265,6 +294,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = chunkKey(x, z);
       const segmentLength = Math.hypot(b.x - a.x, b.z - a.z);
+      if (overlapsSolidFootprint(a, b, width / 2)) { clippedRoadSegments++; routeDistance += segmentLength; continue; }
       const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b, markingOffset: routeDistance };
       routeDistance += segmentLength;
       const bucket = arterialSegmentsByChunk.get(key);
@@ -329,6 +359,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   }
   let disposed = false;
 
+  document.documentElement.dataset.akwantuoRoadSegmentsClippedAtBuildings = String(clippedRoadSegments);
   const manager = new WorldChunkManager({
     chunkSize: 600,
     loadRadius: 850,
