@@ -666,7 +666,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(home.name+" balcony glass rail",home.x,4.85,home.z-19.4,20,1.1,0.12,cedarGlass);
     box(home.name+" private garage",home.x+22,2.1,home.z+2,12,4.2,12,home.wall,0,true);
     box(home.name+" garage door",home.x+22,1.5,home.z-4.1,10.5,2.8,0.18,home.trim);
-    box(home.name+" private driveway",home.x+17,0.08,home.z+13,22,0.16,15,mats.lightConcrete);
+    box(home.name+" private driveway",home.x+17,0.08,home.z-16,22,0.16,15,mats.lightConcrete);
     box(home.name+" landscaped lawn",home.x-20,0.04,home.z+4,14,0.08,34,cedarLawn);
     box(home.name+" boundary front wall",home.x,0.8,home.z+28,50,1.6,0.7,home.wall);
     box(home.name+" gate left pier",home.x-25,1.1,home.z+15,1.1,2.2,1.1,home.trim);
