@@ -208,7 +208,7 @@ async function boot() {
   document.documentElement.dataset.akwantuoCedarCrestGarages = String(world.districtVisuals.filter(item => /private garage/i.test(item.name)).length);
   document.documentElement.dataset.akwantuoCedarCrestPools = String(world.districtVisuals.filter(item => /swimming pool/i.test(item.name)).length);
   document.documentElement.dataset.akwantuoCedarCrestFlowerBeds = String(world.districtVisuals.filter(item => /flower bed bloom/i.test(item.name)).length);
-  const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  const roadStreaming = createRoadStreaming(app, world.districtVisuals, world.blockers);
   let currentNightLevel = 0;
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   let upgradeAmbientPedestrians: ReturnType<typeof createAmbientLife>;
