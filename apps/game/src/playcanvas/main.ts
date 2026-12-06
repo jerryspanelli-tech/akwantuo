@@ -1,4 +1,9 @@
-import type { Asset, Entity as EntityType, StandardMaterial as StandardMaterialType } from "playcanvas";
+import {
+  AppBase, AppOptions, CameraComponentSystem, LightComponentSystem, RenderComponentSystem,
+  basisInitialize, meshoptInitialize, AnimComponentSystem, ContainerHandler, TextureHandler,
+  Asset, Color, StandardMaterial, createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2,
+  FILLMODE_FILL_WINDOW, RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
+} from "playcanvas";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -48,23 +53,15 @@ const showNotice = (message: string) => {
 };
 
 
+const mat = (r: number, g: number, b: number) => {
+  const material = new StandardMaterial();
+  material.diffuse = new Color(r, g, b);
+  material.specular = new Color(0.04, 0.04, 0.04);
+  material.update();
+  return material;
+};
+
 async function boot() {
-  // Keep the 1.3 MB PlayCanvas engine in its own cached module chunk instead
-  // of forcing every first-time visitor to parse it with the UI entry bundle.
-  const pc = await import("playcanvas");
-  const {
-    AppBase, AppOptions, CameraComponentSystem, LightComponentSystem, RenderComponentSystem,
-    basisInitialize, meshoptInitialize, AnimComponentSystem, ContainerHandler, TextureHandler,
-    Color, StandardMaterial, createGraphicsDevice, DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2,
-    FILLMODE_FILL_WINDOW, RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
-  } = pc;
-  const mat = (r: number, g: number, b: number) => {
-    const material = new StandardMaterial();
-    material.diffuse = new Color(r, g, b);
-    material.specular = new Color(0.04, 0.04, 0.04);
-    material.update();
-    return material;
-  };
   // Resolve device capabilities before configuring worker counts. Keeping the
   // coarse-pointer check ahead of decoder initialization avoids a temporal
   // dead-zone ReferenceError on every device.
@@ -169,7 +166,7 @@ async function boot() {
     });
   });
 
-  const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterialType, blocker = false) => {
+  const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, blocker = false) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "box", material, castShadows: true, receiveShadows: true });
     entity.setPosition(x, y, z);
@@ -178,7 +175,7 @@ async function boot() {
     if (blocker) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw: 0 });
     return entity;
   };
-  const addPlane = (name: string, x: number, y: number, z: number, sx: number, sz: number, material: StandardMaterialType) => {
+  const addPlane = (name: string, x: number, y: number, z: number, sx: number, sz: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material });
     entity.setPosition(x, y, z);
@@ -186,7 +183,7 @@ async function boot() {
     app.root.addChild(entity);
     return entity;
   };
-  const addCylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterialType) => {
+  const addCylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material });
     entity.setPosition(x, y, z);
@@ -226,7 +223,7 @@ async function boot() {
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
   // rendered character as a direct scene child (not a child of the movement
   // controller) so imported GLB root transforms cannot hide or offset it.
-  let playerCharacter: EntityType | null = null;
+  let playerCharacter: Entity | null = null;
   let playerAnimationNames = { idle: "", walk: "", run: "" };
   let activePlayerAnimation = "";
   document.documentElement.dataset.akwantuoPlayerModel = "loading";
@@ -363,7 +360,7 @@ async function boot() {
   const starMaterial = mat(0.78, 0.84, 1);
   starMaterial.emissive = new Color(0.68, 0.76, 1);
   starMaterial.update();
-  const stars: EntityType[] = [];
+  const stars: Entity[] = [];
   for (let i = 0; i < 32; i++) {
     const star = new Entity("Accra night sky star");
     star.addComponent("render", { type: "sphere", material: starMaterial, castShadows: false, receiveShadows: false });
@@ -377,7 +374,7 @@ async function boot() {
   // A small rain pool is reused around the player; no particles are allocated
   // during gameplay and the count stays bounded for mobile GPUs.
   const rainMaterial = mat(0.48, 0.66, 0.78);
-  const rainDrops: EntityType[] = [];
+  const rainDrops: Entity[] = [];
   for (let i = 0; i < (coarsePointer ? 12 : 24); i++) {
     const drop = new Entity("Accra tropical rain streak");
     drop.addComponent("render", { type: "box", material: rainMaterial, castShadows: false, receiveShadows: false });
@@ -415,7 +412,7 @@ async function boot() {
   taxiHeadlightBeam.setLocalPosition(0, 1.08, 1.84);
   taxiHeadlightBeam.setLocalEulerAngles(-90, 0, 0);
   vehicleVisualPivot.addChild(taxiHeadlightBeam);
-  const taxiHeadlampLenses: EntityType[] = [];
+  const taxiHeadlampLenses: Entity[] = [];
   const taxiTaillampMaterial = new StandardMaterial();
   taxiTaillampMaterial.diffuse = new Color(0.52,0.035,0.025);
   taxiTaillampMaterial.emissive = new Color(0.08,0.008,0.006);
@@ -466,7 +463,7 @@ async function boot() {
   // CC0 yellow taxi, LOD2 (the same optimized taxi asset used by Accra ambient traffic).
   // The player-controlled taxi uses the full CC0 LOD0 mesh; ambient traffic stays on LOD2.
   // The 679 KB / 39.7k-triangle LOD0 is still small enough for the mobile-first build.
-  let taxiWheelNodes: EntityType[] = [];
+  let taxiWheelNodes: Entity[] = [];
   let taxiWheelBaseAngles: Array<{x:number;y:number;z:number}> = [];
   const taxiAssetPromise = new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl(
@@ -503,7 +500,7 @@ async function boot() {
     }
     taxiWheelNodes = ["wheel_FL","wheel_FR","wheel_RL","wheel_RR"]
       .map(name => taxiModel.findByName(name))
-      .filter((node): node is EntityType => Boolean(node));
+      .filter((node): node is Entity => Boolean(node));
     taxiWheelBaseAngles = taxiWheelNodes.map(wheel => {
       const angles=wheel.getLocalEulerAngles();return{x:angles.x,y:angles.y,z:angles.z};
     });
