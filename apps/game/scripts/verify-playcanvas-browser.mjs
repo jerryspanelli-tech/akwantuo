@@ -217,6 +217,9 @@ try {
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
       streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
       trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0),
+      cedarCrestHomes: Number(document.documentElement.dataset.akwantuoCedarCrestHomes ?? 0),
+      cedarCrestRoadPieces: Number(document.documentElement.dataset.akwantuoCedarCrestRoadPieces ?? 0),
+      cedarCrestVehicleProps: Number(document.documentElement.dataset.akwantuoCedarCrestVehicleProps ?? -1),
       vehicleHeadlights: Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0),
       instructionPanel: Boolean(document.querySelector(".mission")),
       playerVehicleHeadlights: Number(document.documentElement.dataset.akwantuoPlayerVehicleHeadlights ?? 0),
@@ -233,6 +236,9 @@ try {
     if (runtime.loadedChunks < 1 || !runtime.chunkKeys || !Number.isFinite(runtime.playerX) ||
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
+    }
+    if (runtime.cedarCrestHomes !== 12 || runtime.cedarCrestRoadPieces < 20 || runtime.cedarCrestVehicleProps !== 0) {
+      throw new Error(target.name + ": Cedar Crest Estates homes, access roads or vehicle-free check failed: " + JSON.stringify(runtime));
     }
     if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
       throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));
