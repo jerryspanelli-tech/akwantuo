@@ -73,4 +73,23 @@ export const GREATER_ACCRA_LOCAL_ROADS: readonly LocalRoadDefinition[] = [
   { id: "national-theatre-access", width: 12, points: [
         { x: -450, z: 450 }, { x: -260, z: 100 }, { x: -150, z: -160 }, { x: -80, z: -420 }
       ] },
+  { id: "cedar-crest-connector", width: 15, points: [
+    { x: 6550, z: 950 }, { x: 7000, z: 1600 }, { x: 7550, z: 2250 },
+    { x: 8050, z: 2900 }, { x: 8500, z: 3400 }
+  ] },
+  { id: "cedar-crest-avenue", width: 13, points: [
+    { x: 7900, z: 3450 }, { x: 8400, z: 3450 }, { x: 8900, z: 3450 }, { x: 9400, z: 3450 }
+  ] },
+  { id: "cedar-crest-garden-lane", width: 11, points: [
+    { x: 7900, z: 4050 }, { x: 8400, z: 4050 }, { x: 8900, z: 4050 }, { x: 9400, z: 4050 },
+    { x: 9400, z: 4650 }, { x: 9400, z: 5250 }, { x: 9400, z: 5850 }
+  ] },
+  { id: "cedar-crest-west-lane", width: 11, points: [
+    { x: 7900, z: 3450 }, { x: 7900, z: 4050 }, { x: 7900, z: 4650 },
+    { x: 7900, z: 5250 }, { x: 7900, z: 5850 }
+  ] },
+  { id: "cedar-crest-east-lane", width: 11, points: [
+    { x: 9400, z: 3450 }, { x: 9400, z: 4050 }, { x: 9400, z: 4650 },
+    { x: 9400, z: 5250 }, { x: 9400, z: 5850 }
+  ] },
 ];
