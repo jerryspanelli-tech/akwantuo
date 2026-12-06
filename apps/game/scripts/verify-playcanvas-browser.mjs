@@ -240,6 +240,7 @@ try {
       vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
       taxiLod: document.documentElement.dataset.akwantuoTaxiLod ?? "",
       taxiWheelNodes: Number(document.documentElement.dataset.akwantuoTaxiWheelNodes ?? 0),
+      taxiLoadError: document.documentElement.dataset.akwantuoTaxiLoadError ?? "",
       vehicleYaw: Number(document.documentElement.dataset.akwantuoVehicleYaw ?? NaN),
       wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
@@ -288,7 +289,7 @@ try {
       throw new Error(target.name + ": Cedar Crest Estates homes, access roads or vehicle-free check failed: " + JSON.stringify(runtime));
     }
     if (runtime.taxiLod !== "lod0" || runtime.taxiWheelNodes !== 4 || vehicleAssetStatus !== 200) {
-      throw new Error(target.name + ": detailed CC0 taxi LOD0 or animated wheel pivots failed: "+JSON.stringify({taxiLod:runtime.taxiLod,wheels:runtime.taxiWheelNodes,vehicleAssetStatus}));
+      throw new Error(target.name + ": detailed CC0 taxi LOD0 or animated wheel pivots failed: "+JSON.stringify({taxiLod:runtime.taxiLod,wheels:runtime.taxiWheelNodes,vehicleAssetStatus,loadError:runtime.taxiLoadError,pageErrors,consoleErrors:consoleErrors.slice(-8)}));
     }
     if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
       throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));

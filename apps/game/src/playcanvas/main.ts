@@ -595,6 +595,8 @@ async function boot() {
       groundClearance: 0.035
     });
   }).catch((error) => {
+    document.documentElement.dataset.akwantuoTaxiLoadError =
+      error instanceof Error ? error.message : String(error ?? "Unknown taxi GLB error");
     document.documentElement.dataset.akwantuoVehicleModel = "fallback";
     console.error("[AKWANTUO] Yellow taxi GLB failed to load; retaining drivable fallback.", error);
   });
