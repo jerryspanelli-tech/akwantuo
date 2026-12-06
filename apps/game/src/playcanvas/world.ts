@@ -641,12 +641,12 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     {id:"02",name:"Palmstone House",x:8500,z:3650,floors:2,wall:material(0.78,0.68,0.54),trim:material(0.34,0.25,0.17),price:6400000,pool:true},
     {id:"03",name:"The Ivory Court",x:9000,z:3650,floors:3,wall:material(0.94,0.92,0.86),trim:cedarGold,price:13500000,pool:true},
     {id:"04",name:"Sapphire Gardens",x:8000,z:4250,floors:2,wall:material(0.76,0.84,0.87),trim:material(0.19,0.34,0.43),price:9200000,pool:true},
-    {id:"05",name:"Cocoa Grove Villa",x:8500,z:4250,floors:2,wall:material(0.72,0.63,0.51),trim:material(0.29,0.22,0.16),price:5800000,pool:false},
+    {id:"05",name:"Cocoa Grove Villa",x:8500,z:4250,floors:2,wall:material(0.72,0.63,0.51),trim:material(0.29,0.22,0.16),price:5800000,pool:true},
     {id:"06",name:"The Grand Cedar",x:9000,z:4250,floors:3,wall:material(0.91,0.88,0.81),trim:material(0.55,0.4,0.2),price:11800000,pool:true},
-    {id:"07",name:"Marble Bay House",x:8000,z:4850,floors:1,wall:material(0.88,0.9,0.9),trim:material(0.28,0.33,0.35),price:4900000,pool:false},
+    {id:"07",name:"Marble Bay House",x:8000,z:4850,floors:1,wall:material(0.88,0.9,0.9),trim:material(0.28,0.33,0.35),price:4900000,pool:true},
     {id:"08",name:"Emerald Canopy Villa",x:8500,z:4850,floors:2,wall:material(0.78,0.84,0.76),trim:material(0.2,0.34,0.23),price:7200000,pool:true},
     {id:"09",name:"The Glass Pavilion",x:9000,z:4850,floors:2,wall:material(0.83,0.88,0.88),trim:material(0.24,0.35,0.39),price:10500000,pool:true},
-    {id:"10",name:"Lakeside Minimal",x:8000,z:5450,floors:1,wall:material(0.9,0.89,0.85),trim:material(0.34,0.37,0.35),price:5300000,pool:false},
+    {id:"10",name:"Lakeside Minimal",x:8000,z:5450,floors:1,wall:material(0.9,0.89,0.85),trim:material(0.34,0.37,0.35),price:5300000,pool:true},
     {id:"11",name:"Golden Palm Manor",x:8500,z:5450,floors:3,wall:material(0.9,0.84,0.72),trim:cedarGold,price:12800000,pool:true},
     {id:"12",name:"Breeze Point Residence",x:9000,z:5450,floors:2,wall:material(0.79,0.86,0.8),trim:material(0.25,0.36,0.27),price:6800000,pool:true}
   ] as const;
