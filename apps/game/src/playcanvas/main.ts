@@ -156,6 +156,9 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  document.documentElement.dataset.akwantuoCedarCrestHomes = String(world.districtVisuals.filter(item => item.name.endsWith(" main villa")).length);
+  document.documentElement.dataset.akwantuoCedarCrestRoadPieces = String(world.districtVisuals.filter(item => item.name.startsWith("Cedar Crest") && item.name.endsWith(" asphalt")).length);
+  document.documentElement.dataset.akwantuoCedarCrestVehicleProps = String(world.districtVisuals.filter(item => /^Cedar Crest.*(vehicle|car|npc)/i.test(item.name)).length);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   let currentNightLevel = 0;
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
