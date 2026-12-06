@@ -178,11 +178,29 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         }
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
+        // Imported vehicle assets sometimes ship with purple/transparent glazing.
+        // Force every explicitly named glass/window material to opaque charcoal.
+        let darkenedGlass = 0;
+        for (const render of model.findComponents("render") as any[]) {
+          for (const mesh of render.meshInstances ?? []) {
+            const material = mesh.material as any;
+            const label = String(mesh.node?.name ?? mesh.name ?? "") + " " + String(material?.name ?? "");
+            if (!material || !/glass|wind.?screen|wind.?shield|window|glazing/i.test(label)) continue;
+            if ("diffuse" in material) material.diffuse = new Color(0.018, 0.027, 0.035);
+            if ("emissive" in material) material.emissive = new Color(0.002, 0.004, 0.006);
+            if ("opacity" in material) material.opacity = 1;
+            if ("blendType" in material) material.blendType = 0;
+            if (typeof material.update === "function") material.update();
+            darkenedGlass++;
+          }
+        }
         model.setLocalScale(scale[0], scale[1], scale[2]);
         app.root.addChild(model);
         unit.root.destroy();
         unit.root = model;
         attachVehicleHeadlights(model);
+        const previous = Number(document.documentElement.dataset.akwantuoDarkVehicleGlazing ?? 0);
+        document.documentElement.dataset.akwantuoDarkVehicleGlazing = String(previous + darkenedGlass);
       } catch (modelError) {
         console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
         attachVehicleHeadlights(unit.root);
@@ -193,8 +211,10 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
   replaceTrafficWithGlb(traffic[1], "https://tevy.dev/models/kei-van/v1/lod2.glb", [1.45, 1.04, 1.53]);
   replaceTrafficWithGlb(traffic[2], "https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.09, 0.81, 0.87]);
   replaceTrafficWithGlb(traffic[3], "https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.91, 0.91, 0.91]);
-  // The remaining traffic units keep the lightweight procedural vehicle models.
-  for (const unit of traffic.slice(4)) attachVehicleHeadlights(unit.root);
+  replaceTrafficWithGlb(traffic[4], "https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.02, 0.82, 0.86]);
+  replaceTrafficWithGlb(traffic[5], "https://tevy.dev/models/kei-van/v1/lod2.glb", [1.38, 1.02, 1.48]);
+  replaceTrafficWithGlb(traffic[6], "https://tevy.dev/models/yellow-taxi/v1/lod2.glb", [0.86, 0.85, 0.8]);
+  replaceTrafficWithGlb(traffic[7], "https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.94, 0.9, 0.9]);
 
   function createWalker(name: string, position: Point, route: Point[], speed: number, skin: StandardMaterial, shirt: StandardMaterial, lower: StandardMaterial, phase: number): Walker {
     const root = new Entity(name);
@@ -236,6 +256,12 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
   createSignal("Spintex", 5600, -1150, 8);
   createSignal("Ofankor", -2150, 3950, 12);
   createSignal("Osu", 1450, -1350, 30);
+  createSignal("Kaneshie", -1120, 180, 10);
+  createSignal("Airport City", 2820, 720, 16);
+  createSignal("East Legon", 4180, 2280, 6);
+  createSignal("Labone", 1910, -1900, 22);
+  createSignal("Tema Community 1", 8150, -920, 14);
+  createSignal("Achimota", -1820, 2460, 28);
   document.documentElement.dataset.akwantuoTrafficSignals = String(signals.length);
   document.documentElement.dataset.akwantuoTrafficVehicles = String(traffic.length);
   const walkers: Walker[] = [
@@ -251,6 +277,13 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
     createWalker("Spintex pedestrian 01", { x: 5480, z: -1000 }, [{ x: 5480, z: -1000 }, { x: 5660, z: -1000 }, { x: 5480, z: -1000 }], 0.7, materials.skin2, materials.shirt2, materials.skirt, 2.9)
   ];
   document.documentElement.dataset.akwantuoPedestrians = String(walkers.length);
+  // These are the authored zebra-crossing locations in the playable city.
+  // A nearby pedestrian on a crossing claims priority until they clear it.
+  const pedestrianCrossings: Point[] = [
+    { x: -520, z: 430 }, { x: 1215, z: -335 }, { x: 3665, z: 1750 },
+    { x: 4975, z: 1750 }, { x: 5560, z: -1085 }, { x: -2135, z: 3900 },
+    { x: 1450, z: -1320 }
+  ];
 
   // Replace the temporary crowd stand-ins with the same rigged GLB character
   // pipeline used by the player. Each pedestrian keeps its existing route and
@@ -331,6 +364,26 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         const signalPhase = (clock + unit.signalOffset) % 32;
         if (ahead >= 0 && ahead < 42 && crossTrack < 8 && signalPhase >= 14) {
           trafficSpeed = Math.min(trafficSpeed, Math.max(0, (ahead - 7) * 0.72));
+        }
+      }
+      // Yield at marked pedestrian crossings. Only a walker within the crossing
+      // footprint activates priority; pedestrians elsewhere on the pavement do not.
+      for (const crossing of pedestrianCrossings) {
+        const crossingAhead = (crossing.x - currentX) * (dx / length) +
+          (crossing.z - currentZ) * (dz / length);
+        const crossingCrossTrack = Math.abs((crossing.x - currentX) * (-dz / length) +
+          (crossing.z - currentZ) * (dx / length));
+        if (crossingAhead < -4 || crossingAhead > 34 || crossingCrossTrack > 13) continue;
+        const pedestrianOnCrossing = walkers.some((walker) => {
+          const wa = walker.route[walker.segment];
+          const wb = walker.route[(walker.segment + 1) % walker.route.length];
+          const wx = wa.x + (wb.x - wa.x) * walker.progress;
+          const wz = wa.z + (wb.z - wa.z) * walker.progress;
+          return Math.hypot(wx - crossing.x, wz - crossing.z) < 13;
+        });
+        if (pedestrianOnCrossing) {
+          trafficSpeed = Math.min(trafficSpeed, Math.max(0, (crossingAhead - 5) * 0.9));
+          break;
         }
       }
       unit.progress += (trafficSpeed * step) / length;
