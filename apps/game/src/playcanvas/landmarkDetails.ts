@@ -5,6 +5,20 @@ type Point = { x: number; z: number };
 
 export function addGhanaLandmarkDetails(app: AppBase): void {
   const footprint = new Map<string, (typeof GREATER_ACCRA_LANDMARK_FOOTPRINTS)[number]>(GREATER_ACCRA_LANDMARK_FOOTPRINTS.map((item) => [item.id, item] as const));
+  let activeLandmarkId: string | null = null;
+  const modelBounds = new Map<string, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+  const includeModelBounds = (x: number, z: number, halfX: number, halfZ: number, yaw = 0): void => {
+    if (!activeLandmarkId) throw new Error("Landmark geometry was created without an active registered landmark.");
+    const angle = yaw * Math.PI / 180;
+    const extentX = Math.abs(Math.cos(angle)) * halfX + Math.abs(Math.sin(angle)) * halfZ;
+    const extentZ = Math.abs(Math.sin(angle)) * halfX + Math.abs(Math.cos(angle)) * halfZ;
+    const bounds = modelBounds.get(activeLandmarkId) ?? { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    bounds.minX = Math.min(bounds.minX, x - extentX);
+    bounds.maxX = Math.max(bounds.maxX, x + extentX);
+    bounds.minZ = Math.min(bounds.minZ, z - extentZ);
+    bounds.maxZ = Math.max(bounds.maxZ, z + extentZ);
+    modelBounds.set(activeLandmarkId, bounds);
+  };
   const mats = {
     glass: makeMaterial(0.13, 0.31, 0.36),
     blueGlass: makeMaterial(0.17, 0.38, 0.45),
@@ -45,6 +59,7 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.setPosition(x, y, z);
     entity.setLocalScale(w, h, d);
     if (yaw) entity.setEulerAngles(0, yaw, 0);
+    includeModelBounds(x, z, w / 2, d / 2, yaw);
     app.root.addChild(entity);
     return entity;
   }
@@ -53,6 +68,7 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.addComponent("render", { type: "cylinder", material, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(diameter, height, diameter);
+    includeModelBounds(x, z, diameter / 2, diameter / 2);
     app.root.addChild(entity);
     return entity;
   }
@@ -61,12 +77,14 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.addComponent("render", { type: "sphere", material, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(sx, sy, sz);
+    includeModelBounds(x, z, sx / 2, sz / 2);
     app.root.addChild(entity);
     return entity;
   }
   const at = (id: string): Point => {
     const item = footprint.get(id);
     if (!item) throw new Error("Missing registered landmark footprint: " + id);
+    activeLandmarkId = id;
     return { x: item.x, z: item.z };
   };
 
@@ -139,6 +157,19 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
   // departure canopy, air-traffic control tower and apron-side service wing.
   {
     const p = at("kotoka-airport");
+    // Compact runway and apron-side taxi strip. These are stylised gameplay
+    // surfaces contained by the registered airport footprint, not surveyed
+    // runway bearings, dimensions or operational airport data.
+    box("Kotoka runway asphalt", p.x, 0.035, p.z - 55, 390, 0.07, 26, mats.dark);
+    box("Kotoka runway centreline", p.x, 0.078, p.z - 55, 350, 0.018, 0.28, mats.white);
+    for (const side of [-1, 1]) {
+      box("Kotoka runway threshold bar " + side, p.x + side * 177, 0.08, p.z - 55, 1.2, 0.02, 18, mats.white);
+      for (let mark = 0; mark < 6; mark++) {
+        box("Kotoka runway threshold marking " + side + " " + mark, p.x + side * (148 + mark * 4.2), 0.082, p.z - 55, 2.4, 0.02, 0.65, mats.white);
+      }
+    }
+    box("Kotoka runway designation west", p.x - 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
+    box("Kotoka runway designation east", p.x + 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
     box("Kotoka terminal main building", p.x, 8, p.z + 8, 390, 16, 96, mats.concrete);
     box("Kotoka terminal main concourse", p.x, 13, p.z + 18, 370, 10, 38, mats.pale);
     box("Kotoka terminal glass curtain wall", p.x, 10.5, p.z + 38, 350, 7, 0.5, mats.blueGlass);
@@ -322,4 +353,17 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     box("Accra Arts Centre entrance sign gold trim", p.x, 5.75, p.z + 62, 36, 0.14, 0.72, mats.gold);
   }
 
+  // Audit the actual primitive bounds generated above, including rotated boxes,
+  // against the single-source world footprints before the scene is accepted.
+  if (modelBounds.size !== GREATER_ACCRA_LANDMARK_FOOTPRINTS.length) {
+    throw new Error("Landmark model audit did not build geometry for every registered footprint.");
+  }
+  for (const [id, bounds] of modelBounds) {
+    const registered = footprint.get(id);
+    if (!registered ||
+      bounds.minX < registered.minX - 0.5 || bounds.maxX > registered.maxX + 0.5 ||
+      bounds.minZ < registered.minZ - 0.5 || bounds.maxZ > registered.maxZ + 0.5) {
+      throw new Error("Landmark model exceeds its registered footprint: " + id + " " + JSON.stringify(bounds));
+    }
+  }
 }

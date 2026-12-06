@@ -39,6 +39,15 @@ export const GREATER_ACCRA_ROAD_NETWORK: RoadNetwork = {
       status: "planned"
     },
     {
+      id: "n1-achimota-connector",
+      name: "N1 Achimota Connection",
+      roadClass: "major_road",
+      fromNodeId: "kaneshie-interchange",
+      toNodeId: "achimota-interchange",
+      regionIds: ["greater-accra", "kaneshie", "achimota"],
+      status: "planned"
+    },
+    {
       id: "n1-central-approach",
       name: "N1 Central Accra Corridor",
       roadClass: "major_road",

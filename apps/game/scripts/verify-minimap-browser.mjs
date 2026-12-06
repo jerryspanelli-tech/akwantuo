@@ -29,15 +29,61 @@ try {
     const boot = await page.evaluate(() => ({
       ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
       status: document.querySelector("#world-status")?.textContent ?? "",
+      startupError: document.documentElement.dataset.akwantuoStartupError ?? "",
       canvas: !!document.querySelector("#application")
     }));
     if (boot.ready !== "true" || !boot.canvas) throw new Error(target.name + ": PlayCanvas did not start: " + JSON.stringify(boot));
     await page.waitForFunction(() => {
       const el = document.querySelector("#loading");
+      const diagnostics = window.__akwantuoTestHooks?.getWorldVisualDiagnostics?.();
+      // The roadside Osu spawn and its shop row are in chunk 2:-3. Require the
+      // actual storefronts and a drained chunk queue before capturing the scene.
       return !!el && el.classList.contains("done") &&
-        Number(document.documentElement.dataset.akwantuoLoadedRoadChunks ?? 0) > 0;
-    }, null, { timeout: 45000 });
-    await page.waitForTimeout(350);
+        !!diagnostics?.osuProvisionShop && !!diagnostics?.osuPharmacyShop &&
+        diagnostics.loadedChunkKeys.includes("2:-3") && diagnostics.pendingChunks === 0;
+    }, null, { timeout: 60000 });
+    const spawnReview = await page.evaluate(() => {
+      const state = window.__akwantuoTestHooks?.getVehicleState();
+      const diagnostics = window.__akwantuoTestHooks?.getWorldVisualDiagnostics?.();
+      if (!state || !diagnostics) return null;
+      const ax = 1450, az = -1350, bx = 1850, bz = -1650;
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((state.playerX - ax) * dx + (state.playerZ - az) * dz) / (dx * dx + dz * dz)));
+      const nearestX = ax + t * dx, nearestZ = az + t * dz;
+      return {
+        playerX: state.playerX, playerZ: state.playerZ,
+        roadShoulderDistance: Math.hypot(state.playerX - nearestX, state.playerZ - nearestZ),
+        taxiDistance: Math.hypot(state.playerX - state.vehicleX, state.playerZ - state.vehicleZ),
+        diagnostics
+      };
+    });
+    if (!spawnReview || spawnReview.roadShoulderDistance < 8 || spawnReview.roadShoulderDistance > 35 ||
+        spawnReview.taxiDistance > 6 || !spawnReview.diagnostics.osuProvisionShop || !spawnReview.diagnostics.osuPharmacyShop) {
+      throw new Error(target.name + ": Osu roadside spawn/frontage verification failed: " + JSON.stringify(spawnReview));
+    }
+    await page.waitForFunction(() => {
+      const data = document.documentElement.dataset;
+      return Number(data.akwantuoStreetLights ?? 0) > 0 &&
+        Number(data.akwantuoTrafficVehicles ?? 0) >= 8 &&
+        Number(data.akwantuoPedestrians ?? 0) >= 6 &&
+        Number(data.akwantuoTrafficSignals ?? 0) >= 6;
+    }, null, { timeout: 20000 });
+    const worldSystems = await page.evaluate(() => ({
+      streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
+      trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
+      pedestrians: Number(document.documentElement.dataset.akwantuoPedestrians ?? 0),
+      trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0)
+    }));
+    if (worldSystems.streetLights < 1 || worldSystems.trafficVehicles < 8 || worldSystems.pedestrians < 6 || worldSystems.trafficSignals < 6) {
+      throw new Error(target.name + ": streamed world systems are incomplete: " + JSON.stringify(worldSystems));
+    }
+    // Wait until the car visual has either loaded or definitively fallen back so
+    // desktop and mobile spawn captures do not show a half-loaded vehicle.
+    await page.waitForFunction(() => ["taxi-3d", "fallback"].includes(
+      document.documentElement.dataset.akwantuoVehicleModel ?? ""
+    ), null, { timeout: 30000 });
+    // Preserve the actual initial Osu spawn view before later test repositioning.
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-osu-spawn.png", fullPage: false });
 
     const inspect = () => page.evaluate(() => {
       const canvas = document.querySelector("#minimap");
@@ -65,13 +111,41 @@ try {
       throw new Error(target.name + ": minimap size/visibility/placement failed: " + JSON.stringify(initial));
     }
 
+    const mapToggle = page.locator("#map-toggle");
+    if (await mapToggle.count() !== 1) throw new Error(target.name + ": 3D map toggle is missing");
+    await mapToggle.click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "3d");
+    const mapMode = await page.evaluate(() => ({
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed"),
+      label: document.querySelector("#map-toggle")?.textContent,
+      minimapDisplay: getComputedStyle(document.querySelector("#minimap")).display,
+      controlsDisplay: getComputedStyle(document.querySelector(".touch-ui")).display,
+      mapClass: document.querySelector("#game")?.classList.contains("map-view-active")
+    }));
+    if (mapMode.pressed !== "true" || !mapMode.label?.includes("RETURN") ||
+        mapMode.minimapDisplay !== "none" || mapMode.controlsDisplay !== "none" || !mapMode.mapClass) {
+      throw new Error(target.name + ": 3D map mode did not enter cleanly: " + JSON.stringify(mapMode));
+    }
+    await mapToggle.click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "game");
+    const restored = await page.evaluate(() => ({
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed"),
+      minimapDisplay: getComputedStyle(document.querySelector("#minimap")).display,
+      controlsDisplay: getComputedStyle(document.querySelector(".touch-ui")).display
+    }));
+    if (restored.pressed !== "false" || restored.minimapDisplay === "none" || restored.controlsDisplay === "none") {
+      throw new Error(target.name + ": returning from 3D map did not restore game HUD: " + JSON.stringify(restored));
+    }
+
     const pixelSnapshot = () => page.evaluate(() => {
       const canvas = document.querySelector("#minimap");
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return "";
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let hash = 2166136261;
-      for (let i = 0; i < data.length; i += 7) hash = Math.imul(hash ^ data[i], 16777619);
+      // Hash every channel: sparse sampling can miss the small heading pip
+      // moving around the rim on high-DPI mobile canvases.
+      for (let i = 0; i < data.length; i++) hash = Math.imul(hash ^ data[i], 16777619);
       return String(hash >>> 0);
     });
     const beforeCamera = await pixelSnapshot();

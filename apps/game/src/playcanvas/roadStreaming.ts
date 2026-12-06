@@ -1,11 +1,31 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS, isUnresolvedRoadCrossingPoint } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
-import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
+import { GREATER_ACCRA_LOCAL_STREETS, getGreaterAccraLocalStreetNetworkAudit } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
+
+/** Return route-relative dash positions that belong to one streamed segment. */
+export function getArterialRoadMarkDistances(
+  segmentStartDistance: number,
+  segmentLength: number,
+  spacing = 34,
+  phase = 12
+): number[] {
+  if (![segmentStartDistance, segmentLength, spacing, phase].every(Number.isFinite) ||
+      segmentStartDistance < 0 || segmentLength < 0 || spacing <= 0 || phase < 0) {
+    throw new Error("Invalid arterial road-marking distance configuration");
+  }
+  const first = phase + Math.ceil((segmentStartDistance - phase) / spacing) * spacing;
+  const marks: number[] = [];
+  for (let routeDistance = first; routeDistance < segmentStartDistance + segmentLength; routeDistance += spacing) {
+    const localDistance = routeDistance - segmentStartDistance;
+    if (localDistance >= 0) marks.push(localDistance);
+  }
+  return marks;
+}
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -16,28 +36,6 @@ function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   material.update();
   return material;
 }
-
-function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
-  if (points.length < 3) return [...points];
-  const result: RoadPoint[] = [points[0]];
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(4, Math.ceil(span / 100));
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps, t2 = t * t, t3 = t2 * t;
-      result.push({
-        x: 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
-        z: 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3)
-      });
-    }
-  }
-  return result;
-}
-
 
 /** Split authored polylines into short pieces so midpoint ownership cannot
  * leave long rail, coast or local-street meshes stranded in an unloaded chunk. */
@@ -69,7 +67,8 @@ function roadWidth(roadId: string): number {
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
   setRoadWetness(wetness: number): void;
-  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[] };
+  setNightLevel(night: number): void;
+  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[]; streetLights: number };
   dispose(): void;
 };
 
@@ -79,18 +78,31 @@ export type RoadStreaming = {
  * on mobile instead of allowing two independent queues to spike a frame.
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
-  if (!isGreaterAccraLocalStreetNetworkValid()) {
-    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
+  const streetAudit = getGreaterAccraLocalStreetNetworkAudit();
+  const failedStreetChecks = Object.entries(streetAudit)
+    .filter(([name, valid]) => typeof valid === "boolean" && !valid)
+    .map(([name]) => name);
+  if (failedStreetChecks.length > 0) {
+    const endpointDetails = [
+      ...(streetAudit.invalidTermini ?? []),
+      ...(streetAudit.unaccountedEndpoints ?? [])
+    ];
+    throw new Error("Cannot stream an invalid Greater Accra local-street network: " +
+      failedStreetChecks.join(", ") +
+      (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 3000) : ""));
   }
-  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const asphalt = makeMaterial(0.15, 0.16, 0.17);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
+  const streetlightEntities = new Set<Entity>();
+  let nightLevel = 0;
+  let appliedNightLevel = -1;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.15 * (1 - amount * 0.14), 0.16 * (1 - amount * 0.14), 0.17 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     // PlayCanvas gloss is normalized 0–1; rain increases reflectivity smoothly.
     asphalt.gloss = 0.14 + amount * 0.58;
@@ -105,10 +117,45 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
-  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
+  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number; markingOffset: number }>>();
+  // A junction pad is valid only where two separately authored roads share
+  // an endpoint. Intermediate shape points are bends, not intersections.
+  const junctionCandidates = new Map<string, { point: RoadPoint; width: number; roads: Set<string> }>();
+  const authoredRoadLines: Array<{ id: string; points: readonly RoadPoint[]; width: number }> = [];
+  const registerJunctionEndpoint = (roadId: string, point: RoadPoint, width: number) => {
+    const coordinateKey = `${Math.round(point.x * 10) / 10}:${Math.round(point.z * 10) / 10}`;
+    const candidate = junctionCandidates.get(coordinateKey) ?? { point, width, roads: new Set<string>() };
+    candidate.width = Math.max(candidate.width, width);
+    candidate.roads.add(roadId);
+    junctionCandidates.set(coordinateKey, candidate);
+  };
+  const junctionsByChunk = new Map<string, Array<RoadPoint & { width: number }>>();
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
+  };
+  type StreetlightPlacement = RoadPoint & { yaw: number; side: number };
+  const streetlightsByChunk = new Map<string, StreetlightPlacement[]>();
+  const indexStreetlights = (points: readonly RoadPoint[], spacing = 112) => {
+    if (points.length < 2) return;
+    let travelled = 0;
+    let nextPlacement = spacing / 2;
+    let placementIndex = 0;
+    for (let index = 0; index < points.length - 1; index++) {
+      const a = points[index], b = points[index + 1];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      while (nextPlacement <= travelled + length) {
+        const t = (nextPlacement - travelled) / length;
+        const point = { x: a.x + dx * t, z: a.z + dz * t };
+        const placement = { ...point, yaw: Math.atan2(dx, dz) * 180 / Math.PI, side: placementIndex % 2 === 0 ? 1 : -1 };
+        addToBucket(streetlightsByChunk, chunkKey(point.x, point.z), placement);
+        placementIndex++;
+        nextPlacement += spacing;
+      }
+      travelled += length;
+    }
   };
   const midpoint = (a: RoadPoint, b: RoadPoint): RoadPoint => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
 
@@ -139,10 +186,19 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-    const points = subdividePolyline(street.points);
+    indexStreetlights(street.points);
+    authoredRoadLines.push({ id: street.name, points: street.points, width: street.width });
+    registerJunctionEndpoint(street.name, street.points[0], street.width);
+    registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
+    const points = subdividePolyline(street.points, 55);
+    let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1], mid = midpoint(a, b);
-      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b, name: street.name, width: street.width });
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), {
+        a, b, name: street.name, width: street.width, markingOffset: routeDistance
+      });
+      routeDistance += length;
     }
   }
 
@@ -151,22 +207,82 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   // every chunk load while preserving the same half-open midpoint ownership.
   type ArterialSegment = {
     roadSegmentId: string; motorway: boolean; width: number;
-    a: RoadPoint; b: RoadPoint;
+    a: RoadPoint; b: RoadPoint; markingOffset: number;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
   for (const path of GREATER_ACCRA_ROAD_PATHS) {
     if (!path.playableInFirstRelease) continue;
     const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
     const width = roadWidth(path.roadSegmentId);
-    const points = smoothRoadCentreline(path.points);
+    authoredRoadLines.push({ id: path.roadSegmentId, points: path.points, width });
+    registerJunctionEndpoint(path.roadSegmentId, path.points[0], width);
+    registerJunctionEndpoint(path.roadSegmentId, path.points[path.points.length - 1], width);
+    // Keep authored alignments deterministic. The former Catmull-Rom smoothing
+    // pulled long road bends away from their junctions and could make parallel
+    // carriageways drift across local streets. Short straight chords preserve
+    // the road graph while keeping each streamed mesh piece manageable.
+    const points = subdividePolyline(path.points, 55);
+    if (!motorway) indexStreetlights(path.points);
+    let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = chunkKey(x, z);
-      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
+      const segmentLength = Math.hypot(b.x - a.x, b.z - a.z);
+      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b, markingOffset: routeDistance };
+      routeDistance += segmentLength;
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
+  }
+
+  // Detect authored centreline crossings as well as shared endpoints.
+  // This closes junctions where a neighbourhood street meets the middle of
+  // an arterial, without adding pads at ordinary bends.
+  const cross2d = (ax: number, az: number, bx: number, bz: number) => ax * bz - az * bx;
+  for (let first = 0; first < authoredRoadLines.length; first++) {
+    const roadA = authoredRoadLines[first];
+    for (let second = first + 1; second < authoredRoadLines.length; second++) {
+      const roadB = authoredRoadLines[second];
+      if (roadA.id === roadB.id) continue;
+      for (let ai = 0; ai < roadA.points.length - 1; ai++) {
+        const a = roadA.points[ai], b = roadA.points[ai + 1];
+        const rx = b.x - a.x, rz = b.z - a.z;
+        for (let bi = 0; bi < roadB.points.length - 1; bi++) {
+          const c = roadB.points[bi], d = roadB.points[bi + 1];
+          const sx = d.x - c.x, sz = d.z - c.z;
+          const denominator = cross2d(rx, rz, sx, sz);
+          if (Math.abs(denominator) < 0.001) continue;
+          const qx = c.x - a.x, qz = c.z - a.z;
+          const t = cross2d(qx, qz, sx, sz) / denominator;
+          const u = cross2d(qx, qz, rx, rz) / denominator;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const point = { x: a.x + rx * t, z: a.z + rz * t };
+          registerJunctionEndpoint(roadA.id, point, roadA.width);
+          registerJunctionEndpoint(roadB.id, point, roadB.width);
+        }
+      }
+    }
+  }
+
+  for (const candidate of junctionCandidates.values()) {
+    if (candidate.roads.size < 2) continue;
+    // Never turn a known unresolved crossing into a flat asphalt junction.
+    // This explicit map-data guard remains in place even if road classes or
+    // endpoint registration change in a later road-network rewrite.
+    const unresolvedCrossing = isUnresolvedRoadCrossingPoint(candidate.point);
+    if (unresolvedCrossing) continue;
+    // Divided N1/N4/N6 corridors need ramps and channelised junction geometry.
+    // A circular asphalt patch would incorrectly cover their planted median
+    // and suggest an at-grade crossing, so leave those junctions unpatched
+    // until their interchange geometry is authored explicitly.
+    const touchesDividedHighway = [...candidate.roads].some((roadId) =>
+      /^(n1|n4|n6)-/.test(roadId)
+    );
+    if (touchesDividedHighway) continue;
+    addToBucket(junctionsByChunk, chunkKey(candidate.point.x, candidate.point.z), {
+      ...candidate.point, width: candidate.width
+    });
   }
 
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
@@ -189,16 +305,50 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const addBox = (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
-        material: StandardMaterial, yaw: number, castShadows = false
+        material: StandardMaterial, yaw: number, castShadows = false, receiveShadows = true
       ) => {
         const entity = new Entity(name);
         entity.addComponent("render", {
-          type: "box", material, castShadows, receiveShadows: true
+          type: "box", material, castShadows, receiveShadows
         });
         entity.setPosition(x, y, z);
         entity.setLocalScale(sx, sy, sz);
         entity.setEulerAngles(0, yaw, 0);
         root.addChild(entity);
+      };
+
+      const addJunctionPad = (name: string, x: number, z: number, diameter: number) => {
+        // A shallow asphalt disc closes the wedge-shaped gaps where two road
+        // chords meet. Pads are authored only at real polyline vertices, not
+        // at every subdivision point, so the road surface stays uncluttered.
+        const pad = new Entity(name + " road junction");
+        pad.addComponent("render", { type: "cylinder", material: asphalt, castShadows: false, receiveShadows: false });
+        pad.setPosition(x, 0.125, z);
+        pad.setLocalScale(diameter, 0.16, diameter);
+        root.addChild(pad);
+      };
+      const addStreetlight = (x: number, z: number, yaw: number, side: number) => {
+        // Ghanaian urban streetlight: tapered-looking steel mast, short outreach
+        // arm and a warm LED head. Actual point-light output follows the day cycle.
+        const radians = yaw * Math.PI / 180;
+        const nx = Math.cos(radians) * side;
+        const nz = -Math.sin(radians) * side;
+        const px = x + nx * 5.2;
+        const pz = z + nz * 5.2;
+        addBox("Streetlight steel pole", px, 3.35, pz, 0.16, 6.7, 0.16, concrete, yaw);
+        addBox("Streetlight outreach arm", px - nx * 1.15, 6.55, pz - nz * 1.15, 2.5, 0.12, 0.14, concrete, yaw + side * 90);
+        const lamp = new Entity("Warm LED streetlight");
+        lamp.addComponent("light", {
+          type: "omni",
+          color: new Color(1, 0.78, 0.48),
+          intensity: 0,
+          range: 62,
+          castShadows: false
+        });
+        lamp.setPosition(px - nx * 2.15, 6.35, pz - nz * 2.15);
+        root.addChild(lamp);
+        streetlightEntities.add(lamp);
+        if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
       };
 
       try {
@@ -222,7 +372,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
-        for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
+        const arterialSegments = arterialSegmentsByChunk.get(key) ?? [];
+        for (const segment of arterialSegments) {
             const { roadSegmentId, motorway, width, a, b } = segment;
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
@@ -234,18 +385,19 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw, false, false);
+              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw, false, false);
               addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
                 const edgeOffset = offset + carriageWidth / 2 - 0.35;
                 addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              for (let mark = 12; mark < length - 4; mark += 34) {
-                const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw, false, false);
+              for (const localDistance of getArterialRoadMarkDistances(segment.markingOffset, length)) {
+                const t = localDistance / length;
+                addBox(roadSegmentId + " broken yellow centre marking",
+                  a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
@@ -258,6 +410,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
+        }
+
+        for (const light of streetlightsByChunk.get(key) ?? []) {
+          addStreetlight(light.x, light.z, light.yaw, light.side);
+        }
+
+        for (const point of junctionsByChunk.get(key) ?? []) {
+          addJunctionPad("Arterial", point.x, point.z, point.width * 1.12);
         }
 
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
@@ -289,16 +449,30 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
 
         // Neighbourhood streets, market connectors and residential access roads.
-        for (const street of localStreetSegmentsByChunk.get(key) ?? []) {
+        const localSegments = localStreetSegmentsByChunk.get(key) ?? [];
+        for (const street of localSegments) {
           const { a, b, name, width } = street;
           const dx = b.x - a.x, dz = b.z - a.z;
           const length = Math.hypot(dx, dz);
           if (length < 2) continue;
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
-          if (width >= 12) {
+          const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(name);
+          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw, false, false);
+          // Residential width alone does not justify lane paint: only named
+          // market and collector streets receive broken centre lines. Keep dash
+          // phase continuous across streamed pieces.
+          if (markedCollector) {
+            const dashSpacing = 30;
+            const firstDash = Math.ceil((street.markingOffset + 5) / dashSpacing) * dashSpacing;
+            for (let dash = firstDash; dash < street.markingOffset + length - 2; dash += dashSpacing) {
+              const localDistance = dash - street.markingOffset;
+              const t = localDistance / length;
+              addBox(name + " broken yellow centre marking",
+                a.x + dx * t, 0.12, a.z + dz * t, 0.16, 0.025, 6, yellow, yaw);
+            }
+          }
+          if (markedCollector) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
@@ -315,12 +489,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             }
           }
         }
+
       } catch (error) {
         root.destroy();
         throw error;
       }
 
-      return { dispose() { root.destroy(); } };
+      return { dispose() { for (const lamp of streetlightEntities) { if (lamp.parent === root) streetlightEntities.delete(lamp); } root.destroy(); } };
     }
   });
 
@@ -331,17 +506,29 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);
     },
+    setNightLevel(night) {
+      if (disposed) return;
+      nightLevel = Math.max(0, Math.min(1, Number.isFinite(night) ? night : 0));
+      // Avoid touching every dynamic point light on every render frame.
+      if (Math.abs(nightLevel - appliedNightLevel) < 0.025) return;
+      appliedNightLevel = nightLevel;
+      for (const lamp of streetlightEntities) {
+        if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
+      }
+    },
     getDebugState() {
       return {
         loadedChunks: manager.getLoadedChunkKeys().length,
         pendingChunks: manager.getPendingChunkKeys().length,
-        loadedChunkKeys: manager.getLoadedChunkKeys()
+        loadedChunkKeys: manager.getLoadedChunkKeys(),
+        streetLights: streetlightEntities.size
       };
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       manager.dispose();
+      streetlightEntities.clear();
       asphalt.destroy();
       yellow.destroy();
       white.destroy();

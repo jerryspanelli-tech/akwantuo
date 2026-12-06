@@ -101,6 +101,7 @@ export const ROAD_CROSS_SECTION_PROFILES: readonly RoadCrossSectionProfile[] = [
 /** Initial profile assignments; exact widths and local variations are refined with map geometry. */
 export const GREATER_ACCRA_ROAD_DESIGNS: readonly RoadSegmentDesign[] = [
   { roadSegmentId: "n1-west-approach", crossSectionProfileId: "urban-expressway", status: "planned" },
+  { roadSegmentId: "n1-achimota-connector", crossSectionProfileId: "urban-expressway", status: "planned" },
   { roadSegmentId: "n1-central-approach", crossSectionProfileId: "urban-expressway", status: "planned" },
   { roadSegmentId: "n1-tema-corridor", crossSectionProfileId: "urban-expressway", status: "planned" },
   { roadSegmentId: "n6-achimota-ofankor", crossSectionProfileId: "urban-expressway", status: "planned" },

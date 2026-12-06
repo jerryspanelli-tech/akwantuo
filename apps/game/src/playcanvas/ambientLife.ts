@@ -20,9 +20,11 @@ type TrafficUnit = {
   progress: number;
   speed: number;
   lane: number;
+  signalStop?: Point;
+  signalOffset: number;
 };
 
-export function createAmbientLife(app: AppBase): (container: any) => void {
+export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0): (container: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.12, 0.27, 0.31),
@@ -33,6 +35,9 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     white: makeMaterial(0.82, 0.83, 0.79),
     blue: makeMaterial(0.12, 0.28, 0.48),
     red: makeMaterial(0.58, 0.15, 0.12),
+    signalRed: makeMaterial(0.95, 0.035, 0.025),
+    signalAmber: makeMaterial(1, 0.58, 0.035),
+    signalGreen: makeMaterial(0.06, 0.82, 0.18),
     silver: makeMaterial(0.48, 0.52, 0.53),
     skin1: makeMaterial(0.31, 0.17, 0.1),
     skin2: makeMaterial(0.43, 0.25, 0.16),
@@ -47,11 +52,38 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     kente: makeMaterial(0.82, 0.57, 0.12)
   };
 
+  const headlightMaterial = makeMaterial(0.98, 0.94, 0.76);
+  headlightMaterial.emissive = new Color(0.92, 0.78, 0.48);
+  headlightMaterial.update();
+  const headlightLights: Entity[] = [];
+  let appliedHeadlightLevel = -1;
+  const attachVehicleHeadlights = (root: Entity): void => {
+    // A pair of visible warm-white lenses plus one forward-facing beam per car.
+    for (const side of [-1, 1]) {
+      part(root, root.name + " headlamp lens", "box", headlightMaterial,
+        [side * 0.58, 1.02, 1.94], [0.34, 0.17, 0.07]);
+    }
+    const beam = new Entity(root.name + " forward headlight beam");
+    beam.addComponent("light", {
+      type: "spot",
+      color: new Color(1, 0.88, 0.68),
+      intensity: 0,
+      range: 58,
+      innerConeAngle: 22,
+      outerConeAngle: 48,
+      castShadows: false
+    });
+    beam.setLocalPosition(0, 1.08, 1.82);
+    // PlayCanvas spotlights point down local -Z; rotate to the vehicle's +Z front.
+    beam.setLocalEulerAngles(0, 180, 0);
+    root.addChild(beam);
+    headlightLights.push(beam);
+  };
   function makeMaterial(r: number, g: number, b: number): StandardMaterial {
     const material = new StandardMaterial();
     material.diffuse = new Color(r, g, b);
     material.specular = new Color(0.08, 0.08, 0.08);
-    material.gloss = 18;
+    material.gloss = 0.18;
     material.update();
     return material;
   }
@@ -83,25 +115,50 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return root;
   }
 
-  const coastRoad: Point[] = [
-    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 }, { x: 1450, z: -1350 },
-    { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }, { x: 1450, z: -1350 },
-    { x: 1450, z: -1050 }, { x: 1450, z: -700 }
+  // Traffic follows the authored playable road corridors in the compressed
+  // Greater Accra game coordinate system. Each loop includes a return leg so
+  // vehicles remain on the road network instead of wandering off-map.
+  const n1Road: Point[] = [
+    { x: -6100, z: -700 }, { x: -4700, z: -500 }, { x: -3550, z: -350 },
+    { x: -2850, z: -250 }, { x: -1900, z: 0 }, { x: -1050, z: 250 },
+    { x: -450, z: 450 }, { x: 1600, z: 250 }, { x: 3650, z: 50 },
+    { x: 5900, z: -250 }, { x: 7600, z: -550 }, { x: 9000, z: -750 },
+    { x: 7600, z: -550 }, { x: 5900, z: -250 }, { x: 3650, z: 50 },
+    { x: 1600, z: 250 }, { x: -450, z: 450 }, { x: -1050, z: 250 },
+    { x: -1900, z: 0 }, { x: -2850, z: -250 }, { x: -3550, z: -350 },
+    { x: -4700, z: -500 }
   ];
-  const beachRoad: Point[] = [
-    { x: 1450, z: -1350 }, { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }
+  const n4Road: Point[] = [
+    { x: 3650, z: 1750 }, { x: 4150, z: 1800 }, { x: 4600, z: 1775 },
+    { x: 5000, z: 1750 }, { x: 5550, z: 1550 }, { x: 6100, z: 1250 },
+    { x: 6550, z: 950 }, { x: 6100, z: 1250 }, { x: 5550, z: 1550 },
+    { x: 5000, z: 1750 }, { x: 4600, z: 1775 }, { x: 4150, z: 1800 }
   ];
-  const spawnRoad: Point[] = [
-    { x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 },
-    { x: 1450, z: -1350 }, { x: 1450, z: -1450 }, { x: 1180, z: -1450 }
+  const n6Road: Point[] = [
+    { x: -1750, z: 2100 }, { x: -1900, z: 2750 }, { x: -2050, z: 3400 },
+    { x: -2150, z: 3950 }, { x: -2050, z: 3400 }, { x: -1900, z: 2750 }
+  ];
+  const spintexRoad: Point[] = [
+    { x: 3650, z: 1750 }, { x: 4150, z: 1050 }, { x: 4750, z: 100 },
+    { x: 5600, z: -1150 }, { x: 6800, z: -1000 }, { x: 7900, z: -900 },
+    { x: 9000, z: -750 }, { x: 7900, z: -900 }, { x: 6800, z: -1000 },
+    { x: 5600, z: -1150 }, { x: 4750, z: 100 }, { x: 4150, z: 1050 }
+  ];
+  const centralRoad: Point[] = [
+    { x: -450, z: 450 }, { x: 150, z: 200 }, { x: 750, z: -50 },
+    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 },
+    { x: 1450, z: -1350 }, { x: 1450, z: -1050 }, { x: 1450, z: -700 },
+    { x: 1250, z: -350 }, { x: 750, z: -50 }, { x: 150, z: 200 }
   ];
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.15, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.38, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 1, progress: 0.2, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.62, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2, signalStop: { x: -520, z: 427 }, signalOffset: 0 },
+    { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3, signalStop: { x: -550, z: 483 }, signalOffset: 0 },
+    { root: createVehicle("N4 private saloon", materials.silver, 1.9, 4.2, 1.4), route: n4Road, segment: 1, progress: 0.2, speed: 9.2, lane: -2.2, signalStop: { x: 4920, z: 1740 }, signalOffset: 20 },
+    { root: createVehicle("Spintex delivery pickup", materials.blue, 2, 4.8, 1.65), route: spintexRoad, segment: 2, progress: 0.62, speed: 8.1, lane: -2.2, signalStop: { x: 5530, z: -1040 }, signalOffset: 8 },
+    { root: createVehicle("Achimota Ofankor taxi", materials.taxi, 1.9, 4.1, 1.45), route: n6Road, segment: 0, progress: 0.55, speed: 8.8, lane: -2.1, signalStop: { x: -2120, z: 3820 }, signalOffset: 12 },
+    { root: createVehicle("Madina Adenta trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n4Road.slice().reverse(), segment: 4, progress: 0.3, speed: 7.2, lane: 2.25, signalStop: { x: 5080, z: 1760 }, signalOffset: 20 },
+    { root: createVehicle("Circle to Osu saloon", materials.silver, 1.9, 4.2, 1.4), route: centralRoad, segment: 1, progress: 0.7, speed: 7.8, lane: -2.15, signalStop: { x: 1190, z: -320 }, signalOffset: 24 },
+    { root: createVehicle("Tema corridor pickup", materials.red, 2, 4.8, 1.65), route: spintexRoad.slice().reverse(), segment: 6, progress: 0.15, speed: 8.4, lane: 2.2, signalStop: { x: 5650, z: -1100 }, signalOffset: 8 }
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -110,19 +167,25 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
         console.warn("[AKWANTUO] Traffic GLB could not be loaded; keeping fallback vehicle", url, error);
+        attachVehicleHeadlights(unit.root);
         return;
       }
       try {
         const container = asset.resource as any;
-        if (!Array.isArray(container.renders) || container.renders.length === 0) return;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          attachVehicleHeadlights(unit.root);
+          return;
+        }
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
         model.setLocalScale(scale[0], scale[1], scale[2]);
         app.root.addChild(model);
         unit.root.destroy();
         unit.root = model;
+        attachVehicleHeadlights(model);
       } catch (modelError) {
         console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
+        attachVehicleHeadlights(unit.root);
       }
     });
   };
@@ -130,6 +193,8 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   replaceTrafficWithGlb(traffic[1], "https://tevy.dev/models/kei-van/v1/lod2.glb", [1.45, 1.04, 1.53]);
   replaceTrafficWithGlb(traffic[2], "https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.09, 0.81, 0.87]);
   replaceTrafficWithGlb(traffic[3], "https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.91, 0.91, 0.91]);
+  // The remaining traffic units keep the lightweight procedural vehicle models.
+  for (const unit of traffic.slice(4)) attachVehicleHeadlights(unit.root);
 
   function createWalker(name: string, position: Point, route: Point[], speed: number, skin: StandardMaterial, shirt: StandardMaterial, lower: StandardMaterial, phase: number): Walker {
     const root = new Entity(name);
@@ -150,6 +215,30 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     app.root.addChild(root);
     return { root, route, segment: 0, progress: 0, speed, leftLeg, rightLeg, leftArm, rightArm, phase };
   }
+
+  type SignalVisual = { red: Entity; amber: Entity; green: Entity; offset: number };
+  const signals: SignalVisual[] = [];
+  const createSignal = (name: string, x: number, z: number, offset: number) => {
+    const root = new Entity(name + " traffic signal");
+    app.root.addChild(root);
+    part(root, name + " signal mast", "box", materials.black, [0, 4.2, 0], [0.18, 8.4, 0.18]);
+    part(root, name + " signal head", "box", materials.black, [0, 7.8, 0.25], [0.8, 1.9, 0.55]);
+    const red = part(root, name + " red lamp", "sphere", materials.signalRed, [0, 8.35, 0.55], [0.34, 0.34, 0.18]);
+    const amber = part(root, name + " amber lamp", "sphere", materials.signalAmber, [0, 7.8, 0.55], [0.34, 0.34, 0.18]);
+    const green = part(root, name + " green lamp", "sphere", materials.signalGreen, [0, 7.25, 0.55], [0.34, 0.34, 0.18]);
+    root.setPosition(x, 0, z);
+    signals.push({ red, amber, green, offset });
+  };
+  createSignal("Circle", -450, 450, 0);
+  createSignal("37 Ridge", 1250, -350, 24);
+  createSignal("Tetteh Quarshie", 3650, 1750, 4);
+  createSignal("Madina", 5000, 1750, 20);
+  createSignal("Spintex", 5600, -1150, 8);
+  createSignal("Ofankor", -2150, 3950, 12);
+  createSignal("Osu", 1450, -1350, 30);
+  document.documentElement.dataset.akwantuoTrafficSignals = String(signals.length);
+  document.documentElement.dataset.akwantuoTrafficVehicles = String(traffic.length);
+  document.documentElement.dataset.akwantuoPedestrians = "6";
 
   const walkers: Walker[] = [
     createWalker("Osu pedestrian 01", { x: 1020, z: -1432 }, [{ x: 1020, z: -1432 }, { x: 1330, z: -1432 }, { x: 1020, z: -1432 }], 0.78, materials.skin1, materials.shirt1, materials.trousers, 0.2),
@@ -208,16 +297,43 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
 
   // Update only the small ambient population; static streets and buildings never move.
   let clock = 0;
+  let diagnosticsElapsed = 0;
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
+    const headlightLevel = Math.max(0, Math.min(1, getNightLevel()));
+    if (Math.abs(headlightLevel - appliedHeadlightLevel) >= 0.025) {
+      appliedHeadlightLevel = headlightLevel;
+      for (const beam of headlightLights) {
+        if (beam.light) beam.light.intensity = headlightLevel * 8.5;
+      }
+    }
+    for (const signal of signals) {
+      const phase = (clock + signal.offset) % 32;
+      signal.red.enabled = phase >= 18;
+      signal.amber.enabled = phase >= 14 && phase < 18;
+      signal.green.enabled = phase < 14;
+    }
     for (const unit of traffic) {
       const a = unit.route[unit.segment];
       const b = unit.route[(unit.segment + 1) % unit.route.length];
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const length = Math.max(1, Math.hypot(dx, dz));
-      unit.progress += (unit.speed * step) / length;
+      const currentX = a.x + dx * unit.progress + (dz / length) * unit.lane;
+      const currentZ = a.z + dz * unit.progress + (-dx / length) * unit.lane;
+      let trafficSpeed = unit.speed;
+      if (unit.signalStop) {
+        const ahead = (unit.signalStop.x - currentX) * (dx / length) +
+          (unit.signalStop.z - currentZ) * (dz / length);
+        const crossTrack = Math.abs((unit.signalStop.x - currentX) * (-dz / length) +
+          (unit.signalStop.z - currentZ) * (dx / length));
+        const signalPhase = (clock + unit.signalOffset) % 32;
+        if (ahead >= 0 && ahead < 42 && crossTrack < 8 && signalPhase >= 14) {
+          trafficSpeed = Math.min(trafficSpeed, Math.max(0, (ahead - 7) * 0.72));
+        }
+      }
+      unit.progress += (trafficSpeed * step) / length;
       if (unit.progress >= 1) {
         unit.progress -= 1;
         unit.segment = (unit.segment + 1) % unit.route.length;
@@ -227,6 +343,26 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
       const laneZ = (-dx / length) * unit.lane;
       unit.root.setPosition(a.x + dx * t + laneX, 0, a.z + dz * t + laneZ);
       unit.root.setEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
+    }
+    diagnosticsElapsed += step;
+    if (diagnosticsElapsed >= 0.5) {
+      diagnosticsElapsed = 0;
+      const activeSignals = signals.reduce((state, signal) => {
+        if (signal.green.enabled) state.green += 1;
+        else if (signal.amber.enabled) state.amber += 1;
+        else if (signal.red.enabled) state.red += 1;
+        return state;
+      }, { green: 0, amber: 0, red: 0 });
+      document.documentElement.dataset.akwantuoTrafficSignalStates = JSON.stringify(activeSignals);
+      document.documentElement.dataset.akwantuoVehicleHeadlights = String(headlightLights.length);
+      document.documentElement.dataset.akwantuoHeadlightIntensity = (headlightLevel * 8.5).toFixed(2);
+      document.documentElement.dataset.akwantuoTrafficPositions = JSON.stringify(
+        traffic.map((unit) => ({
+          name: unit.root.name,
+          x: Number(unit.root.getPosition().x.toFixed(2)),
+          z: Number(unit.root.getPosition().z.toFixed(2))
+        }))
+      );
     }
     for (const walker of walkers) {
       const a = walker.route[walker.segment];

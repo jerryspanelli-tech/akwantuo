@@ -13,6 +13,7 @@ import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
+const mapToggleButton = document.querySelector<HTMLButtonElement>("#map-toggle");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -62,7 +63,7 @@ async function boot() {
   const appleTouchDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-  // The external sports-car GLB uses Meshopt-compressed geometry.
+  // The external yellow-taxi GLB uses Meshopt-compressed geometry.
   meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs", numWorkers: coarsePointer ? 1 : 2 });
   basisInitialize({
     glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
@@ -155,15 +156,21 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  document.documentElement.dataset.akwantuoCedarCrestHomes = String(world.districtVisuals.filter(item => item.name.endsWith(" main villa")).length);
+  document.documentElement.dataset.akwantuoCedarCrestRoadPieces = String(world.districtVisuals.filter(item => item.name.startsWith("Cedar Crest") && item.name.endsWith(" asphalt")).length);
+  document.documentElement.dataset.akwantuoCedarCrestVehicleProps = String(world.districtVisuals.filter(item => /^Cedar Crest.*(vehicle|car|npc)/i.test(item.name)).length);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  let currentNightLevel = 0;
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app);
+  const upgradeAmbientPedestrians = createAmbientLife(app, () => currentNightLevel);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
   const player = new Entity("Player");
   player.setPosition(world.spawn.x, 0, world.spawn.z);
+  // Face the initial Osu shop frontage; the camera begins behind the player.
+  player.setEulerAngles(0, 180, 0);
   app.root.addChild(player);
 
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
@@ -264,6 +271,14 @@ async function boot() {
   // Exposure is a Scene setting in PlayCanvas 2.24, not a CameraComponent option.
   app.scene.exposure = 1.05;
   app.root.addChild(camera);
+  let mapViewActive = false;
+  mapToggleButton?.addEventListener("click", () => {
+    mapViewActive = !mapViewActive;
+    document.querySelector<HTMLElement>("#game")?.classList.toggle("map-view-active", mapViewActive);
+    mapToggleButton.setAttribute("aria-pressed", String(mapViewActive));
+    mapToggleButton.textContent = mapViewActive ? "RETURN TO GAME" : "3D MAP";
+    document.documentElement.dataset.akwantuoMapView = mapViewActive ? "3d" : "game";
+  });
   const sun = new Entity("Ghana afternoon sun");
   sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !coarsePointer, shadowDistance: 70, shadowResolution: coarsePointer ? 256 : 1024 });
   sun.setEulerAngles(48, 32, 0);
@@ -324,60 +339,93 @@ async function boot() {
   const timePart = (type: string) => Number(accraTimeParts.find((part) => part.type === type)?.value ?? 0);
   let worldClock = timePart("hour") * 3600 + timePart("minute") * 60 + timePart("second");
 
-  // Drivable sports car. Keep a lightweight fallback until the detailed GLB
+  // Drivable Ghanaian taxi. Keep a lightweight yellow taxi fallback until the detailed GLB
   // is ready, then replace only the visual child; the vehicle controller,
-  // collision footprint, enter/exit and camera remain unchanged.
-  const vehicle = new Entity("AKWANTUO Sports Car");
-  const vehiclePlaceholder = new Entity("Sports car loading fallback");
+  // collision footprint, enter/exit and camera remain shared.
+  const vehicle = new Entity("AKWANTUO Yellow Taxi");
+  const vehiclePlaceholder = new Entity("Taxi loading fallback");
   const vehicleVisualPivot = new Entity("Vehicle suspension and body roll pivot");
   vehicle.addChild(vehiclePlaceholder);
   vehicle.addChild(vehicleVisualPivot);
+  const taxiHeadlampMaterial = new StandardMaterial();
+  taxiHeadlampMaterial.diffuse = new Color(0.98, 0.94, 0.78);
+  taxiHeadlampMaterial.emissive = new Color(0.92, 0.78, 0.48);
+  taxiHeadlampMaterial.update();
+  const taxiHeadlightBeam = new Entity("Player taxi forward headlight beam");
+  taxiHeadlightBeam.addComponent("light", {
+    type: "spot",
+    color: new Color(1, 0.88, 0.68),
+    intensity: 0,
+    range: 66,
+    innerConeAngle: 22,
+    outerConeAngle: 48,
+    castShadows: false
+  });
+  taxiHeadlightBeam.setLocalPosition(0, 1.08, 1.84);
+  taxiHeadlightBeam.setLocalEulerAngles(0, 180, 0);
+  vehicleVisualPivot.addChild(taxiHeadlightBeam);
+  for (const side of [-1, 1]) {
+    const lens = new Entity("Player taxi illuminated headlamp");
+    lens.addComponent("render", { type: "box", material: taxiHeadlampMaterial, castShadows: false, receiveShadows: false });
+    lens.setLocalPosition(side * 0.59, 1.02, 2.08);
+    lens.setLocalScale(0.36, 0.17, 0.08);
+    vehicleVisualPivot.addChild(lens);
+    const fallbackLens = lens.clone();
+    fallbackLens.name = "Fallback taxi illuminated headlamp";
+    fallbackLens.setLocalPosition(side * 0.68, 0.96, 2.2);
+    vehiclePlaceholder.addChild(fallbackLens);
+  }
   let vehicleBodyRoll = 0;
   let vehicleBodyPitch = 0;
-  // Do not show box/cylinder stand-ins: the drivable vehicle visual is the imported sports-car GLB.
+  // A compact yellow sedan silhouette is shown only until the taxi GLB is ready.
   vehiclePlaceholder.enabled = true;
-  const vehicleBody = new Entity("Fallback sports car body");
+  const vehicleBody = new Entity("Fallback taxi body");
   vehicleBody.addComponent("render", { type: "box", material: materials.vehicle, castShadows: true, receiveShadows: true });
-  vehicleBody.setLocalScale(2.06, 0.62, 4.6);
+  vehicleBody.setLocalScale(2.02, 0.72, 4.35);
   vehicleBody.setLocalPosition(0, 0.64, 0);
   vehiclePlaceholder.addChild(vehicleBody);
-  const fallbackCabin = new Entity("Fallback sports car cabin");
+  const fallbackCabin = new Entity("Fallback taxi cabin");
   fallbackCabin.addComponent("render", { type: "box", material: materials.glass });
-  fallbackCabin.setLocalScale(1.55, 0.56, 1.8);
-  fallbackCabin.setLocalPosition(0, 1.17, -0.12);
+  fallbackCabin.setLocalScale(1.68, 0.66, 1.95);
+  fallbackCabin.setLocalPosition(0, 1.23, -0.05);
   vehiclePlaceholder.addChild(fallbackCabin);
   for (const x of [-0.94, 0.94]) for (const z of [-1.48, 1.48]) {
-    const wheel = new Entity("Fallback sports car wheel");
+    const wheel = new Entity("Fallback taxi wheel");
     wheel.addComponent("render", { type: "cylinder", material: materials.tyre, castShadows: true, receiveShadows: true });
     wheel.setLocalScale(0.66, 0.24, 0.66);
     wheel.setLocalEulerAngles(0, 0, 90);
     wheel.setLocalPosition(x, 0.36, z);
     vehiclePlaceholder.addChild(wheel);
   }
+  const fallbackTaxiSign = new Entity("Fallback taxi roof sign");
+  fallbackTaxiSign.addComponent("render", { type: "box", material: materials.roof, castShadows: true, receiveShadows: true });
+  fallbackTaxiSign.setLocalScale(0.62, 0.16, 0.26);
+  fallbackTaxiSign.setLocalPosition(0, 1.66, -0.02);
+  vehiclePlaceholder.addChild(fallbackTaxiSign);
   vehicle.setPosition(world.taxiSpawn.x, 0, world.taxiSpawn.z);
+  vehicle.setEulerAngles(0, 90, 0);
   app.root.addChild(vehicle);
 
-  // CC0 mid-engine supercar, LOD1 (44,632 triangles / about 1.9 MB):
-  // detailed body, glass engine cover, lights, intakes, rims and brake details.
-  // Fit the imported model from its measured bounds so its lowest point
-  // (the tyres) rests just above the road plane instead of hovering or clipping.
-  const sportsCarAssetPromise = new Promise<Asset>((resolve, reject) => {
+  // CC0 yellow taxi, LOD2 (the same optimized taxi asset used by Accra ambient traffic).
+  // Fit it from measured bounds so the tyres rest just above the road plane.
+  const taxiAssetPromise = new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl(
-      "https://tevy.dev/models/supercar/v2/lod1.glb",
+      "https://tevy.dev/models/yellow-taxi/v1/lod2.glb",
       "container",
       (error, asset) => {
-        if (error || !asset?.resource) reject(error ?? new Error("Sports car GLB returned no container resource."));
+        if (error || !asset?.resource) reject(error ?? new Error("Yellow taxi GLB returned no container resource."));
         else resolve(asset);
       }
     );
   });
-  void sportsCarAssetPromise.then((loadedAsset) => {
+  void taxiAssetPromise.then((loadedAsset) => {
     const container = loadedAsset.resource as any;
-    const sportsCar = container.instantiateRenderEntity({ castShadows: true });
-    sportsCar.name = "Detailed pearl-orange mid-engine sports car";
-    sportsCar.enabled = true;
-    vehicleVisualPivot.addChild(sportsCar);
-    sportsCar.syncHierarchy();
+    const taxiModel = container.instantiateRenderEntity({ castShadows: true });
+    taxiModel.name = "Detailed Accra yellow taxi";
+    taxiModel.setLocalScale(0.89, 0.87, 0.81);
+    taxiModel.enabled = true;
+    vehicleVisualPivot.addChild(taxiModel);
+    taxiModel.syncHierarchy();
 
     const meshInstances: any[] = [];
     const collectMeshes = (node: any) => {
@@ -388,10 +436,10 @@ async function boot() {
       }
       for (const child of node.children ?? []) collectMeshes(child);
     };
-    collectMeshes(sportsCar);
+    collectMeshes(taxiModel);
     if (meshInstances.length === 0) {
-      sportsCar.destroy();
-      throw new Error("Sports car GLB contains no visible render meshes.");
+      taxiModel.destroy();
+      throw new Error("Yellow taxi GLB contains no visible render meshes.");
     }
 
     const importedMaterials = [...new Set(meshInstances.map((instance) => instance.material).filter(Boolean))];
@@ -429,7 +477,7 @@ async function boot() {
         clearCoatGloss: material.clearCoatGloss ?? 0
       }));
       document.documentElement.dataset.akwantuoVehicleMaterials = JSON.stringify(materialDiagnostics);
-      console.info("[AKWANTUO] Sports car material diagnostics", materialDiagnostics);
+      console.info("[AKWANTUO] Yellow taxi material diagnostics", materialDiagnostics);
     }
 
     // Mesh AABBs are measured after hierarchy sync. Center the model over the
@@ -449,25 +497,25 @@ async function boot() {
     const vehicleOrigin = vehicle.getPosition();
     // AABBs are world-space because the parent vehicle is already at its
     // spawn coordinates; convert the measured correction back to local space.
-    sportsCar.setLocalPosition(
+    taxiModel.setLocalPosition(
       vehicleOrigin.x - (minX + maxX) * 0.5,
       vehicleOrigin.y - minY + 0.035,
       vehicleOrigin.z - (minZ + maxZ) * 0.5
     );
-    sportsCar.syncHierarchy();
+    taxiModel.syncHierarchy();
     vehiclePlaceholder.enabled = false;
     document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
     document.documentElement.dataset.akwantuoVehicleDimensions =
       [maxX - minX, maxY - minY, maxZ - minZ].map((value) => value.toFixed(2)).join(",");
-    document.documentElement.dataset.akwantuoVehicleModel = "sports-car-3d";
-    console.info("[AKWANTUO] Detailed sports car loaded and grounded", {
+    document.documentElement.dataset.akwantuoVehicleModel = "taxi-3d";
+    console.info("[AKWANTUO] Detailed yellow taxi loaded and grounded", {
       meshCount: meshInstances.length,
       bounds: { width: maxX - minX, height: maxY - minY, length: maxZ - minZ },
       groundClearance: 0.035
     });
   }).catch((error) => {
     document.documentElement.dataset.akwantuoVehicleModel = "fallback";
-    console.error("[AKWANTUO] Sports car GLB failed to load; retaining drivable fallback.", error);
+    console.error("[AKWANTUO] Yellow taxi GLB failed to load; retaining drivable fallback.", error);
   });
 
   const keys = new Set<string>();
@@ -572,7 +620,8 @@ async function boot() {
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
-  let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
+  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = Math.PI / 2;
+  let cameraYaw = 180, cameraPitch = 13, vehicleCameraYawOffset = 0, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
   window.addEventListener("pagehide", () => minimap?.destroy(), { once: true });
@@ -591,6 +640,7 @@ async function boot() {
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
     cameraYaw -= dx * 0.22;
+    if (inVehicle) vehicleCameraYawOffset = cameraYaw - vehicleYaw * 180 / Math.PI;
     cameraPitch = clamp(cameraPitch + dy * 0.12, -2, 30);
     lastX = event.clientX;
     lastY = event.clientY;
@@ -599,6 +649,11 @@ async function boot() {
     document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPitch = cameraPitch.toFixed(2);
     document.documentElement.dataset.akwantuoCameraPointerMove = `${event.pointerId}:${dx.toFixed(1)}:${dy.toFixed(1)}`;
+    // Keep the minimap field-of-view indicator in lockstep with touch/mouse
+    // camera input instead of waiting for the next throttled simulation tick.
+    const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
+    const playerHeading = inVehicle ? vehicleYaw * 180 / Math.PI : player.getEulerAngles().y;
+    minimap?.update({ x: mapFocus.x, z: mapFocus.z, playerYaw: playerHeading, cameraYaw });
   };
   canvas.addEventListener("pointermove", updateCameraDrag);
   window.addEventListener("pointermove", updateCameraDrag);
@@ -619,7 +674,6 @@ async function boot() {
   const vehicleMaxReverseSpeed = 8; // about 29 km/h
   const vehicleEngineAcceleration = 5.2;
   const vehicleBrakeDeceleration = 13.5;
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   const vehicleSpeedDisplay = document.querySelector<HTMLElement>("#vehicle-speed");
   const vehicleGearDisplay = document.querySelector<HTMLElement>("#vehicle-gear");
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
@@ -672,8 +726,8 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
-    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; cameraYaw = player.getEulerAngles().y; vehicleCameraYawOffset = 0; document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2); vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
+    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; cameraYaw = vehicleYaw * 180 / Math.PI; vehicleCameraYawOffset = 0; document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2); vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
@@ -685,12 +739,14 @@ async function boot() {
   });
 
   let elapsed = 0;
+  let simulationTime = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   let diagnosticElapsed = 0;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    simulationTime += step;
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
     diagnosticElapsed += dt;
@@ -700,6 +756,7 @@ async function boot() {
       const activePosition = inVehicle ? vehicle.getPosition() : player.getPosition();
       document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
       document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
+      document.documentElement.dataset.akwantuoStreetLights = String(chunks.streetLights);
       document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
       document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
       document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
@@ -710,6 +767,7 @@ async function boot() {
       document.documentElement.dataset.akwantuoVehicleYaw = vehicleYaw.toFixed(3);
       document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
       document.documentElement.dataset.akwantuoInVehicle = String(inVehicle);
+      document.documentElement.dataset.akwantuoPlayerVehicleHeadlights = taxiHeadlightBeam.light ? "2" : "0";
       document.documentElement.dataset.akwantuoVehicleSpeed = vehicleSpeed.toFixed(2);
       document.documentElement.dataset.akwantuoAccelerating = String(vehicleInput.accelerate);
       document.documentElement.dataset.akwantuoRoadWetness = roadWetness.toFixed(3);
@@ -726,6 +784,9 @@ async function boot() {
     const daylightRaw = clamp((sunElevation + 0.14) / 0.38, 0, 1);
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
+    currentNightLevel = night;
+    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 9.5;
+    roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
@@ -844,6 +905,9 @@ async function boot() {
       const wetGrip = 1 - roadWetness * 0.28;
       const yawRate = steer * speedForSteering * 1.22 * wetGrip * (vehicleSpeed >= 0 ? 1 : -1);
       vehicleYaw += yawRate * step;
+      cameraYaw = vehicleYaw * 180 / Math.PI + vehicleCameraYawOffset;
+      // Publish the follow-camera heading immediately; the broader world diagnostics are throttled.
+      document.documentElement.dataset.akwantuoCameraYaw = cameraYaw.toFixed(2);
       const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
@@ -922,10 +986,21 @@ async function boot() {
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = inVehicle ? 10 : 7.5;
-    const height = inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    if (mapViewActive) {
+      // Elevated oblique view of the live 3D scene: roads, buildings, coastline
+      // and landmarks remain real world geometry and continue streaming nearby.
+      const mapDistance = 190;
+      const mapHeight = 165;
+      camera.setPosition(focus.x - Math.sin(yaw) * mapDistance, focus.y + mapHeight, focus.z - Math.cos(yaw) * mapDistance);
+      camera.lookAt(focus.x, focus.y, focus.z);
+      if (camera.camera) { camera.camera.fov = 48; camera.camera.farClip = 900; }
+    } else {
+      const distance = inVehicle ? 10 : 7.5;
+      const height = inVehicle ? 4.4 : 3.6;
+      camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
+      camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+      if (camera.camera) { camera.camera.fov = 60; camera.camera.farClip = 280; }
+    }
     if (elapsed > 0.10) {
       updateButtons();
       const mapFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
@@ -953,7 +1028,8 @@ async function boot() {
         movePlayerTo: (x: number, z: number) => void;
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
-        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number };
+        getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number; simulationTime: number; playerX: number; playerZ: number; vehicleX: number; vehicleZ: number; canEnter: boolean };
+        getWorldVisualDiagnostics: () => { osuProvisionShop: boolean; osuPharmacyShop: boolean; loadedChunkKeys: string[]; pendingChunks: number };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -963,7 +1039,16 @@ async function boot() {
       },
       getPlayerY: () => player.getPosition().y,
       getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
-      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed })
+      getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime, playerX: player.getPosition().x, playerZ: player.getPosition().z, vehicleX: vehicle.getPosition().x, vehicleZ: vehicle.getPosition().z, canEnter: canEnter() }),
+      getWorldVisualDiagnostics: () => {
+        const chunks = roadStreaming.getDebugState();
+        return {
+          osuProvisionShop: !!app.root.findByName("Osu neighbourhood frontage PROVISIONS shop structure"),
+          osuPharmacyShop: !!app.root.findByName("Osu neighbourhood frontage PHARMACY shop structure"),
+          loadedChunkKeys: chunks.loadedChunkKeys,
+          pendingChunks: chunks.pendingChunks
+        };
+      }
     };
   }
   window.addEventListener("resize", () => app.resizeCanvas());
@@ -980,5 +1065,5 @@ boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
   loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
-  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240);
+  document.documentElement.dataset.akwantuoStartupError = error instanceof Error ? error.message.slice(0, 3000) : String(error).slice(0, 3000);
 });

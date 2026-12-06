@@ -144,7 +144,7 @@ try {
         playerAssetStatus = response.status();
         playerAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
       }
-      if (response.url().includes("/models/supercar/v2/lod1.glb")) vehicleAssetStatus = response.status();
+      if (response.url().includes("/models/yellow-taxi/v1/lod2.glb")) vehicleAssetStatus = response.status();
       if (response.url().includes("meshopt_decoder.mjs") || response.url().toLowerCase().includes("basis")) {
         decoderStatuses.push({ url: response.url(), status: response.status() });
       }
@@ -215,6 +215,15 @@ try {
       vehicleYaw: Number(document.documentElement.dataset.akwantuoVehicleYaw ?? NaN),
       wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
       raining: document.documentElement.dataset.akwantuoWeatherRaining,
+      streetLights: Number(document.documentElement.dataset.akwantuoStreetLights ?? 0),
+      trafficSignals: Number(document.documentElement.dataset.akwantuoTrafficSignals ?? 0),
+      cedarCrestHomes: Number(document.documentElement.dataset.akwantuoCedarCrestHomes ?? 0),
+      cedarCrestRoadPieces: Number(document.documentElement.dataset.akwantuoCedarCrestRoadPieces ?? 0),
+      cedarCrestVehicleProps: Number(document.documentElement.dataset.akwantuoCedarCrestVehicleProps ?? -1),
+      vehicleHeadlights: Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0),
+      instructionPanel: Boolean(document.querySelector(".mission")),
+      playerVehicleHeadlights: Number(document.documentElement.dataset.akwantuoPlayerVehicleHeadlights ?? 0),
+      trafficVehicles: Number(document.documentElement.dataset.akwantuoTrafficVehicles ?? 0),
       minimap: (() => {
         const canvas = document.querySelector("#minimap");
         const context = canvas?.getContext("2d");
@@ -228,37 +237,73 @@ try {
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
     }
-
-    // Open and close the actual Greater Accra map panel.
-    await tap(page.locator("#map-toggle"));
-    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === false);
-    const mapDestinations = await page.locator("#map-destinations button").count();
-    if (mapDestinations < 1) throw new Error(target.name + ": world map has no destination buttons");
-    await tap(page.locator("#map-destinations button").first());
-    const mapInteraction = await page.locator("#map-route-status").textContent();
-    if (!mapInteraction || mapInteraction.includes("Choose a district")) {
-      throw new Error(target.name + ": choosing a map destination did not update route guidance");
+    if (runtime.cedarCrestHomes !== 12 || runtime.cedarCrestRoadPieces < 20 || runtime.cedarCrestVehicleProps !== 0) {
+      throw new Error(target.name + ": Cedar Crest Estates homes, access roads or vehicle-free check failed: " + JSON.stringify(runtime));
     }
-    if (target.isMobile) {
-      const mapFits = await page.evaluate(() => {
-        const panel = document.querySelector("#world-map-panel");
-        const rect = panel?.getBoundingClientRect();
-        return !!rect && rect.left >= 0 && rect.right <= window.innerWidth + 1 &&
-          document.documentElement.scrollWidth <= window.innerWidth + 1;
+    if (runtime.streetLights < 1 || runtime.trafficSignals !== 7 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
+      throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));
+    }
+    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0) >= 8, { timeout: 20000 });
+    const headlightCount = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0));
+    if (headlightCount < 8) {
+      throw new Error(target.name + ": ambient vehicles are missing forward headlights: " + headlightCount);
+    }
+    await page.waitForFunction(() => Boolean(document.documentElement.dataset.akwantuoTrafficPositions) &&
+      Boolean(document.documentElement.dataset.akwantuoTrafficSignalStates));
+    const trafficBefore = await page.evaluate(() => ({
+      positions: JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"),
+      signalStates: JSON.parse(document.documentElement.dataset.akwantuoTrafficSignalStates ?? "{}")
+    }));
+    if (trafficBefore.positions.length !== 8 ||
+        trafficBefore.signalStates.green + trafficBefore.signalStates.amber + trafficBefore.signalStates.red !== 7) {
+      throw new Error(target.name + ": live traffic/signal diagnostics are inconsistent: " + JSON.stringify(trafficBefore));
+    }
+    await page.waitForFunction((before) => {
+      const after = JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]");
+      return before.some((unit) => {
+        const current = after.find((candidate) => candidate.name === unit.name);
+        return current && Math.hypot(current.x - unit.x, current.z - unit.z) > 0.5;
       });
-      if (!mapFits) throw new Error(target.name + ": world map causes horizontal overflow on the phone viewport");
-    }
-    await tap(page.locator("#map-close"));
-    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
+    }, trafficBefore.positions, { timeout: 5000 }).catch(() => null);
+    const trafficAfter = await page.evaluate(() => JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"));
+    const trafficMoved = trafficBefore.positions.some((before) => {
+      const after = trafficAfter.find((unit) => unit.name === before.name);
+      return after && Math.hypot(after.x - before.x, after.z - before.z) > 0.5;
+    });
+    if (!trafficMoved) throw new Error(target.name + ": ambient traffic did not move within 5 seconds; before=" + JSON.stringify(trafficBefore.positions) + "; after=" + JSON.stringify(trafficAfter));
 
-    // The actual 3D vehicle asset must be available, not just the procedural fallback.
+    // Toggle the current live 3D map camera mode (the former destination-panel
+    // UI was removed when the compact minimap and in-world 3D map were unified).
+    await tap(page.locator("#map-toggle"));
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "3d");
+    const mapMode = await page.evaluate(() => ({
+      mode: document.documentElement.dataset.akwantuoMapView ?? "",
+      pressed: document.querySelector("#map-toggle")?.getAttribute("aria-pressed") ?? "",
+      label: document.querySelector("#map-toggle")?.textContent?.trim() ?? "",
+      activeClass: document.querySelector("#game")?.classList.contains("map-view-active") ?? false,
+      scrollWidth: document.documentElement.scrollWidth
+    }));
+    if (mapMode.mode !== "3d" || mapMode.pressed !== "true" ||
+        mapMode.label !== "RETURN TO GAME" || !mapMode.activeClass) {
+      throw new Error(target.name + ": live 3D map mode did not activate: " + JSON.stringify(mapMode));
+    }
+    if (target.isMobile && mapMode.scrollWidth > target.viewport.width + 1) {
+      throw new Error(target.name + ": 3D map mode causes horizontal overflow: " + JSON.stringify(mapMode));
+    }
+    await tap(page.locator("#map-toggle"));
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapView === "game");
+    const returnedToGame = await page.locator("#map-toggle").getAttribute("aria-pressed");
+    if (returnedToGame !== "false") throw new Error(target.name + ": 3D map mode did not return to gameplay");
+
+    // The live game uses the yellow taxi GLB; verify that exact asset and
+    // reject the procedural fallback rather than checking the retired sports-car path.
     await page.waitForFunction(() => {
       const model = document.documentElement.dataset.akwantuoVehicleModel;
-      return model === "sports-car-3d" || model === "fallback";
+      return model === "taxi-3d" || model === "fallback";
     }, undefined, { timeout: 30000 });
     const vehicleModel = await page.evaluate(() => document.documentElement.dataset.akwantuoVehicleModel ?? "");
-    if (vehicleModel !== "sports-car-3d" || vehicleAssetStatus !== 200) {
-      throw new Error(target.name + ": sports-car GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
+    if (vehicleModel !== "taxi-3d" || vehicleAssetStatus !== 200) {
+      throw new Error(target.name + ": yellow taxi GLB did not load: " + JSON.stringify({ vehicleModel, vehicleAssetStatus }));
     }
     const meshoptDecoder = decoderStatuses.find(item => item.url.includes("meshopt_decoder.mjs"));
     const decoderFailures = decoderStatuses.filter(item => item.status >= 400);
@@ -277,7 +322,7 @@ try {
       undefined, { timeout: 15000 }
     );
     await page.waitForTimeout(300);
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false, timeout: 60000, animations: "disabled" });
 
     // Camera drag must rotate the live third-person camera.
     const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
@@ -309,11 +354,27 @@ try {
     }));
     const stick = await page.locator("#stick").boundingBox();
     if (!stick) throw new Error(target.name + ": on-foot joystick has no visible bounds");
-    // Left + down on the on-screen stick moves toward the parked taxi.
+    // Aim the on-screen joystick toward the taxi in camera-relative space.
+    // This keeps the interaction test valid when the camera yaw changes.
+    const taxiApproach = await page.evaluate(() => {
+      const root = document.documentElement;
+      const dx = Number(root.dataset.akwantuoTaxiX) - Number(root.dataset.akwantuoPlayerX);
+      const dz = Number(root.dataset.akwantuoTaxiZ) - Number(root.dataset.akwantuoPlayerZ);
+      const yaw = Number(root.dataset.akwantuoCameraYaw ?? 0) * Math.PI / 180;
+      const distance = Math.max(0.001, Math.hypot(dx, dz));
+      const worldX = dx / distance;
+      const worldZ = dz / distance;
+      const forward = worldX * Math.sin(yaw) + worldZ * Math.cos(yaw);
+      const strafe = worldX * Math.cos(yaw) - worldZ * Math.sin(yaw);
+      return { screenX: -strafe, screenY: forward, distance };
+    });
     await drag(
       { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 },
-      { x: stick.x + stick.width * 0.18, y: stick.y + stick.height * 0.82 },
-      900
+      {
+        x: stick.x + stick.width / 2 + taxiApproach.screenX * stick.width * 0.34,
+        y: stick.y + stick.height / 2 + taxiApproach.screenY * stick.height * 0.34
+      },
+      650
     );
     await page.waitForTimeout(400);
     await page.evaluate(() => {
@@ -475,7 +536,7 @@ try {
       catch { return []; }
     });
     console.log(target.name + ": PlayCanvas audit passed", {
-      boot, runtime, mapDestinations, playerModel, playerAssetStatus, playerAssetBytes,
+      boot, runtime, playerModel, playerAssetStatus, playerAssetBytes,
       vehicleModel, vehicleAssetStatus, decoderStatuses,
       vehicleMaterialsJson: JSON.stringify(vehicleMaterials), consoleErrors,
       vehicleStart, vehicleEnd, vehicleYawBefore, vehicleYawAfter
