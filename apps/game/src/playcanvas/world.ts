@@ -619,6 +619,74 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
   }
 
+  // Cedar Crest Estates: a separate premium residential enclave in the north-east
+  // of the playable map. It is intentionally static: no residents, NPCs or cars.
+  const cedarWall = material(0.88, 0.87, 0.82);
+  const cedarGlass = material(0.12, 0.31, 0.37);
+  const cedarTrim = material(0.19, 0.24, 0.25);
+  const cedarGold = material(0.72, 0.55, 0.28);
+  const cedarWater = material(0.025, 0.42, 0.56);
+  const cedarLawn = material(0.19, 0.36, 0.20);
+  const cedarFlowers = [material(0.82,0.35,0.48), material(0.92,0.73,0.25), material(0.52,0.42,0.76), material(0.9,0.88,0.78)];
+  const cedarHomes = [
+    {id:"01",name:"The Azure Residence",x:8000,z:3650,floors:2,wall:material(0.88,0.9,0.89),trim:material(0.15,0.24,0.29),price:7800000,pool:true},
+    {id:"02",name:"Palmstone House",x:8500,z:3650,floors:2,wall:material(0.78,0.68,0.54),trim:material(0.34,0.25,0.17),price:6400000,pool:true},
+    {id:"03",name:"The Ivory Court",x:9000,z:3650,floors:3,wall:material(0.94,0.92,0.86),trim:cedarGold,price:13500000,pool:true},
+    {id:"04",name:"Sapphire Gardens",x:8000,z:4250,floors:2,wall:material(0.76,0.84,0.87),trim:material(0.19,0.34,0.43),price:9200000,pool:true},
+    {id:"05",name:"Cocoa Grove Villa",x:8500,z:4250,floors:2,wall:material(0.72,0.63,0.51),trim:material(0.29,0.22,0.16),price:5800000,pool:false},
+    {id:"06",name:"The Grand Cedar",x:9000,z:4250,floors:3,wall:material(0.91,0.88,0.81),trim:material(0.55,0.4,0.2),price:11800000,pool:true},
+    {id:"07",name:"Marble Bay House",x:8000,z:4850,floors:1,wall:material(0.88,0.9,0.9),trim:material(0.28,0.33,0.35),price:4900000,pool:false},
+    {id:"08",name:"Emerald Canopy Villa",x:8500,z:4850,floors:2,wall:material(0.78,0.84,0.76),trim:material(0.2,0.34,0.23),price:7200000,pool:true},
+    {id:"09",name:"The Glass Pavilion",x:9000,z:4850,floors:2,wall:material(0.83,0.88,0.88),trim:material(0.24,0.35,0.39),price:10500000,pool:true},
+    {id:"10",name:"Lakeside Minimal",x:8000,z:5450,floors:1,wall:material(0.9,0.89,0.85),trim:material(0.34,0.37,0.35),price:5300000,pool:false},
+    {id:"11",name:"Golden Palm Manor",x:8500,z:5450,floors:3,wall:material(0.9,0.84,0.72),trim:cedarGold,price:12800000,pool:true},
+    {id:"12",name:"Breeze Point Residence",x:9000,z:5450,floors:2,wall:material(0.79,0.86,0.8),trim:material(0.25,0.36,0.27),price:6800000,pool:true}
+  ] as const;
+  const cedarRoad = (name:string, points:Array<{x:number;z:number}>, width:number) => {
+    for(let i=0;i<points.length-1;i++){
+      const a=points[i],b=points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx)*180/Math.PI;
+      box(name+" asphalt", (a.x+b.x)/2,0.09,(a.z+b.z)/2,len,0.18,width,mats.road,yaw);
+      box(name+" centre dash", (a.x+b.x)/2,0.19,(a.z+b.z)/2,len*0.52,0.035,0.16,mats.yellow,yaw);
+      for(const side of [-1,1]) box(name+" sidewalk", (a.x+b.x)/2+Math.sin(yaw*Math.PI/180)*side*(width/2+2),0.13,(a.z+b.z)/2+Math.cos(yaw*Math.PI/180)*side*(width/2+2),len,0.22,2.2,mats.lightConcrete,yaw);
+    }
+  };
+  cedarRoad("Cedar Crest estate connector",[{x:6550,z:950},{x:7000,z:1600},{x:7550,z:2250},{x:8050,z:2900},{x:8500,z:3400},{x:8500,z:3615}],16);
+  for(const z of [3615,4215,4815,5415]) cedarRoad("Cedar Crest villa avenue",[{x:7750,z},{x:8250,z},{x:8750,z},{x:9250,z}],10);
+  for(const x of [7800,9300]) cedarRoad("Cedar Crest garden lane",[{x,z:3450},{x,z:4050},{x,z:4650},{x,z:5250},{x,z:5850}],10);
+  box("CEDAR CREST ESTATES entry sign pillar",8470,2.8,3425,1,5.6,1,cedarTrim);
+  box("CEDAR CREST ESTATES gold sign",8540,4.2,3425,12,2.2,0.42,makeSignMaterial("CEDAR CREST ESTATES"));
+  box("Cedar Crest estate entrance median",8500,0.25,3500,7,0.5,28,cedarLawn);
+  for(const home of cedarHomes){
+    const h=home.floors*4.1;
+    box(home.name+" main villa",home.x,h/2,home.z,31,h,27,home.wall,0,true);
+    box(home.name+" roof slab",home.x,h+0.3,home.z,33,0.6,29,cedarTrim);
+    box(home.name+" front glass facade",home.x,2.2,home.z-13.7,19,3.7,0.18,cedarGlass);
+    box(home.name+" upper glass facade",home.x,6.3,home.z-13.7,16,2.5,0.18,cedarGlass);
+    box(home.name+" balcony deck",home.x,4.2,home.z-17,21,0.3,5.5,home.trim);
+    box(home.name+" balcony glass rail",home.x,4.85,home.z-19.4,20,1.1,0.12,cedarGlass);
+    box(home.name+" private garage",home.x+22,2.1,home.z+2,12,4.2,12,home.wall,0,true);
+    box(home.name+" garage door",home.x+22,1.5,home.z-4.1,10.5,2.8,0.18,home.trim);
+    box(home.name+" private driveway",home.x+17,0.08,home.z+13,22,0.16,15,mats.lightConcrete);
+    box(home.name+" landscaped lawn",home.x-20,0.04,home.z+4,14,0.08,34,cedarLawn);
+    box(home.name+" boundary front wall",home.x,0.8,home.z+28,50,1.6,0.7,home.wall);
+    box(home.name+" gate left pier",home.x-25,1.1,home.z+15,1.1,2.2,1.1,home.trim);
+    box(home.name+" gate right pier",home.x+25,1.1,home.z+15,1.1,2.2,1.1,home.trim);
+    if(home.pool){
+      box(home.name+" pool coping",home.x-19,0.24,home.z-19,11,0.48,20,mats.white);
+      box(home.name+" swimming pool",home.x-19,0.5,home.z-19,9.8,0.08,18.8,cedarWater);
+      box(home.name+" pool deck",home.x-19,0.12,home.z-31,17,0.24,4,mats.lightConcrete);
+    }
+    for(const side of [-1,1]){
+      const tx=home.x+side*23;
+      box(home.name+" flower planter",tx,0.18,home.z+2,5,0.36,26,mats.earth);
+      for(let i=0;i<3;i++){
+        cylinder(home.name+" garden tree trunk",tx,1.8,home.z-6+i*6,0.18,3.6,mats.roof);
+        cylinder(home.name+" garden tree canopy",tx,4.1,home.z-6+i*6,1.7,2.2,mats.green);
+      }
+    }
+    for(let i=0;i<8;i++)cylinder(home.name+" flower bed bloom",home.x-13+(i%4)*8,0.48,home.z+18+Math.floor(i/4)*2,0.32,0.55,cedarFlowers[i%4]);
+    box(home.name+" property name and price sign",home.x,1.2,home.z+30,7.5,1.1,0.18,makeSignMaterial(home.name+" · GH₵"+(home.price/1000000).toFixed(1)+"M"));
+  }
   // A small number of roadside shade trees, with shared materials and simple crowns.
   for (const tree of [
     { x: 1370, z: -1145 }, { x: 1535, z: -1145 }, { x: 1695, z: -1145 },
