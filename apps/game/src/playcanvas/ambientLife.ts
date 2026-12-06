@@ -24,7 +24,7 @@ type TrafficUnit = {
   signalOffset: number;
 };
 
-export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0): (container: any) => void {
+export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0): (container: any, femaleContainer?: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.12, 0.27, 0.31),

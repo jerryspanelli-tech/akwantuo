@@ -222,8 +222,8 @@ async function boot() {
       if (!Array.isArray(container.renders) || container.renders.length === 0) {
         throw new Error("The GLB container has no render assets.");
       }
-      // Upgrade the six ambient pedestrians with the same rigged Ghanaian
-      // character asset; their lightweight route controllers remain unchanged.
+      // Upgrade the ten ambient pedestrians with rigged Ghanaian male/female
+      // character assets; their lightweight route controllers remain unchanged.
       void femaleNpcAssetPromise.then((femaleAsset) => {
         const femaleContainer = femaleAsset?.resource as any;
         upgradeAmbientPedestrians(container, femaleContainer ?? undefined);
