@@ -282,7 +282,10 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
     createWalker("37 Ridge pedestrian 01", { x: 1120, z: -430 }, [{ x: 1120, z: -430 }, { x: 1300, z: -430 }, { x: 1120, z: -430 }], 0.72, materials.skin2, materials.shirt4, materials.trousers, 0.8),
     createWalker("Nima pedestrian 01", { x: -1980, z: 2740 }, [{ x: -1980, z: 2740 }, { x: -1810, z: 2740 }, { x: -1980, z: 2740 }], 0.68, materials.skin3, materials.shirt3, materials.skirt, 1.7),
     createWalker("Madina pedestrian 01", { x: 4860, z: 1640 }, [{ x: 4860, z: 1640 }, { x: 5060, z: 1640 }, { x: 4860, z: 1640 }], 0.74, materials.skin1, materials.shirt5, materials.trousers, 2.2),
-    createWalker("Spintex pedestrian 01", { x: 5480, z: -1000 }, [{ x: 5480, z: -1000 }, { x: 5660, z: -1000 }, { x: 5480, z: -1000 }], 0.7, materials.skin2, materials.shirt2, materials.skirt, 2.9)
+    createWalker("Spintex pedestrian 01", { x: 5480, z: -1000 }, [{ x: 5480, z: -1000 }, { x: 5660, z: -1000 }, { x: 5480, z: -1000 }], 0.7, materials.skin2, materials.shirt2, materials.skirt, 2.9),
+    createWalker("37 Ridge zebra crosser", { x: 1215, z: -360 }, [{ x: 1215, z: -360 }, { x: 1215, z: -310 }, { x: 1215, z: -360 }], 0.62, materials.skin3, materials.shirt1, materials.trousers, 0.5),
+    createWalker("Osu zebra crosser", { x: 1420, z: -1320 }, [{ x: 1420, z: -1320 }, { x: 1480, z: -1320 }, { x: 1420, z: -1320 }], 0.58, materials.skin1, materials.shirt4, materials.skirt, 1.5),
+    createWalker("Madina zebra crosser", { x: 4975, z: 1720 }, [{ x: 4975, z: 1720 }, { x: 4975, z: 1780 }, { x: 4975, z: 1720 }], 0.6, materials.skin2, materials.shirt5, materials.trousers, 2.4)
   ];
   document.documentElement.dataset.akwantuoPedestrians = String(walkers.length);
   // These are the authored zebra-crossing locations in the playable city.
