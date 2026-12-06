@@ -150,6 +150,8 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
     { x: 1450, z: -1350 }, { x: 1450, z: -1050 }, { x: 1450, z: -700 },
     { x: 1250, z: -350 }, { x: 750, z: -50 }, { x: 150, z: 200 }
   ];
+  document.documentElement.dataset.akwantuoTrafficGlbModels = "0";
+  document.documentElement.dataset.akwantuoTrafficGlbFallbacks = "0";
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Accra N1 yellow taxi", materials.taxi, 1.9, 4.1, 1.45), route: n1Road, segment: 0, progress: 0.08, speed: 10.5, lane: -2.2, signalStop: { x: -520, z: 427 }, signalOffset: 0 },
     { root: createVehicle("Accra N1 trotro", materials.trotro, 2.15, 5.2, 2.1, true), route: n1Road.slice().reverse(), segment: 3, progress: 0.42, speed: 8.2, lane: 2.3, signalStop: { x: -550, z: 483 }, signalOffset: 0 },
@@ -166,6 +168,9 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
   const replaceTrafficWithGlb = (unit: TrafficUnit, url: string, scale: [number, number, number]): void => {
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
+        document.documentElement.dataset.akwantuoTrafficGlbFallbacks = String(
+          Number(document.documentElement.dataset.akwantuoTrafficGlbFallbacks ?? 0) + 1
+        );
         console.warn("[AKWANTUO] Traffic GLB could not be loaded; keeping fallback vehicle", url, error);
         attachVehicleHeadlights(unit.root);
         return;
@@ -201,6 +206,9 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         attachVehicleHeadlights(model);
         const previous = Number(document.documentElement.dataset.akwantuoDarkVehicleGlazing ?? 0);
         document.documentElement.dataset.akwantuoDarkVehicleGlazing = String(previous + darkenedGlass);
+        document.documentElement.dataset.akwantuoTrafficGlbModels = String(
+          Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0) + 1
+        );
       } catch (modelError) {
         console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
         attachVehicleHeadlights(unit.root);
