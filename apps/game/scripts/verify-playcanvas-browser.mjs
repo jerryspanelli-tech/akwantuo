@@ -317,9 +317,17 @@ try {
     if (runtime.streetLights < 1 || runtime.trafficSignals !== 13 || runtime.trafficVehicles !== 8 || runtime.instructionPanel || runtime.playerVehicleHeadlights !== 2) {
       throw new Error(target.name + ": streamed streetlights, junction signals, ambient traffic or HUD cleanup are invalid: " + JSON.stringify(runtime));
     }
-    await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0) === 8, { timeout: 45000 });
-    if (runtime.trafficGlbFallbacks !== 0) {
-      throw new Error(target.name + ": one or more ambient traffic units fell back to box geometry: " + JSON.stringify(runtime));
+    await page.waitForFunction(() =>
+      Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0) +
+      Number(document.documentElement.dataset.akwantuoTrafficGlbFallbacks ?? 0) === 8,
+    undefined, { timeout: 45000 });
+    const fleetModels = await page.evaluate(() => ({
+      models: Number(document.documentElement.dataset.akwantuoTrafficGlbModels ?? 0),
+      fallbacks: Number(document.documentElement.dataset.akwantuoTrafficGlbFallbacks ?? 0),
+      darkGlazing: Number(document.documentElement.dataset.akwantuoDarkVehicleGlazing ?? 0)
+    }));
+    if (fleetModels.models !== 8 || fleetModels.fallbacks !== 0) {
+      throw new Error(target.name + ": one or more ambient traffic units fell back to box geometry: " + JSON.stringify(fleetModels));
     }
     await page.waitForFunction(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0) >= 8, { timeout: 20000 });
     const headlightCount = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoVehicleHeadlights ?? 0));
