@@ -6,12 +6,6 @@ import {
   RESOLUTION_AUTO, Entity, FOG_LINEAR, TONEMAP_ACES2, GAMMA_SRGB
 } from "playcanvas";
 import "./style.css";
-import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
-import { createAmbientLife } from "./ambientLife";
-import { createRoadStreaming } from "./roadStreaming";
-import { createCompactMinimap } from "./minimap";
-import { getAkwantuoSession, signInAkwantuo, signOutAkwantuo, signUpAkwantuo } from "../services/supabase";
-import { loadCloudWorldSave, parseAkwantuoWorldSave, readLocalWorldSave, writeCloudWorldSave, writeLocalWorldSave } from "./worldPersistence";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
@@ -122,6 +116,24 @@ async function boot() {
   app.scene.fog.end = coarsePointer ? 205 : 245;
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
+
+  // Load district geometry, streaming, ambient life and persistence as separate
+  // chunks after the renderer is ready. This keeps the initial PlayCanvas entry
+  // lighter and lets the browser fetch world systems in parallel.
+  const [worldModule,ambientModule,roadModule,minimapModule,persistenceModule,supabaseModule] = await Promise.all([
+    import("./world"),
+    import("./ambientLife"),
+    import("./roadStreaming"),
+    import("./minimap"),
+    import("./worldPersistence"),
+    import("../services/supabase")
+  ]);
+  const {createGreaterAccraWorld,createWorldBlockerIndex}=worldModule;
+  const {createAmbientLife}=ambientModule;
+  const {createRoadStreaming}=roadModule;
+  const {createCompactMinimap}=minimapModule;
+  const {loadCloudWorldSave,parseAkwantuoWorldSave,readLocalWorldSave,writeCloudWorldSave,writeLocalWorldSave}=persistenceModule;
+  const {getAkwantuoSession,signInAkwantuo,signOutAkwantuo,signUpAkwantuo}=supabaseModule;
   document.addEventListener("pointerdown", (event) => {
     const target = event.target;
     if (target instanceof Element && target.closest("#account-button, #account-panel")) return;
