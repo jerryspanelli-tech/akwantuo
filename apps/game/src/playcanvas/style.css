@@ -137,3 +137,20 @@
 #game.map-view-active .map-toggle{top:calc(env(safe-area-inset-top,0px) + 12px)}
 @media(min-width:800px){.map-toggle{top:210px;right:24px}}
 @media(max-height:520px){.map-toggle{top:calc(env(safe-area-inset-top,0px) + 142px);min-height:32px}}
+
+.account-button{pointer-events:auto;min-height:34px;padding:0 12px;border:1px solid rgba(220,190,132,.5);border-radius:999px;background:rgba(13,28,23,.86);color:#f5e8ca;font:700 10px/1 system-ui,sans-serif;letter-spacing:.12em;white-space:nowrap;box-shadow:0 5px 18px rgba(0,0,0,.24)}
+.account-button:focus-visible,.account-close:focus-visible,.account-form button:focus-visible,.account-form input:focus-visible{outline:2px solid #f0c77a;outline-offset:3px}
+.account-panel{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));background:rgba(3,10,9,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);pointer-events:auto}
+.account-panel[hidden]{display:none!important}
+.account-card{width:min(440px,100%);max-height:calc(100dvh - 36px);overflow:auto;padding:22px;border:1px solid rgba(223,190,128,.36);border-radius:22px;background:linear-gradient(145deg,rgba(22,48,38,.98),rgba(8,22,18,.98));color:#f7efdc;box-shadow:0 24px 80px rgba(0,0,0,.48)}
+.account-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.account-eyebrow{margin:0 0 7px;color:#d4b36f;font:700 9px/1.3 system-ui,sans-serif;letter-spacing:.18em}
+.account-heading h2{margin:0;color:#fff7e8;font:700 clamp(22px,5vw,28px)/1.1 system-ui,sans-serif}
+.account-close{width:38px;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.06);color:#fff;font:400 25px/1 system-ui,sans-serif}
+.account-intro{margin:14px 0 20px;color:rgba(247,239,220,.76);font:400 13px/1.55 system-ui,sans-serif}.account-form{display:grid;gap:9px}
+.account-form label{margin-top:5px;color:#e8d6b4;font:700 11px/1.3 system-ui,sans-serif;letter-spacing:.04em}.account-form label span{color:rgba(232,214,180,.58);font-weight:400}
+.account-form input{width:100%;min-height:46px;box-sizing:border-box;padding:0 13px;border:1px solid rgba(231,210,171,.2);border-radius:11px;background:rgba(0,0,0,.25);color:#fff;font:500 14px system-ui,sans-serif}
+.account-form input::placeholder{color:rgba(255,255,255,.38)}.account-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.account-form button{min-height:44px;border-radius:11px;font:700 11px system-ui,sans-serif;letter-spacing:.04em}.account-primary{border:1px solid #e5c17d;background:#d8ad62;color:#1c241d}
+.account-secondary{border:1px solid rgba(226,200,151,.42);background:rgba(255,255,255,.07);color:#fff2d6}.account-sign-out{margin-top:4px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#f5d5c9}
+.account-sign-out[hidden]{display:none}.account-status{min-height:38px;margin:16px 0 0;padding:11px 12px;border-radius:10px;background:rgba(255,255,255,.055);color:#dfd4bc;font:400 11px/1.5 system-ui,sans-serif}
+@media(max-width:520px){.account-card{padding:18px;border-radius:18px}.account-button{min-height:32px;padding:0 9px;font-size:9px}.account-actions{grid-template-columns:1fr}.account-form button{min-height:46px}}

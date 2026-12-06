@@ -10,10 +10,22 @@ import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { createRoadStreaming } from "./roadStreaming";
 import { createCompactMinimap } from "./minimap";
+import { getAkwantuoSession, signInAkwantuo, signOutAkwantuo, signUpAkwantuo } from "../services/supabase";
+import { loadCloudWorldSave, parseAkwantuoWorldSave, readLocalWorldSave, writeCloudWorldSave, writeLocalWorldSave } from "./worldPersistence";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
 const mapToggleButton = document.querySelector<HTMLButtonElement>("#map-toggle");
+const accountButton = document.querySelector<HTMLButtonElement>("#account-button");
+const accountPanel = document.querySelector<HTMLElement>("#account-panel");
+const accountClose = document.querySelector<HTMLButtonElement>("#account-close");
+const accountForm = document.querySelector<HTMLFormElement>("#account-form");
+const accountEmail = document.querySelector<HTMLInputElement>("#account-email");
+const accountPassword = document.querySelector<HTMLInputElement>("#account-password");
+const accountDisplayName = document.querySelector<HTMLInputElement>("#account-display-name");
+const accountSignUp = document.querySelector<HTMLButtonElement>("#account-sign-up");
+const accountSignOut = document.querySelector<HTMLButtonElement>("#account-sign-out");
+const accountStatus = document.querySelector<HTMLElement>("#account-status");
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
@@ -98,10 +110,11 @@ async function boot() {
   options.componentSystems = [RenderComponentSystem, CameraComponentSystem, LightComponentSystem, AnimComponentSystem];
   options.resourceHandlers = [ContainerHandler, TextureHandler];
   const app = new AppBase(canvas);
+  let playerHasTakenControl = false;
   app.init(options);
   app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(RESOLUTION_AUTO);
-  app.scene.ambientLight = new Color(0.48, 0.49, 0.46);
+  app.scene.ambientLight = new Color(0.56, 0.58, 0.62);
   // Atmospheric depth softens the distant Greater Accra skyline without a costly post-process pass.
   app.scene.fog.type = FOG_LINEAR;
   app.scene.fog.color = new Color(0.68, 0.77, 0.79);
@@ -109,6 +122,15 @@ async function boot() {
   app.scene.fog.end = coarsePointer ? 205 : 245;
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest("#account-button, #account-panel")) return;
+    if (target === canvas || (target instanceof Element && target.closest(".touch-ui"))) playerHasTakenControl = true;
+  }, true);
+  window.addEventListener("keydown", (event) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    if (["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE"].includes(event.code)) playerHasTakenControl = true;
+  }, true);
 
   // Start downloading the unchanged player GLB immediately, in parallel with
   // world construction. Parsing/instantiation remains asynchronous below.
@@ -116,6 +138,13 @@ async function boot() {
     app.assets.loadFromUrl("/assets/characters/generated/player.glb", "container", (error, asset) => {
       if (error || !asset?.resource) reject(error ?? new Error("Player GLB returned no container resource."));
       else resolve(asset);
+    });
+  });
+  document.documentElement.dataset.akwantuoFemaleNpcModel = "loading";
+  const femaleNpcAssetPromise = new Promise<Asset | null>((resolve) => {
+    app.assets.loadFromUrl("/assets/characters/generated/female.glb", "container", (error, asset) => {
+      if (error || !asset?.resource) { document.documentElement.dataset.akwantuoFemaleNpcModel = "fallback"; resolve(null); }
+      else { document.documentElement.dataset.akwantuoFemaleNpcModel = "loaded"; resolve(asset); }
     });
   });
 
@@ -195,7 +224,11 @@ async function boot() {
       }
       // Upgrade the six ambient pedestrians with the same rigged Ghanaian
       // character asset; their lightweight route controllers remain unchanged.
-      upgradeAmbientPedestrians(container);
+      void femaleNpcAssetPromise.then((femaleAsset) => {
+        const femaleContainer = femaleAsset?.resource as any;
+        upgradeAmbientPedestrians(container, femaleContainer ?? undefined);
+        document.documentElement.dataset.akwantuoFemaleNpcModel = femaleContainer ? "loaded" : "fallback";
+      });
 
       const character = container.instantiateRenderEntity({ castShadows: true });
       character.name = "AKWANTUO Ghanaian 3D player";
@@ -332,12 +365,8 @@ async function boot() {
     rainDrops.push(drop);
   }
 
-  const accraTimeParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Accra", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", hourCycle: "h23"
-  }).formatToParts(new Date());
-  const timePart = (type: string) => Number(accraTimeParts.find((part) => part.type === type)?.value ?? 0);
-  let worldClock = timePart("hour") * 3600 + timePart("minute") * 60 + timePart("second");
+  // Start new journeys in the morning; saved journeys resume their own world time.
+  let worldClock = 9 * 3600;
 
   // Drivable Ghanaian taxi. Keep a lightweight yellow taxi fallback until the detailed GLB
   // is ready, then replace only the visual child; the vehicle controller,
@@ -693,6 +722,65 @@ async function boot() {
     const vehicleCollision = !inVehicle && Math.abs(x - vehiclePosition.x) < 1.55 && Math.abs(z - vehiclePosition.z) < 2.45;
     return buildingCollision || vehicleCollision;
   };
+  const applyWorldSave = (save: NonNullable<ReturnType<typeof readLocalWorldSave>>) => {
+    player.setPosition(save.player.x,0,save.player.z); vehicle.setPosition(save.vehicle.x,0,save.vehicle.z);
+    vehicleYaw=save.vehicle.yaw; worldClock=save.world_clock_seconds; firstJourneyComplete=save.first_journey_complete;
+    cameraYaw=save.camera.yaw; cameraPitch=save.camera.pitch;
+  };
+  const createWorldSaveSnapshot = () => parseAkwantuoWorldSave({
+    schema_version:1,player:{x:player.getPosition().x,z:player.getPosition().z},
+    vehicle:{x:vehicle.getPosition().x,z:vehicle.getPosition().z,yaw:vehicleYaw},
+    world_clock_seconds:worldClock,first_journey_complete:firstJourneyComplete,
+    camera:{yaw:cameraYaw,pitch:cameraPitch},saved_at:new Date().toISOString()
+  });
+  const localWorldSave=readLocalWorldSave(); if(localWorldSave)applyWorldSave(localWorldSave);
+  let accountHasBeenManuallyChanged=false;
+  const setAccountUi=(email?:string)=>{
+    const connected=Boolean(email);
+    if(accountButton){accountButton.textContent=connected?"SYNCED":"ACCOUNT";accountButton.setAttribute("aria-label",connected?"Player account connected":"Player account");}
+    if(accountSignOut)accountSignOut.hidden=!connected;
+    if(accountStatus)accountStatus.textContent=connected?"Signed in as "+email+". Your journey is backed up to the cloud.":"Guest mode. Your journey saves on this device. Sign in to sync across devices.";
+  };
+  const closeAccountPanel=()=>{if(!accountPanel)return;accountPanel.hidden=true;accountPanel.setAttribute("aria-hidden","true");accountButton?.setAttribute("aria-expanded","false");accountButton?.focus();};
+  accountButton?.addEventListener("click",()=>{if(!accountPanel)return;accountPanel.hidden=false;accountPanel.setAttribute("aria-hidden","false");accountButton.setAttribute("aria-expanded","true");accountEmail?.focus();});
+  accountClose?.addEventListener("click",closeAccountPanel);
+  accountPanel?.addEventListener("click",event=>{if(event.target===accountPanel)closeAccountPanel();});
+  window.addEventListener("keydown",event=>{if(event.key==="Escape"&&accountPanel&&!accountPanel.hidden)closeAccountPanel();});
+  const syncAccountWorldSave=async()=>{
+    const cloudSave=await loadCloudWorldSave(),localSave=readLocalWorldSave();
+    const cloudTime=cloudSave?Date.parse(cloudSave.saved_at):Number.NEGATIVE_INFINITY;
+    const localTime=localSave?Date.parse(localSave.saved_at):Number.NEGATIVE_INFINITY;
+    if(cloudSave&&!playerHasTakenControl&&cloudTime>localTime){applyWorldSave(cloudSave);writeLocalWorldSave(cloudSave);return;}
+    if(localSave&&(!cloudSave||localTime>cloudTime))await writeCloudWorldSave(localSave);
+  };
+  accountForm?.addEventListener("submit",async event=>{
+    event.preventDefault();const email=accountEmail?.value.trim()??"",password=accountPassword?.value??"";if(!email||!password)return;
+    if(accountStatus)accountStatus.textContent="Signing in…";
+    try{const session=await signInAkwantuo(email,password);accountHasBeenManuallyChanged=true;setAccountUi(session.user.email??email);await syncAccountWorldSave();if(accountStatus)accountStatus.textContent="Signed in. Your journey is syncing across devices.";}
+    catch(error){if(accountStatus)accountStatus.textContent=error instanceof Error?error.message:"Sign in failed.";}
+  });
+  accountSignUp?.addEventListener("click",async()=>{
+    const email=accountEmail?.value.trim()??"",password=accountPassword?.value??"",displayName=accountDisplayName?.value.trim()??"";
+    if(!email||!password||password.length<8){if(accountStatus)accountStatus.textContent="Enter an email and a password with at least 8 characters.";return;}
+    if(accountStatus)accountStatus.textContent="Creating your player account…";
+    try{const result=await signUpAkwantuo(email,password,displayName||"Accra Player");accountHasBeenManuallyChanged=true;
+      if(result.session){setAccountUi(result.session.user.email??email);await syncAccountWorldSave();if(accountStatus)accountStatus.textContent="Account created. Your journey is now syncing.";}
+      else if(accountStatus)accountStatus.textContent="Account created. Confirm your email, then return here to sign in.";
+    }catch(error){if(accountStatus)accountStatus.textContent=error instanceof Error?error.message:"Account creation failed.";}
+  });
+  accountSignOut?.addEventListener("click",async()=>{
+    try{await signOutAkwantuo();accountHasBeenManuallyChanged=true;setAccountUi();if(accountStatus)accountStatus.textContent="Signed out. Your local journey remains saved on this device.";}
+    catch(error){if(accountStatus)accountStatus.textContent=error instanceof Error?error.message:"Sign out failed.";}
+  });
+  void getAkwantuoSession().then(async session=>{
+    if(!accountHasBeenManuallyChanged)setAccountUi(session?.user.email);if(!session)return;
+    const cloudSave=await loadCloudWorldSave(session),localSave=readLocalWorldSave();
+    const cloudTime=cloudSave?Date.parse(cloudSave.saved_at):Number.NEGATIVE_INFINITY,localTime=localSave?Date.parse(localSave.saved_at):Number.NEGATIVE_INFINITY;
+    if(cloudSave&&!playerHasTakenControl&&cloudTime>localTime){applyWorldSave(cloudSave);writeLocalWorldSave(cloudSave);}
+    else if(localSave&&(!cloudSave||localTime>cloudTime))await writeCloudWorldSave(localSave);
+  }).catch(error=>console.warn("[AKWANTUO] Could not restore cloud world save",error));
+  window.addEventListener("pagehide",()=>{const save=createWorldSaveSnapshot();if(save)writeLocalWorldSave(save);});
+
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
     const p = player.getPosition();
@@ -739,6 +827,9 @@ async function boot() {
   });
 
   let elapsed = 0;
+  let localSaveElapsed = 0;
+  let cloudSaveElapsed = 0;
+  let cloudSaveInFlight = false;
   let simulationTime = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
@@ -785,13 +876,13 @@ async function boot() {
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
     currentNightLevel = night;
-    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 9.5;
+    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 14.5;
     roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
     }
-    if (moonLight.light) moonLight.light.intensity = 0.025 + night * 0.24;
+    if (moonLight.light) moonLight.light.intensity = 0.025 + night * 0.48;
     const skyFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const sunX = Math.cos(solarAngle) * 210;
     const sunY = Math.max(-35, sunElevation * 175);
@@ -1020,6 +1111,13 @@ async function boot() {
     if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
     if (healthFill) healthFill.style.width = "100%";
     if (healthValue) healthValue.textContent = "100";
+    localSaveElapsed += step;
+    if (localSaveElapsed >= 8) { localSaveElapsed = 0; const save=createWorldSaveSnapshot(); if(save)writeLocalWorldSave(save); }
+    cloudSaveElapsed += step;
+    if (cloudSaveElapsed >= 45 && !cloudSaveInFlight) {
+      cloudSaveElapsed=0;const save=createWorldSaveSnapshot();
+      if(save){cloudSaveInFlight=true;void writeCloudWorldSave(save).catch(error=>console.warn("[AKWANTUO] Cloud world save failed",error)).finally(()=>{cloudSaveInFlight=false;});}
+    }
   });
 
   if (isBrowserTest) {
@@ -1029,7 +1127,9 @@ async function boot() {
         getPlayerY: () => number;
         getJumpState: () => { grounded: boolean; jumpRequested: boolean; y: number };
         getVehicleState: () => { inVehicle: boolean; yaw: number; stickX: number; speed: number; simulationTime: number; playerX: number; playerZ: number; vehicleX: number; vehicleZ: number; canEnter: boolean };
-        getWorldVisualDiagnostics: () => { osuProvisionShop: boolean; osuPharmacyShop: boolean; loadedChunkKeys: string[]; pendingChunks: number };
+        saveWorldNow: () => unknown;
+        setWorldClock: (seconds: number) => void;
+        getWorldVisualDiagnostics: () => { osuProvisionShop: boolean; osuPharmacyShop: boolean; loadedChunkKeys: string[]; pendingChunks: number; nightLevel: number; streetlightIntensity: number; streetLights: number };
       };
     }).__akwantuoTestHooks = {
       movePlayerTo: (x, z) => {
@@ -1040,13 +1140,18 @@ async function boot() {
       getPlayerY: () => player.getPosition().y,
       getJumpState: () => ({ grounded, jumpRequested, y: player.getPosition().y }),
       getVehicleState: () => ({ inVehicle, yaw: vehicleYaw, stickX: vehicleStickX, speed: vehicleSpeed, simulationTime, playerX: player.getPosition().x, playerZ: player.getPosition().z, vehicleX: vehicle.getPosition().x, vehicleZ: vehicle.getPosition().z, canEnter: canEnter() }),
+      saveWorldNow: () => { const save=createWorldSaveSnapshot();if(save)writeLocalWorldSave(save);return save; },
+      setWorldClock: (seconds) => { if(Number.isFinite(seconds))worldClock=clamp(seconds,0,86399); },
       getWorldVisualDiagnostics: () => {
         const chunks = roadStreaming.getDebugState();
         return {
           osuProvisionShop: !!app.root.findByName("Osu neighbourhood frontage PROVISIONS shop structure"),
           osuPharmacyShop: !!app.root.findByName("Osu neighbourhood frontage PHARMACY shop structure"),
           loadedChunkKeys: chunks.loadedChunkKeys,
-          pendingChunks: chunks.pendingChunks
+          pendingChunks: chunks.pendingChunks,
+          nightLevel: chunks.nightLevel,
+          streetlightIntensity: chunks.streetlightIntensity,
+          streetLights: chunks.streetLights
         };
       }
     };
@@ -1057,6 +1162,7 @@ async function boot() {
   window.setTimeout(() => loading?.classList.add("done"), 400);
   document.documentElement.dataset.akwantuoTaxiX = String(world.taxiSpawn.x);
   document.documentElement.dataset.akwantuoTaxiZ = String(world.taxiSpawn.z);
+  document.documentElement.dataset.akwantuoWorldSaveStatus = "local-ready";
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }

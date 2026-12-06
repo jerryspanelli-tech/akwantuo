@@ -716,6 +716,15 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
   }
 
+  // Paved Osu taxi-rank apron with marked waiting bay and a local sign.
+  plane("Osu taxi rank concrete apron", 1577, 0.035, -1421, 36, 24, mats.lightConcrete);
+  plane("Osu taxi rank asphalt bay", 1580, 0.05, -1421, 16, 11, mats.road);
+  box("Osu taxi rank bay left line", 1571.8, 0.105, -1421, 0.12, 0.05, 10, mats.yellow);
+  box("Osu taxi rank bay right line", 1588.2, 0.105, -1421, 0.12, 0.05, 10, mats.yellow);
+  box("Osu taxi rank bay front line", 1580, 0.105, -1415.5, 16.4, 0.05, 0.12, mats.yellow);
+  box("Osu taxi rank sign post", 1549, 1.25, -1409, 0.16, 2.5, 0.16, mats.concrete);
+  box("Osu taxi rank sign board", 1549, 2.55, -1409, 7.2, 1.1, 0.2, makeSignMaterial("OSU TAXI RANK"));
+
   captureDistrictVisuals = false;
 
   addGhanaLandmarkDetails(app);

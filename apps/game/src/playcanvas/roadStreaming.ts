@@ -68,7 +68,7 @@ export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
   setRoadWetness(wetness: number): void;
   setNightLevel(night: number): void;
-  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[]; streetLights: number };
+  getDebugState(): { loadedChunks: number; pendingChunks: number; loadedChunkKeys: string[]; streetLights: number; nightLevel: number; streetlightIntensity: number };
   dispose(): void;
 };
 
@@ -97,6 +97,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
+  const lampHousingMaterial = makeMaterial(0.17, 0.18, 0.17);
+  const lampLensMaterial = makeMaterial(0.94, 0.82, 0.62);
+  lampLensMaterial.emissive = new Color(0.04, 0.03, 0.015); lampLensMaterial.update();
   const streetlightEntities = new Set<Entity>();
   let nightLevel = 0;
   let appliedNightLevel = -1;
@@ -337,18 +340,20 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         const pz = z + nz * 5.2;
         addBox("Streetlight steel pole", px, 3.35, pz, 0.16, 6.7, 0.16, concrete, yaw);
         addBox("Streetlight outreach arm", px - nx * 1.15, 6.55, pz - nz * 1.15, 2.5, 0.12, 0.14, concrete, yaw + side * 90);
+        addBox("Streetlight LED housing", px - nx * 2.15, 6.3, pz - nz * 2.15, 1.45, 0.28, 0.72, lampHousingMaterial, yaw + side * 90);
+        addBox("Streetlight warm LED diffuser", px - nx * 2.15, 6.12, pz - nz * 2.15, 1.18, 0.06, 0.56, lampLensMaterial, yaw + side * 90);
         const lamp = new Entity("Warm LED streetlight");
         lamp.addComponent("light", {
           type: "omni",
           color: new Color(1, 0.78, 0.48),
           intensity: 0,
-          range: 62,
+          range: 72,
           castShadows: false
         });
         lamp.setPosition(px - nx * 2.15, 6.35, pz - nz * 2.15);
         root.addChild(lamp);
         streetlightEntities.add(lamp);
-        if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
+        if (lamp.light) lamp.light.intensity = nightLevel * 18;
       };
 
       try {
@@ -512,6 +517,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       // Avoid touching every dynamic point light on every render frame.
       if (Math.abs(nightLevel - appliedNightLevel) < 0.025) return;
       appliedNightLevel = nightLevel;
+      lampLensMaterial.emissive = new Color(0.04 + nightLevel * 0.96, 0.03 + nightLevel * 0.58, 0.015 + nightLevel * 0.24); lampLensMaterial.update();
       for (const lamp of streetlightEntities) {
         if (lamp.light) lamp.light.intensity = nightLevel * 9.5;
       }
@@ -521,7 +527,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         loadedChunks: manager.getLoadedChunkKeys().length,
         pendingChunks: manager.getPendingChunkKeys().length,
         loadedChunkKeys: manager.getLoadedChunkKeys(),
-        streetLights: streetlightEntities.size
+        streetLights: streetlightEntities.size, nightLevel, streetlightIntensity: nightLevel * 18
       };
     },
     dispose() {
@@ -534,7 +540,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       white.destroy();
       concrete.destroy();
       median.destroy();
-      sand.destroy();
+      sand.destroy(); lampHousingMaterial.destroy(); lampLensMaterial.destroy();
       sleeperMaterial.destroy();
       railMaterial.destroy();
     }

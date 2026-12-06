@@ -238,61 +238,47 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
   createSignal("Osu", 1450, -1350, 30);
   document.documentElement.dataset.akwantuoTrafficSignals = String(signals.length);
   document.documentElement.dataset.akwantuoTrafficVehicles = String(traffic.length);
-  document.documentElement.dataset.akwantuoPedestrians = "6";
-
   const walkers: Walker[] = [
     createWalker("Osu pedestrian 01", { x: 1020, z: -1432 }, [{ x: 1020, z: -1432 }, { x: 1330, z: -1432 }, { x: 1020, z: -1432 }], 0.78, materials.skin1, materials.shirt1, materials.trousers, 0.2),
     createWalker("Osu pedestrian 02", { x: 1320, z: -1468 }, [{ x: 1320, z: -1468 }, { x: 1000, z: -1468 }, { x: 1320, z: -1468 }], 0.72, materials.skin2, materials.shirt2, materials.skirt, 1.2),
     createWalker("Osu pedestrian 03", { x: 1390, z: -1145 }, [{ x: 1390, z: -1145 }, { x: 1580, z: -1145 }, { x: 1390, z: -1145 }], 0.66, materials.skin3, materials.shirt4, materials.trousers, 2.1),
     createWalker("Osu pedestrian 04", { x: 1570, z: -1208 }, [{ x: 1570, z: -1208 }, { x: 1360, z: -1208 }, { x: 1570, z: -1208 }], 0.82, materials.skin1, materials.shirt3, materials.skirt, 2.8),
     createWalker("Labadi pedestrian 01", { x: 2220, z: -2360 }, [{ x: 2220, z: -2360 }, { x: 2360, z: -2360 }, { x: 2220, z: -2360 }], 0.7, materials.skin2, materials.shirt5, materials.trousers, 0.7),
-    createWalker("Makola pedestrian 01", { x: -480, z: 485 }, [{ x: -480, z: 485 }, { x: -350, z: 485 }, { x: -480, z: 485 }], 0.58, materials.skin1, materials.shirt2, materials.trousers, 2.5)
+    createWalker("Makola pedestrian 01", { x: -480, z: 485 }, [{ x: -480, z: 485 }, { x: -350, z: 485 }, { x: -480, z: 485 }], 0.58, materials.skin1, materials.shirt2, materials.trousers, 2.5),
+    createWalker("37 Ridge pedestrian 01", { x: 1120, z: -430 }, [{ x: 1120, z: -430 }, { x: 1300, z: -430 }, { x: 1120, z: -430 }], 0.72, materials.skin2, materials.shirt4, materials.trousers, 0.8),
+    createWalker("Nima pedestrian 01", { x: -1980, z: 2740 }, [{ x: -1980, z: 2740 }, { x: -1810, z: 2740 }, { x: -1980, z: 2740 }], 0.68, materials.skin3, materials.shirt3, materials.skirt, 1.7),
+    createWalker("Madina pedestrian 01", { x: 4860, z: 1640 }, [{ x: 4860, z: 1640 }, { x: 5060, z: 1640 }, { x: 4860, z: 1640 }], 0.74, materials.skin1, materials.shirt5, materials.trousers, 2.2),
+    createWalker("Spintex pedestrian 01", { x: 5480, z: -1000 }, [{ x: 5480, z: -1000 }, { x: 5660, z: -1000 }, { x: 5480, z: -1000 }], 0.7, materials.skin2, materials.shirt2, materials.skirt, 2.9)
   ];
+  document.documentElement.dataset.akwantuoPedestrians = String(walkers.length);
 
   // Replace the temporary crowd stand-ins with the same rigged GLB character
   // pipeline used by the player. Each pedestrian keeps its existing route and
   // receives a real skeletal walk animation when the source model provides one.
-  const upgradePedestrians = (container: any): void => {
-    const animationAssets = Array.isArray(container?.animations) ? container.animations : [];
-    for (let index = 0; index < walkers.length; index++) {
-      const walker = walkers[index];
-      try {
-        const model = container.instantiateRenderEntity({ castShadows: false });
-        if (!model) continue;
-        model.name = "AKWANTUO rigged Ghana pedestrian " + (index + 1);
-        model.setPosition(walker.root.getPosition());
-        model.setLocalScale(0.92 + (index % 3) * 0.035, 0.92 + (index % 3) * 0.035, 0.92 + (index % 3) * 0.035);
-        app.root.addChild(model);
-        model.syncHierarchy();
-        walker.root.destroy();
-        walker.root = model;
-        // The primitive limbs were destroyed with the old root. The imported
-        // skeletal animation now owns the pedestrian's movement pose.
-        walker.leftLeg = null;
-        walker.rightLeg = null;
-        walker.leftArm = null;
-        walker.rightArm = null;
-
-        if (animationAssets.length) {
-          model.addComponent("anim", { activate: true });
-          const clips: string[] = [];
-          for (const asset of animationAssets) {
-            const track = asset?.resource;
-            const name = track?.name || asset?.name;
-            if (!track || !name) continue;
-            model.anim.assignAnimation(name, track);
-            clips.push(name);
-          }
-          const walk = clips.find((name) => /walk/i.test(name));
-          const idle = clips.find((name) => /idle/i.test(name));
-          const chosen = walk || idle;
-          if (chosen) model.anim.baseLayer.play(chosen);
-          model.anim.speed = 0.9 + (index % 3) * 0.08;
+  const upgradePedestrians = (maleContainer: any, femaleContainer?: any): void => {
+    if (!Array.isArray(maleContainer?.renders) || maleContainer.renders.length === 0) return;
+    let maleCount=0,femaleCount=0,upgradedCount=0;
+    for(let index=0;index<walkers.length;index++){
+      const walker=walkers[index],useFemale=index%2===1&&Array.isArray(femaleContainer?.renders)&&femaleContainer.renders.length>0;
+      const source=useFemale?femaleContainer:maleContainer,animationAssets=Array.isArray(source?.animations)?source.animations:[];
+      try{
+        const model=source.instantiateRenderEntity({castShadows:false});if(!model)continue;
+        model.name="AKWANTUO rigged Ghana pedestrian "+(index+1)+(useFemale?" female":" male");
+        model.setPosition(walker.root.getPosition());const scale=0.92+(index%3)*0.035;model.setLocalScale(scale,scale,scale);
+        app.root.addChild(model);model.syncHierarchy();walker.root.destroy();walker.root=model;
+        walker.leftLeg=null;walker.rightLeg=null;walker.leftArm=null;walker.rightArm=null;
+        if(animationAssets.length){
+          model.addComponent("anim",{activate:true});const clips:string[]=[];
+          for(const asset of animationAssets){const track=asset?.resource,name=track?.name||asset?.name;if(!track||!name)continue;model.anim.assignAnimation(name,track);clips.push(name);}
+          const chosen=clips.find(name=>/walk/i.test(name))||clips.find(name=>/idle/i.test(name));if(chosen)model.anim.baseLayer.play(chosen);
+          model.anim.speed=0.9+(index%3)*0.08;
         }
-      } catch (error) {
-        console.warn("[AKWANTUO] Could not upgrade pedestrian " + (index + 1) + " to the rigged GLB model", error);
-      }
+        upgradedCount++;if(useFemale)femaleCount++;else maleCount++;
+      }catch(error){console.warn("[AKWANTUO] Could not upgrade pedestrian "+(index+1),error);}
     }
+    document.documentElement.dataset.akwantuoRiggedPedestrians=String(upgradedCount);
+    document.documentElement.dataset.akwantuoMalePedestrians=String(maleCount);
+    document.documentElement.dataset.akwantuoFemalePedestrians=String(femaleCount);
   };
 
   // Update only the small ambient population; static streets and buildings never move.
@@ -305,7 +291,7 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
     if (Math.abs(headlightLevel - appliedHeadlightLevel) >= 0.025) {
       appliedHeadlightLevel = headlightLevel;
       for (const beam of headlightLights) {
-        if (beam.light) beam.light.intensity = headlightLevel * 8.5;
+        if (beam.light) beam.light.intensity = headlightLevel * 12.5;
       }
     }
     for (const signal of signals) {
