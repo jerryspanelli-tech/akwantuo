@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     const plan = planExport(character, {
       mode: "animated",
       format: "glb",
-      clips: ["idle", "walk"],
+      clips: ["idle", "walk", "run"],
       packaging: "embedded",
       clipMesh: false,
       rootMotion: false,
