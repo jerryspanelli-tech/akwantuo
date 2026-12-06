@@ -139,6 +139,13 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   for (const [surface, texture] of [[mats.road, roadGrain], [mats.roadFuture, roadGrain], [mats.concrete, concreteGrain], [mats.lightConcrete, concreteGrain], [mats.earth, earthGrain], [mats.sand, sandGrain]] as const) {
     if (texture) { surface.diffuseMap = texture; surface.gloss = 0.16; surface.update(); }
   }
+  // Tile the terrain grain at a world scale that remains visible from the
+  // third-person camera. A single untiled 256px texture stretched over the
+  // whole Greater Accra landmass reads as a flat brown sheet on mobile.
+  mats.earth.diffuseMapTiling.set(128, 128);
+  mats.sand.diffuseMapTiling.set(56, 56);
+  mats.earth.update();
+  mats.sand.update();
   mats.glass.specular = new Color(0.28, 0.31, 0.33);
   mats.glass.gloss = 0.72;
   mats.glass.update();
