@@ -172,7 +172,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   };
   type StreetlightPlacement = RoadPoint & { yaw: number; side: number };
   const streetlightsByChunk = new Map<string, StreetlightPlacement[]>();
-  const indexStreetlights = (points: readonly RoadPoint[], spacing = 112) => {
+  const indexStreetlights = (points: readonly RoadPoint[], spacing = 84) => {
     if (points.length < 2) return;
     let travelled = 0;
     let nextPlacement = spacing / 2;
@@ -369,8 +369,11 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         const radians = yaw * Math.PI / 180;
         const nx = Math.cos(radians) * side;
         const nz = -Math.sin(radians) * side;
-        const px = x + nx * 5.2;
-        const pz = z + nz * 5.2;
+        // Keep the pole fully outside the carriageway; the previous 5.2 m
+        // offset put poles inside wide roads and occasionally in the lane centre.
+        const roadsideOffset = 9.25;
+        const px = x + nx * roadsideOffset;
+        const pz = z + nz * roadsideOffset;
         addBox("Streetlight steel pole", px, 3.35, pz, 0.16, 6.7, 0.16, concrete, yaw);
         addBox("Streetlight outreach arm", px - nx * 1.15, 6.55, pz - nz * 1.15, 2.5, 0.12, 0.14, concrete, yaw + side * 90);
         addBox("Streetlight LED housing", px - nx * 2.15, 6.3, pz - nz * 2.15, 1.45, 0.28, 0.72, lampHousingMaterial, yaw + side * 90);
@@ -423,7 +426,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw, false, false);
+              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 4, asphalt, yaw, false, false);
               addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw, false, false);
               addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
@@ -431,7 +434,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw, false, false);
+              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 4, asphalt, yaw, false, false);
               for (const localDistance of getArterialRoadMarkDistances(segment.markingOffset, length)) {
                 const t = localDistance / length;
                 addBox(roadSegmentId + " broken yellow centre marking",
@@ -495,19 +498,19 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           if (length < 2) continue;
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-          const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(name);
-          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw, false, false);
+          const markedCollector = /market|Oxford|commercial|beach|Airport City access loop/i.test(name) || width >= 8;
+          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 4, asphalt, yaw, false, false);
           // Residential width alone does not justify lane paint: only named
           // market and collector streets receive broken centre lines. Keep dash
           // phase continuous across streamed pieces.
           if (markedCollector) {
-            const dashSpacing = 30;
+            const dashSpacing = markedCollector ? 24 : 28;
             const firstDash = Math.ceil((street.markingOffset + 5) / dashSpacing) * dashSpacing;
             for (let dash = firstDash; dash < street.markingOffset + length - 2; dash += dashSpacing) {
               const localDistance = dash - street.markingOffset;
               const t = localDistance / length;
               addBox(name + " broken yellow centre marking",
-                a.x + dx * t, 0.12, a.z + dz * t, 0.16, 0.025, 6, yellow, yaw);
+                a.x + dx * t, 0.125, a.z + dz * t, 0.16, 0.03, 7, yellow, yaw);
             }
           }
           if (markedCollector) {
