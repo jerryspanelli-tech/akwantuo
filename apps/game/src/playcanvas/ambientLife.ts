@@ -318,8 +318,8 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
       const length = Math.max(1, Math.hypot(dx, dz));
       const currentX = a.x + dx * unit.progress + (dz / length) * unit.lane;
       const currentZ = a.z + dz * unit.progress + (-dx / length) * unit.lane;
-      // Keep nearby N1 / Osu corridor traffic alive while distant routes sleep.
-      const trafficNear = (currentX-playerPosition.x)**2 + (currentZ-playerPosition.z)**2 < 2200*2200;
+      // Keep nearby N1, N4 and Osu corridor traffic active while distant routes sleep.
+      const trafficNear = (currentX-playerPosition.x)**2 + (currentZ-playerPosition.z)**2 < 4500*4500;
       if(unit.root.enabled!==trafficNear)unit.root.enabled=trafficNear;
       if(trafficNear)activeTrafficCount++;
       let trafficSpeed = unit.speed;
