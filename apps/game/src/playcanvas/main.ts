@@ -140,6 +140,13 @@ async function boot() {
       else resolve(asset);
     });
   });
+  document.documentElement.dataset.akwantuoMaleNpcModel = "loading";
+  const maleNpcAssetPromise = new Promise<Asset | null>((resolve) => {
+    app.assets.loadFromUrl("/assets/characters/generated/male-npc.glb", "container", (error, asset) => {
+      if(error||!asset?.resource){document.documentElement.dataset.akwantuoMaleNpcModel="fallback";console.warn("[AKWANTUO] Kente male pedestrian GLB unavailable.",error??"");resolve(null);}
+      else{document.documentElement.dataset.akwantuoMaleNpcModel="loaded";resolve(asset);}
+    });
+  });
   document.documentElement.dataset.akwantuoFemaleNpcModel = "loading";
   const femaleNpcAssetPromise = new Promise<Asset | null>((resolve) => {
     app.assets.loadFromUrl("/assets/characters/generated/female.glb", "container", (error, asset) => {
@@ -191,7 +198,7 @@ async function boot() {
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   let currentNightLevel = 0;
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app, () => currentNightLevel);
+  let upgradeAmbientPedestrians: ReturnType<typeof createAmbientLife>;
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
@@ -224,10 +231,11 @@ async function boot() {
       }
       // Upgrade the ten ambient pedestrians with rigged Ghanaian male/female
       // character assets; their lightweight route controllers remain unchanged.
-      void femaleNpcAssetPromise.then((femaleAsset) => {
-        const femaleContainer = femaleAsset?.resource as any;
-        upgradeAmbientPedestrians(container, femaleContainer ?? undefined);
-        document.documentElement.dataset.akwantuoFemaleNpcModel = femaleContainer ? "loaded" : "fallback";
+      void Promise.all([maleNpcAssetPromise,femaleNpcAssetPromise]).then(([maleAsset,femaleAsset])=>{
+        const maleKenteContainer=maleAsset?.resource as any,femaleContainer=femaleAsset?.resource as any;
+        upgradeAmbientPedestrians(container,femaleContainer??undefined,maleKenteContainer??undefined);
+        document.documentElement.dataset.akwantuoMaleNpcModel=maleKenteContainer?"loaded":"fallback";
+        document.documentElement.dataset.akwantuoFemaleNpcModel=femaleContainer?"loaded":"fallback";
       });
 
       const character = container.instantiateRenderEntity({ castShadows: true });
@@ -378,7 +386,7 @@ async function boot() {
   vehicle.addChild(vehicleVisualPivot);
   const taxiHeadlampMaterial = new StandardMaterial();
   taxiHeadlampMaterial.diffuse = new Color(0.98, 0.94, 0.78);
-  taxiHeadlampMaterial.emissive = new Color(0.92, 0.78, 0.48);
+  taxiHeadlampMaterial.emissive = new Color(0.08, 0.07, 0.04);
   taxiHeadlampMaterial.update();
   const taxiHeadlightBeam = new Entity("Player taxi forward headlight beam");
   taxiHeadlightBeam.addComponent("light", {
@@ -391,14 +399,20 @@ async function boot() {
     castShadows: false
   });
   taxiHeadlightBeam.setLocalPosition(0, 1.08, 1.84);
-  taxiHeadlightBeam.setLocalEulerAngles(0, 180, 0);
+  taxiHeadlightBeam.setLocalEulerAngles(-90, 0, 0);
   vehicleVisualPivot.addChild(taxiHeadlightBeam);
+  const taxiHeadlampLenses: Entity[] = [];
+  const taxiTaillampMaterial = new StandardMaterial();
+  taxiTaillampMaterial.diffuse = new Color(0.52,0.035,0.025);
+  taxiTaillampMaterial.emissive = new Color(0.08,0.008,0.006);
+  taxiTaillampMaterial.update();
   for (const side of [-1, 1]) {
     const lens = new Entity("Player taxi illuminated headlamp");
     lens.addComponent("render", { type: "box", material: taxiHeadlampMaterial, castShadows: false, receiveShadows: false });
     lens.setLocalPosition(side * 0.59, 1.02, 2.08);
     lens.setLocalScale(0.36, 0.17, 0.08);
     vehicleVisualPivot.addChild(lens);
+    taxiHeadlampLenses.push(lens);
     const fallbackLens = lens.clone();
     fallbackLens.name = "Fallback taxi illuminated headlamp";
     fallbackLens.setLocalPosition(side * 0.68, 0.96, 2.2);
@@ -532,6 +546,23 @@ async function boot() {
       vehicleOrigin.z - (minZ + maxZ) * 0.5
     );
     taxiModel.syncHierarchy();
+    // The source GLB is centred and rotated with the taxi controller. Derive
+    // headlamp positions from measured bounds so they sit flush on the bumper.
+    const localLength=maxX-minX,localWidth=maxZ-minZ,modelHeight=maxY-minY;
+    const lampX=localWidth*0.34,lampY=modelHeight*0.34,lampZ=localLength*0.5-0.045;
+    taxiHeadlightBeam.setLocalPosition(0,lampY,lampZ+0.08);
+    taxiHeadlightBeam.setLocalEulerAngles(-90,0,0);
+    taxiHeadlampLenses.forEach((lens,index)=>{
+      lens.setLocalPosition((index===0?-1:1)*lampX,lampY,lampZ);
+      lens.setLocalScale(Math.max(0.18,localWidth*0.18),Math.max(0.1,modelHeight*0.1),0.055);
+    });
+    for(const side of [-1,1]){
+      const tail=new Entity("Player taxi red rear lamp");
+      tail.addComponent("render",{type:"box",material:taxiTaillampMaterial,castShadows:false,receiveShadows:false});
+      tail.setLocalPosition(side*lampX,lampY*0.92,-localLength*0.5+0.045);
+      tail.setLocalScale(Math.max(0.16,localWidth*0.15),Math.max(0.11,modelHeight*0.12),0.055);
+      vehicleVisualPivot.addChild(tail);
+    }
     vehiclePlaceholder.enabled = false;
     document.documentElement.dataset.akwantuoVehicleMeshCount = String(meshInstances.length);
     document.documentElement.dataset.akwantuoVehicleDimensions =
@@ -650,6 +681,9 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = Math.PI / 2;
+  upgradeAmbientPedestrians = createAmbientLife(app,()=>currentNightLevel,()=>{
+    const position=inVehicle?vehicle.getPosition():player.getPosition();return{x:position.x,z:position.z};
+  });
   let cameraYaw = 180, cameraPitch = 13, vehicleCameraYawOffset = 0, dragPointer: number | null = null, lastX = 0, lastY = 0;
   const minimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   let minimapUpdateCount = 0;
@@ -848,6 +882,7 @@ async function boot() {
       document.documentElement.dataset.akwantuoLoadedRoadChunks = String(chunks.loadedChunks);
       document.documentElement.dataset.akwantuoPendingRoadChunks = String(chunks.pendingChunks);
       document.documentElement.dataset.akwantuoStreetLights = String(chunks.streetLights);
+      document.documentElement.dataset.akwantuoPlayerVehicleHeadlights = (taxiHeadlightBeam.light?.intensity ?? 0).toFixed(2);
       document.documentElement.dataset.akwantuoRoadChunkKeys = chunks.loadedChunkKeys.join(",");
       document.documentElement.dataset.akwantuoPlayerX = activePosition.x.toFixed(2);
       document.documentElement.dataset.akwantuoPlayerZ = activePosition.z.toFixed(2);
@@ -876,7 +911,12 @@ async function boot() {
     const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
     const night = 1 - daylight;
     currentNightLevel = night;
-    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 14.5;
+    if (taxiHeadlightBeam.light) taxiHeadlightBeam.light.intensity = night * 12.5;
+    taxiHeadlampMaterial.emissive = new Color(0.08+night*0.72,0.06+night*0.56,0.035+night*0.38);
+    taxiHeadlampMaterial.update();
+    const brakeGlow=vehicleInput.reverse||vehicleSpeed < -0.4?0.72:night*0.12;
+    taxiTaillampMaterial.emissive=new Color(0.06+brakeGlow,0.006,0.004);
+    taxiTaillampMaterial.update();
     roadStreaming.setNightLevel(night);
     if (sun.light) {
       sun.light.intensity = 0.025 + daylight * 1.45;
@@ -1151,7 +1191,8 @@ async function boot() {
           pendingChunks: chunks.pendingChunks,
           nightLevel: chunks.nightLevel,
           streetlightIntensity: chunks.streetlightIntensity,
-          streetLights: chunks.streetLights
+          streetLights: chunks.streetLights,
+          taxiHeadlightIntensity: taxiHeadlightBeam.light?.intensity ?? 0
         };
       }
     };

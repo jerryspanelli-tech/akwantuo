@@ -24,7 +24,7 @@ type TrafficUnit = {
   signalOffset: number;
 };
 
-export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0): (container: any, femaleContainer?: any) => void {
+export function createAmbientLife(app: AppBase, getNightLevel: () => number = () => 0, getPlayerPosition: () => Point = () => ({ x: 0, z: 0 })): (container: any, femaleContainer?: any, kenteMaleContainer?: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.12, 0.27, 0.31),
@@ -255,15 +255,20 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
   // Replace the temporary crowd stand-ins with the same rigged GLB character
   // pipeline used by the player. Each pedestrian keeps its existing route and
   // receives a real skeletal walk animation when the source model provides one.
-  const upgradePedestrians = (maleContainer: any, femaleContainer?: any): void => {
-    if (!Array.isArray(maleContainer?.renders) || maleContainer.renders.length === 0) return;
-    let maleCount=0,femaleCount=0,upgradedCount=0;
+  // Use distinct Ghanaian clothing variants for pedestrians: modern streetwear,
+  // Kente for selected men, and Ankara for women.
+  const upgradePedestrians = (streetMaleContainer: any, femaleContainer?: any, kenteMaleContainer?: any): void => {
+    if (!Array.isArray(streetMaleContainer?.renders) || streetMaleContainer.renders.length === 0) return;
+    let maleCount=0,femaleCount=0,kenteMaleCount=0,upgradedCount=0;
     for(let index=0;index<walkers.length;index++){
-      const walker=walkers[index],useFemale=index%2===1&&Array.isArray(femaleContainer?.renders)&&femaleContainer.renders.length>0;
-      const source=useFemale?femaleContainer:maleContainer,animationAssets=Array.isArray(source?.animations)?source.animations:[];
+      const walker=walkers[index];
+      const useFemale=index%2===1&&Array.isArray(femaleContainer?.renders)&&femaleContainer.renders.length>0;
+      const useKente=!useFemale&&index%4===2&&Array.isArray(kenteMaleContainer?.renders)&&kenteMaleContainer.renders.length>0;
+      const source=useFemale?femaleContainer:useKente?kenteMaleContainer:streetMaleContainer;
+      const animationAssets=Array.isArray(source?.animations)?source.animations:[];
       try{
         const model=source.instantiateRenderEntity({castShadows:false});if(!model)continue;
-        model.name="AKWANTUO rigged Ghana pedestrian "+(index+1)+(useFemale?" female":" male");
+        model.name="AKWANTUO Ghana pedestrian "+(index+1)+(useFemale?" female Ankara":useKente?" male Kente":" male streetwear");
         model.setPosition(walker.root.getPosition());const scale=0.92+(index%3)*0.035;model.setLocalScale(scale,scale,scale);
         app.root.addChild(model);model.syncHierarchy();walker.root.destroy();walker.root=model;
         walker.leftLeg=null;walker.rightLeg=null;walker.leftArm=null;walker.rightArm=null;
@@ -273,17 +278,20 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
           const chosen=clips.find(name=>/walk/i.test(name))||clips.find(name=>/idle/i.test(name));if(chosen)model.anim.baseLayer.play(chosen);
           model.anim.speed=0.9+(index%3)*0.08;
         }
-        upgradedCount++;if(useFemale)femaleCount++;else maleCount++;
+        upgradedCount++;if(useFemale)femaleCount++;else if(useKente)kenteMaleCount++;else maleCount++;
       }catch(error){console.warn("[AKWANTUO] Could not upgrade pedestrian "+(index+1),error);}
     }
     document.documentElement.dataset.akwantuoRiggedPedestrians=String(upgradedCount);
     document.documentElement.dataset.akwantuoMalePedestrians=String(maleCount);
     document.documentElement.dataset.akwantuoFemalePedestrians=String(femaleCount);
+    document.documentElement.dataset.akwantuoKenteMalePedestrians=String(kenteMaleCount);
   };
 
   // Update only the small ambient population; static streets and buildings never move.
   let clock = 0;
   let diagnosticsElapsed = 0;
+  let activeTrafficCount = 0;
+  let activePedestrianCount = 0;
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
@@ -300,6 +308,8 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
       signal.amber.enabled = phase >= 14 && phase < 18;
       signal.green.enabled = phase < 14;
     }
+    const playerPosition = getPlayerPosition();
+    activeTrafficCount = 0;
     for (const unit of traffic) {
       const a = unit.route[unit.segment];
       const b = unit.route[(unit.segment + 1) % unit.route.length];
@@ -308,6 +318,9 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
       const length = Math.max(1, Math.hypot(dx, dz));
       const currentX = a.x + dx * unit.progress + (dz / length) * unit.lane;
       const currentZ = a.z + dz * unit.progress + (-dx / length) * unit.lane;
+      const trafficNear = (currentX-playerPosition.x)**2 + (currentZ-playerPosition.z)**2 < 760*760;
+      if(unit.root.enabled!==trafficNear)unit.root.enabled=trafficNear;
+      if(trafficNear)activeTrafficCount++;
       let trafficSpeed = unit.speed;
       if (unit.signalStop) {
         const ahead = (unit.signalStop.x - currentX) * (dx / length) +
@@ -340,6 +353,8 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         return state;
       }, { green: 0, amber: 0, red: 0 });
       document.documentElement.dataset.akwantuoTrafficSignalStates = JSON.stringify(activeSignals);
+      document.documentElement.dataset.akwantuoActiveTraffic = String(activeTrafficCount);
+      document.documentElement.dataset.akwantuoActivePedestrians = String(activePedestrianCount);
       document.documentElement.dataset.akwantuoVehicleHeadlights = String(headlightLights.length);
       document.documentElement.dataset.akwantuoHeadlightIntensity = (headlightLevel * 8.5).toFixed(2);
       document.documentElement.dataset.akwantuoTrafficPositions = JSON.stringify(
@@ -350,12 +365,17 @@ export function createAmbientLife(app: AppBase, getNightLevel: () => number = ()
         }))
       );
     }
+    activePedestrianCount = 0;
     for (const walker of walkers) {
       const a = walker.route[walker.segment];
       const b = walker.route[(walker.segment + 1) % walker.route.length];
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const length = Math.max(1, Math.hypot(dx, dz));
+      const pedestrianX=a.x+dx*walker.progress,pedestrianZ=a.z+dz*walker.progress;
+      const pedestrianNear=(pedestrianX-playerPosition.x)**2+(pedestrianZ-playerPosition.z)**2<360*360;
+      if(walker.root.enabled!==pedestrianNear)walker.root.enabled=pedestrianNear;
+      if(pedestrianNear)activePedestrianCount++;
       walker.progress += (walker.speed * step) / length;
       if (walker.progress >= 1) {
         walker.progress = 0;

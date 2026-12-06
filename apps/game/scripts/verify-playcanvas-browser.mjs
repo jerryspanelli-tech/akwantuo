@@ -127,6 +127,8 @@ try {
     const pageErrors = [];
     const consoleErrors = [];
     let playerAssetStatus = null, playerAssetBytes = null;
+    let maleNpcAssetStatus = null, maleNpcAssetBytes = null;
+    let femaleAssetStatus = null, femaleAssetBytes = null;
     let vehicleAssetStatus = null;
     const decoderStatuses = [];
     page.on("pageerror", error => pageErrors.push(error.message));
@@ -143,6 +145,12 @@ try {
       if (response.url().includes("/assets/characters/generated/player.glb")) {
         playerAssetStatus = response.status();
         playerAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
+      }
+      if (response.url().includes("/assets/characters/generated/male-npc.glb")) {
+        maleNpcAssetStatus = response.status(); maleNpcAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
+      }
+      if (response.url().includes("/assets/characters/generated/female.glb")) {
+        femaleAssetStatus = response.status(); femaleAssetBytes = Number(response.headers()["content-length"] ?? 0) || null;
       }
       if (response.url().includes("/models/yellow-taxi/v1/lod2.glb")) vehicleAssetStatus = response.status();
       if (response.url().includes("meshopt_decoder.mjs") || response.url().toLowerCase().includes("basis")) {
@@ -195,6 +203,17 @@ try {
     if (playerAssetStatus !== 200 || (!playerModel.startsWith("3d-visible") && playerModel !== "animated-3d")) {
       throw new Error(target.name + ": player GLB path/load/instantiation failed: " + JSON.stringify({ playerAssetStatus, playerAssetBytes, playerModel }));
     }
+    await page.waitForFunction(() =>
+      document.documentElement.dataset.akwantuoMaleNpcModel === "loaded" &&
+      document.documentElement.dataset.akwantuoFemaleNpcModel === "loaded" &&
+      Number(document.documentElement.dataset.akwantuoRiggedPedestrians ?? 0) >= 10,
+      { timeout: 30000 }
+    );
+    if (maleNpcAssetStatus !== 200 || femaleAssetStatus !== 200 ||
+        (maleNpcAssetBytes !== null && maleNpcAssetBytes > 8*1024*1024) ||
+        (femaleAssetBytes !== null && femaleAssetBytes > 8*1024*1024)) {
+      throw new Error(target.name + ": Ghanaian male/female NPC GLBs failed or exceeded their 8 MB budgets.");
+    }
     await page.waitForFunction(() => {
       const el = document.querySelector("#loading");
       return !!el && el.classList.contains("done");
@@ -211,6 +230,13 @@ try {
       playerX: Number(document.documentElement.dataset.akwantuoPlayerX ?? NaN),
       playerY: Number(document.documentElement.dataset.akwantuoPlayerY ?? NaN),
       playerZ: Number(document.documentElement.dataset.akwantuoPlayerZ ?? NaN),
+      maleNpcModel: document.documentElement.dataset.akwantuoMaleNpcModel ?? "",
+      femaleNpcModel: document.documentElement.dataset.akwantuoFemaleNpcModel ?? "",
+      riggedPedestrians: Number(document.documentElement.dataset.akwantuoRiggedPedestrians ?? 0),
+      activePedestrians: Number(document.documentElement.dataset.akwantuoActivePedestrians ?? 0),
+      malePedestrians: Number(document.documentElement.dataset.akwantuoMalePedestrians ?? 0),
+      femalePedestrians: Number(document.documentElement.dataset.akwantuoFemalePedestrians ?? 0),
+      kenteMalePedestrians: Number(document.documentElement.dataset.akwantuoKenteMalePedestrians ?? 0),
       vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
       vehicleYaw: Number(document.documentElement.dataset.akwantuoVehicleYaw ?? NaN),
       wetness: Number(document.documentElement.dataset.akwantuoRoadWetness ?? NaN),
@@ -232,7 +258,23 @@ try {
         for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true;
         return false;
       })()
+    }))
+
+    await tap(page.locator("#account-button"));
+    await page.waitForFunction(() => document.querySelector("#account-panel")?.hidden === false, { timeout: 5000 });
+    const accountLayout = await page.evaluate(() => ({
+      status: document.querySelector("#account-status")?.textContent ?? "",
+      scrollWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth
     }));
+    if (!/Guest mode/i.test(accountLayout.status) || accountLayout.scrollWidth > accountLayout.viewportWidth + 1) {
+      throw new Error(target.name + ": account panel failed its guest-mode/mobile-layout check: " + JSON.stringify(accountLayout));
+    }
+    await tap(page.locator("#account-close"));
+    if (runtime.maleNpcModel !== "loaded" || runtime.femaleNpcModel !== "loaded" ||
+        runtime.riggedPedestrians < 10 || runtime.kenteMalePedestrians < 1 || runtime.femalePedestrians < 4) {
+      throw new Error(target.name + ": mixed Ghanaian pedestrian population did not load: " + JSON.stringify(runtime));
+    }
+;
     if (runtime.loadedChunks < 1 || !runtime.chunkKeys || !Number.isFinite(runtime.playerX) ||
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
@@ -538,6 +580,26 @@ try {
       document.documentElement.dataset.akwantuoWeatherRaining === "true" &&
       Number(document.documentElement.dataset.akwantuoRoadWetness ?? 0) > 0.1,
       undefined, { timeout: 15000 }
+    );
+
+    await page.evaluate(() => {
+      window.__akwantuoTestHooks?.movePlayerTo(1577,-1421);
+      window.__akwantuoTestHooks?.setWorldClock(21*3600);
+    });
+    await page.waitForFunction(() => {
+      const visual=window.__akwantuoTestHooks?.getWorldVisualDiagnostics();
+      return !!visual && visual.nightLevel>0.9 && visual.streetlightIntensity>=16 &&
+        visual.streetLights>0 && visual.taxiHeadlightIntensity>10;
+    }, { timeout: 15000 });
+    await page.screenshot({path:"artifacts/akwantuo-"+target.name.split(" ").join("-").toLowerCase()+"-night.png",fullPage:false,timeout:60000,animations:"disabled"});
+    const savedWorld=await page.evaluate(()=>window.__akwantuoTestHooks?.saveWorldNow()??null);
+    if(!savedWorld||savedWorld.schema_version!==1)throw new Error(target.name+": local world save snapshot missing.");
+    await page.reload({waitUntil:"domcontentloaded",timeout:30000});
+    await page.waitForFunction(()=>document.documentElement.dataset.akwantuoPlayCanvasReady==="true",{timeout:60000});
+    await page.waitForFunction(({x,z})=>
+      Math.abs(Number(document.documentElement.dataset.akwantuoPlayerX??NaN)-x)<0.6 &&
+      Math.abs(Number(document.documentElement.dataset.akwantuoPlayerZ??NaN)-z)<0.6,
+      {x:savedWorld.player.x,z:savedWorld.player.z},{timeout:20000}
     );
 
     if (pageErrors.length || sameOriginFailures.length) {

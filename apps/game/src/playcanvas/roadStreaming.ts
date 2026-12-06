@@ -1,4 +1,4 @@
-import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS, isUnresolvedRoadCrossingPoint } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
@@ -91,7 +91,40 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       failedStreetChecks.join(", ") +
       (endpointDetails.length ? " — " + endpointDetails.join("; ").slice(0, 3000) : ""));
   }
+  const asphaltSize = 256;
+  const asphaltWave = (u: number, v: number, fx: number, fy: number, phase: number) =>
+    Math.sin(2*Math.PI*(u*fx+phase))*Math.cos(2*Math.PI*(v*fy-phase*0.73));
+  const asphaltHeight = (u: number, v: number) =>
+    asphaltWave(u,v,5,4,0.13)*0.48 + asphaltWave(u,v,17,13,0.37)*0.31 + asphaltWave(u,v,53,47,0.61)*0.15 + asphaltWave(u,v,97,89,0.23)*0.06;
+  const asphaltDiffuseTexture = new Texture(app.graphicsDevice,{width:asphaltSize,height:asphaltSize,format:PIXELFORMAT_RGBA8,mipmaps:true,srgb:true,anisotropy:Math.min(4,app.graphicsDevice.maxAnisotropy||1),name:"AKWANTUO tileable asphalt diffuse"});
+  const asphaltPixels = asphaltDiffuseTexture.lock() as Uint8Array;
+  const asphaltNormalTexture = new Texture(app.graphicsDevice,{width:asphaltSize,height:asphaltSize,format:PIXELFORMAT_RGBA8,mipmaps:true,srgb:false,anisotropy:Math.min(4,app.graphicsDevice.maxAnisotropy||1),name:"AKWANTUO tileable asphalt normal"});
+  const asphaltNormals = asphaltNormalTexture.lock() as Uint8Array;
+  for(let y=0;y<asphaltSize;y++)for(let x=0;x<asphaltSize;x++){
+    const u=x/asphaltSize,v=y/asphaltSize,index=(y*asphaltSize+x)*4;
+    const noise=asphaltHeight(u,v),grain=asphaltWave(u,v,113,107,0.19)*0.5+asphaltWave(u,v,71,79,0.49)*0.5;
+    const value=78+noise*13+grain*5;
+    asphaltPixels[index]=Math.max(0,Math.min(255,Math.round(value*0.97)));
+    asphaltPixels[index+1]=Math.max(0,Math.min(255,Math.round(value)));
+    asphaltPixels[index+2]=Math.max(0,Math.min(255,Math.round(value*1.035)));
+    asphaltPixels[index+3]=255;
+    const dx=asphaltHeight(u+1/asphaltSize,v)-asphaltHeight(u-1/asphaltSize,v);
+    const dy=asphaltHeight(u,v+1/asphaltSize)-asphaltHeight(u,v-1/asphaltSize);
+    let nx=-dx*2.6,ny=-dy*2.6,nz=1;const norm=Math.hypot(nx,ny,nz);nx/=norm;ny/=norm;nz/=norm;
+    asphaltNormals[index]=Math.round((nx*0.5+0.5)*255);
+    asphaltNormals[index+1]=Math.round((ny*0.5+0.5)*255);
+    asphaltNormals[index+2]=Math.round((nz*0.5+0.5)*255);
+    asphaltNormals[index+3]=255;
+  }
+  asphaltDiffuseTexture.unlock();asphaltNormalTexture.unlock();
   const asphalt = makeMaterial(0.15, 0.16, 0.17);
+  asphalt.diffuse = new Color(0.92,0.93,0.95);
+  asphalt.diffuseMap = asphaltDiffuseTexture;
+  asphalt.normalMap = asphaltNormalTexture;
+  asphalt.diffuseMapTiling.set(18,18);
+  asphalt.normalMapTiling.set(18,18);
+  asphalt.bumpiness = 0.2;
+  asphalt.update();
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
@@ -105,7 +138,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   let appliedNightLevel = -1;
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.15 * (1 - amount * 0.14), 0.16 * (1 - amount * 0.14), 0.17 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.92 - amount * 0.08, 0.93 - amount * 0.08, 0.95 - amount * 0.08);
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     // PlayCanvas gloss is normalized 0–1; rain increases reflectivity smoothly.
     asphalt.gloss = 0.14 + amount * 0.58;
@@ -536,6 +569,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       manager.dispose();
       streetlightEntities.clear();
       asphalt.destroy();
+      asphaltDiffuseTexture.destroy();
+      asphaltNormalTexture.destroy();
       yellow.destroy();
       white.destroy();
       concrete.destroy();
