@@ -16,6 +16,8 @@
   },
   "devDependencies": {
     "typescript": "^6.0.3",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "@babylonjs/core": "^8.56.2",
+    "@babylonjs/loaders": "^8.56.2"
   }
 }
