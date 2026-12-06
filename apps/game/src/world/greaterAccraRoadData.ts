@@ -92,4 +92,8 @@ export const GREATER_ACCRA_LOCAL_ROADS: readonly LocalRoadDefinition[] = [
     { x: 9400, z: 3450 }, { x: 9400, z: 4050 }, { x: 9400, z: 4650 },
     { x: 9400, z: 5250 }, { x: 9400, z: 5850 }
   ] },
+  { id: "cedar-crest-villa-row-a", width: 10, points: [{ x: 7750, z: 3615 }, { x: 8250, z: 3615 }, { x: 8750, z: 3615 }, { x: 9250, z: 3615 }] },
+  { id: "cedar-crest-villa-row-b", width: 10, points: [{ x: 7750, z: 4215 }, { x: 8250, z: 4215 }, { x: 8750, z: 4215 }, { x: 9250, z: 4215 }] },
+  { id: "cedar-crest-villa-row-c", width: 10, points: [{ x: 7750, z: 4815 }, { x: 8250, z: 4815 }, { x: 8750, z: 4815 }, { x: 9250, z: 4815 }] },
+  { id: "cedar-crest-villa-row-d", width: 10, points: [{ x: 7750, z: 5415 }, { x: 8250, z: 5415 }, { x: 8750, z: 5415 }, { x: 9250, z: 5415 }] },
 ];
