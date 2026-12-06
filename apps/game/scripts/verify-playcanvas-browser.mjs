@@ -275,6 +275,9 @@ try {
       throw new Error(target.name + ": mixed Ghanaian pedestrian population did not load: " + JSON.stringify(runtime));
     }
 ;
+    if (Math.abs(runtime.playerX-1570.5)>0.6 || Math.abs(runtime.playerZ+1421)>0.6) {
+      throw new Error(target.name + ": player must spawn on the light concrete apron beside the taxi rank, not in the asphalt bay: "+JSON.stringify({x:runtime.playerX,z:runtime.playerZ}));
+    }
     if (runtime.loadedChunks < 1 || !runtime.chunkKeys || !Number.isFinite(runtime.playerX) ||
         !Number.isFinite(runtime.playerZ) || !Number.isFinite(runtime.wetness) || !runtime.minimap) {
       throw new Error(target.name + ": world/road-streaming/weather/minimap diagnostics invalid: " + JSON.stringify(runtime));
@@ -583,7 +586,7 @@ try {
     );
 
     await page.evaluate(() => {
-      window.__akwantuoTestHooks?.movePlayerTo(1577,-1421);
+      window.__akwantuoTestHooks?.movePlayerTo(1570.5,-1421);
       window.__akwantuoTestHooks?.setWorldClock(21*3600);
     });
     await page.waitForFunction(() => {

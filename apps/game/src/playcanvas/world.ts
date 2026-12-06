@@ -92,7 +92,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
-    road: material(0.105, 0.12, 0.125), roadFuture: material(0.19, 0.20, 0.19),
+    // Linear diffuse values keep the asphalt visibly charcoal-grey instead of near-black on mobile WebGL.
+    road: material(0.20, 0.21, 0.22), roadFuture: material(0.23, 0.24, 0.23),
     yellow: material(0.92, 0.70, 0.22), white: material(0.82, 0.82, 0.75),
     kerb: material(0.62, 0.60, 0.53), median: material(0.43, 0.44, 0.40),
     sand: material(0.76, 0.66, 0.48), sea: material(0.035, 0.20, 0.29),
@@ -736,9 +737,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
-    spawn: { x: 1577, z: -1421 },
-    // Keep the first taxi beside the player at the Osu roadside spawn.
-    taxiSpawn: { x: 1580, z: -1420 },
+    // Stand on the concrete apron beside the marked taxi bay, not on top of the dark asphalt patch.
+    spawn: { x: 1570.5, z: -1421 },
+    taxiSpawn: { x: 1574.2, z: -1420 },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
