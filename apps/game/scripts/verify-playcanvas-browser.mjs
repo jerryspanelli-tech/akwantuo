@@ -316,7 +316,7 @@ try {
       undefined, { timeout: 15000 }
     );
     await page.waitForTimeout(300);
-    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false });
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-audit.png", fullPage: false, timeout: 60000, animations: "disabled" });
 
     // Camera drag must rotate the live third-person camera.
     const cameraBefore = await page.evaluate(() => Number(document.documentElement.dataset.akwantuoCameraYaw ?? 0));
