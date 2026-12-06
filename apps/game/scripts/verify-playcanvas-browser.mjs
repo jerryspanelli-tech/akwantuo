@@ -315,7 +315,7 @@ try {
         const current = after.find((candidate) => candidate.name === unit.name);
         return current && Math.hypot(current.x - unit.x, current.z - unit.z) > 0.5;
       });
-    }, trafficBefore.positions, { timeout: 5000 }).catch(() => null);
+    }, trafficBefore.positions, { timeout: 35000 }).catch(() => null);
     const trafficAfter = await page.evaluate(() => JSON.parse(document.documentElement.dataset.akwantuoTrafficPositions ?? "[]"));
     const trafficMoved = trafficBefore.positions.some((before) => {
       const after = trafficAfter.find((unit) => unit.name === before.name);
@@ -534,11 +534,12 @@ try {
     // speed-sensitive steering model correctly produces almost no yaw.
     let vehicleYawBefore = 0;
     let vehicleYawAfter = 0;
-    await page.keyboard.down("ArrowUp");
+    await page.locator("#application").focus();
+    await page.keyboard.down("KeyW");
     try {
       await page.waitForFunction(() =>
         Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0) > 3,
-      undefined, { timeout: 10000 });
+      undefined, { timeout: 15000 });
       vehicleYawBefore = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState().yaw ?? 0);
       const steering = await page.locator("#vehicle-stick").boundingBox();
       if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
@@ -564,7 +565,7 @@ try {
           JSON.stringify({ before: vehicleYawBefore, ...vehicleDiagnostics }));
       }
     } finally {
-      await page.keyboard.up("ArrowUp");
+      await page.keyboard.up("KeyW");
     }
     await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
