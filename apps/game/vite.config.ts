@@ -18,8 +18,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { test: /node_modules\\/playcanvas\\//, name: "playcanvas-engine" },
-            { test: /node_modules\\/@supabase\\//, name: "supabase-client" }
+            { test: /node_modules\/playcanvas\//, name: "playcanvas-engine" },
+            { test: /node_modules\/@supabase\//, name: "supabase-client" }
           ]
         }
       }
