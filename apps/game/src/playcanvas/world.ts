@@ -664,6 +664,23 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(home.name+" upper glass facade",home.x,6.3,home.z-13.7,16,2.5,0.18,cedarGlass);
     box(home.name+" balcony deck",home.x,4.2,home.z-17,21,0.3,5.5,home.trim);
     box(home.name+" balcony glass rail",home.x,4.85,home.z-19.4,20,1.1,0.12,cedarGlass);
+    const designNumber=Number(home.id);
+    if([1,4,9].includes(designNumber)){
+      box(home.name+" wraparound corner glazing",home.x+15.7,3.1,home.z-5,0.18,5.8,14,cedarGlass);
+      box(home.name+" floating roof overhang",home.x,home.floors*4.1+0.72,home.z-1,36,0.18,33,home.trim);
+    }else if([2,8,12].includes(designNumber)){
+      for(let beam=0;beam<5;beam++)box(home.name+" tropical pergola beam",home.x-10+beam*5,home.floors*4.1+0.85,home.z-23,0.24,0.24,8,cedarGold);
+      box(home.name+" shaded terrace",home.x,0.22,home.z-26,22,0.44,8,mats.lightConcrete);
+    }else if([3,6,11].includes(designNumber)){
+      for(const columnSide of [-1,1]){
+        cylinder(home.name+" grand entrance column",home.x+columnSide*9,2.25,home.z-14.5,0.58,4.5,home.trim);
+        box(home.name+" entrance portico roof",home.x,4.65,home.z-15.3,23,0.55,5.5,cedarGold);
+      }
+      box(home.name+" mansion roof terrace",home.x,home.floors*4.1+0.9,home.z,24,0.2,18,cedarGlass);
+    }else{
+      box(home.name+" horizontal sunshade",home.x,3.2,home.z-14.2,29,0.3,2.2,home.trim);
+      box(home.name+" rooftop garden deck",home.x-8,home.floors*4.1+0.82,home.z+5,12,0.18,12,cedarLawn);
+    }
     box(home.name+" private garage",home.x+22,2.1,home.z+2,12,4.2,12,home.wall,0,true);
     box(home.name+" garage door",home.x+22,1.5,home.z-4.1,10.5,2.8,0.18,home.trim);
     box(home.name+" private driveway",home.x+17,0.08,home.z-16,22,0.16,15,mats.lightConcrete);
