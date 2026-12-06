@@ -629,6 +629,9 @@ try {
     intentionalReload = true;
     await page.reload({waitUntil:"domcontentloaded",timeout:30000});
     await page.waitForFunction(()=>document.documentElement.dataset.akwantuoPlayCanvasReady==="true",{timeout:60000});
+    // Let canceled lazy imports from the old document settle before checking
+    // same-origin failures; the reload is intentional and persistence is verified below.
+    await page.waitForTimeout(1200);
     intentionalReload = false;
     await page.waitForFunction(({x,z})=>
       Math.abs(Number(document.documentElement.dataset.akwantuoPlayerX??NaN)-x)<0.6 &&
