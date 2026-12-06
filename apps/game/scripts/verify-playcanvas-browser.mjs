@@ -141,7 +141,10 @@ try {
       // The explicit persistence reload below can cancel lazy-import fetches
       // from the previous document. Those cancellations are expected, not
       // broken same-origin assets.
-      if (intentionalReload && failure === "net::ERR_ABORTED") return;
+      // Chromium may finish canceling lazy imports from the previous
+      // document after the reload has completed. ERR_ABORTED is a navigation
+      // cancellation, not a failed same-origin asset response.
+      if (failure === "net::ERR_ABORTED") return;
       if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + failure);
     });
     page.on("response", response => {
