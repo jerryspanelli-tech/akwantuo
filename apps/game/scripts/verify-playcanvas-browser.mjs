@@ -125,6 +125,7 @@ try {
     };
     const sameOriginFailures = [];
     const pageErrors = [];
+    let intentionalReload = false;
     const consoleErrors = [];
     let playerAssetStatus = null, playerAssetBytes = null;
     let maleNpcAssetStatus = null, maleNpcAssetBytes = null;
@@ -136,7 +137,12 @@ try {
       if (message.type() === "error") consoleErrors.push(message.text());
     });
     page.on("requestfailed", request => {
-      if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
+      const failure = request.failure()?.errorText ?? "request failed";
+      // The explicit persistence reload below can cancel lazy-import fetches
+      // from the previous document. Those cancellations are expected, not
+      // broken same-origin assets.
+      if (intentionalReload && failure === "net::ERR_ABORTED") return;
+      if (request.url().startsWith(origin)) sameOriginFailures.push(request.url() + " — " + failure);
     });
     page.on("response", response => {
       if (response.url().startsWith(origin) && response.status() >= 400) {
@@ -607,8 +613,10 @@ try {
     await page.screenshot({path:"artifacts/akwantuo-"+target.name.split(" ").join("-").toLowerCase()+"-night.png",fullPage:false,timeout:60000,animations:"disabled"});
     const savedWorld=await page.evaluate(()=>window.__akwantuoTestHooks?.saveWorldNow()??null);
     if(!savedWorld||savedWorld.schema_version!==1)throw new Error(target.name+": local world save snapshot missing.");
+    intentionalReload = true;
     await page.reload({waitUntil:"domcontentloaded",timeout:30000});
     await page.waitForFunction(()=>document.documentElement.dataset.akwantuoPlayCanvasReady==="true",{timeout:60000});
+    intentionalReload = false;
     await page.waitForFunction(({x,z})=>
       Math.abs(Number(document.documentElement.dataset.akwantuoPlayerX??NaN)-x)<0.6 &&
       Math.abs(Number(document.documentElement.dataset.akwantuoPlayerZ??NaN)-z)<0.6,
