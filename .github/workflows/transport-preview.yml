@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, feat/compact-follow-minimap]
   push:
-    branches: [main]
+    branches: [main, audit/greater-accra-world-3d]
     paths:
       - "apps/game/src/world/railStationGeometry.ts"
       - "apps/game/src/world/railTrainGeometry.ts"
@@ -38,6 +38,11 @@ on:
       - "supabase/migrations/**"
       - "apps/game/src/vehicles/publicTransportVehicle.ts"
       - "apps/game/src/main.ts"
+      - "apps/game/src/playcanvas/**"
+      - "apps/game/scripts/verify-minimap-browser.mjs"
+      - "apps/game/scripts/verify-vehicle-browser.mjs"
+      - "apps/game/scripts/verify-playcanvas-browser.mjs"
+      - "apps/game/playcanvas.html"
       - "apps/game/src/world/greaterAccraPlayableWorld.ts"
       - "apps/game/src/world/config.ts"
       - "apps/game/src/world/previewWorld.ts"
