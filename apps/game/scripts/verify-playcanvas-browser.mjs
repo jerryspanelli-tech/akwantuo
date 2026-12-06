@@ -423,7 +423,9 @@ try {
       { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 },
       {
         x: stick.x + stick.width / 2 + taxiApproach.screenX * stick.width * 0.34,
-        y: stick.y + stick.height / 2 + taxiApproach.screenY * stick.height * 0.34
+        // Screen Y grows downward, while positive game-forward requires
+        // pushing the on-screen stick upward.
+        y: stick.y + stick.height / 2 - taxiApproach.screenY * stick.height * 0.34
       },
       650
     );
@@ -452,7 +454,8 @@ try {
       z: Number(document.documentElement.dataset.akwantuoPlayerZ)
     }));
     if (Math.hypot(afterMove.x - beforeMove.x, afterMove.z - beforeMove.z) < 0.1) {
-      throw new Error(target.name + ": movement input did not move the player");
+      throw new Error(target.name + ": movement input did not move the player: " +
+        JSON.stringify({ before: beforeMove, after: afterMove, taxiApproach, stickBounds: stick }));
     }
 
     // Player starts beside the taxi. Exercise enter, accelerator hold and exit.
