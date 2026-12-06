@@ -478,30 +478,40 @@ try {
       throw new Error(target.name + ": vehicle received throttle but did not move; start=" + JSON.stringify(vehicleStart) +
         " end=" + JSON.stringify(vehicleEnd) + " throttle=" + JSON.stringify(throttleDiagnostic));
     }
-    // Verify steering changes the live vehicle heading while the car is moving.
-    const vehicleYawBefore = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState().yaw ?? 0);
-    const steering = await page.locator("#vehicle-stick").boundingBox();
-    if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
-    await page.evaluate(() => {
-      const control = document.querySelector("#vehicle-stick");
-      if (control) control.addEventListener("pointerdown", () => {
-        document.documentElement.dataset.akwantuoTestSteeringPointerDown = "true";
-      }, { once: true });
-    });
-    await drag(
-      { x: steering.x + steering.width / 2, y: steering.y + steering.height / 2 },
-      { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 },
-      700
-    );
-    const vehicleDiagnostics = await page.evaluate(() => ({
-      state: window.__akwantuoTestHooks?.getVehicleState() ?? null,
-      pointerDown: document.documentElement.dataset.akwantuoTestSteeringPointerDown ?? "false"
-    }));
-    const vehicleStateAfter = vehicleDiagnostics.state;
-    const vehicleYawAfter = vehicleStateAfter?.yaw ?? 0;
-    if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
-      throw new Error(target.name + ": vehicle steering input did not change its heading: " +
-        JSON.stringify({ before: vehicleYawBefore, ...vehicleDiagnostics }));
+    // Keep throttle applied while steering. Testing after releasing the pedal
+    // lets rolling resistance bring the car nearly to rest, where the deliberately
+    // speed-sensitive steering model correctly produces almost no yaw.
+    await page.keyboard.down("ArrowUp");
+    try {
+      await page.waitForFunction(() =>
+        Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0) > 3,
+      undefined, { timeout: 10000 });
+      const vehicleYawBefore = await page.evaluate(() => window.__akwantuoTestHooks?.getVehicleState().yaw ?? 0);
+      const steering = await page.locator("#vehicle-stick").boundingBox();
+      if (!steering) throw new Error(target.name + ": vehicle steering stick has no bounds.");
+      await page.evaluate(() => {
+        const control = document.querySelector("#vehicle-stick");
+        if (control) control.addEventListener("pointerdown", () => {
+          document.documentElement.dataset.akwantuoTestSteeringPointerDown = "true";
+        }, { once: true });
+      });
+      await drag(
+        { x: steering.x + steering.width / 2, y: steering.y + steering.height / 2 },
+        { x: steering.x + steering.width * 0.78, y: steering.y + steering.height / 2 },
+        700
+      );
+      const vehicleDiagnostics = await page.evaluate(() => ({
+        state: window.__akwantuoTestHooks?.getVehicleState() ?? null,
+        pointerDown: document.documentElement.dataset.akwantuoTestSteeringPointerDown ?? "false"
+      }));
+      const vehicleStateAfter = vehicleDiagnostics.state;
+      const vehicleYawAfter = vehicleStateAfter?.yaw ?? 0;
+      if (Math.abs(vehicleYawAfter - vehicleYawBefore) < 0.03) {
+        throw new Error(target.name + ": vehicle steering input did not change its heading: " +
+          JSON.stringify({ before: vehicleYawBefore, ...vehicleDiagnostics }));
+      }
+    } finally {
+      await page.keyboard.up("ArrowUp");
     }
     await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
