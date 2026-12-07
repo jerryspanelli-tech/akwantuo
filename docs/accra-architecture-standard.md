@@ -49,3 +49,19 @@ Before integrating the generated GLB, place the binary in stable repository or C
 ## Visual reference
 
 The first JANCTION Render showcase established the material direction: warm sandstone and plaster, terracotta sun-shading, dark bronze glazing, concrete sidewalks, asphalt, tropical planting and human-scaled street furniture. This is a direction study, not a replacement for the in-game Greater Accra world.
+
+
+## Second generated reusable asset
+
+Creations3D model: GJLQuYDd75XyvPeQKkCl  
+Asset: premium contemporary East Legon family villa  
+Format: GLB  
+Measured geometry: 12,516 triangles  
+Measured dimensions: 20.00 m × 14.41 m × 18.72 m  
+Export size: 296,148 bytes  
+Target budget: 18,000 triangles  
+Intended use: a reusable East Legon residential hero asset, pending stable project storage and PlayCanvas validation.
+
+The villa includes a two-storey massing, broad frontage, shaded veranda, warm ivory/sand finishes, terracotta privacy screens, bronze-framed dark glazing, cantilevered roof edges, recessed entrance, two-car garage, balcony and rooftop service screen. Its JANCTION turntable preview passed the visual critic with a score of 100 and used 4.33 GPU-seconds. The preview is a render review, not proof of in-game integration.
+
+The two successful Creations3D generations used the available 8 credits. Do not queue further paid/credit-consuming model generations without checking the balance and getting approval.
