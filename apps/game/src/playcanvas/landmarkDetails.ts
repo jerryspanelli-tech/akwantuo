@@ -32,9 +32,224 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     dark: makeMaterial(0.08, 0.12, 0.12),
     water: makeMaterial(0.06, 0.34, 0.45),
     grass: makeMaterial(0.16, 0.36, 0.2),
-    track: makeMaterial(0.58, 0.25, 0.17)
-…[1 chars truncated — re-run with head/grep/tail for full output]…
- < 3; floor++) for (let bay = 0; bay < 2; bay++) {
+    track: makeMaterial(0.58, 0.25, 0.17),
+    white: makeMaterial(0.88, 0.86, 0.78)
+  };
+  mats.glass.specular = new Color(0.28, 0.31, 0.33);
+  mats.glass.gloss = 0.68;
+  mats.glass.update();
+  mats.blueGlass.specular = new Color(0.30, 0.35, 0.38);
+  mats.blueGlass.gloss = 0.64;
+  mats.blueGlass.update();
+  mats.water.specular = new Color(0.30, 0.36, 0.40);
+  mats.water.gloss = 0.62;
+  mats.water.update();
+
+  function makeMaterial(r: number, g: number, b: number): StandardMaterial {
+    const value = new StandardMaterial();
+    value.diffuse = new Color(r, g, b);
+    value.specular = new Color(0.12, 0.12, 0.12);
+    value.gloss = 0.24;
+    value.update();
+    return value;
+  }
+  function box(name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial, yaw = 0): Entity {
+    const entity = new Entity(name);
+    entity.addComponent("render", { type: "box", material, castShadows: false, receiveShadows: true });
+    entity.setPosition(x, y, z);
+    entity.setLocalScale(w, h, d);
+    if (yaw) entity.setEulerAngles(0, yaw, 0);
+    includeModelBounds(x, z, w / 2, d / 2, yaw);
+    app.root.addChild(entity);
+    return entity;
+  }
+  function cylinder(name: string, x: number, y: number, z: number, diameter: number, height: number, material: StandardMaterial): Entity {
+    const entity = new Entity(name);
+    entity.addComponent("render", { type: "cylinder", material, castShadows: false, receiveShadows: true });
+    entity.setPosition(x, y, z);
+    entity.setLocalScale(diameter, height, diameter);
+    includeModelBounds(x, z, diameter / 2, diameter / 2);
+    app.root.addChild(entity);
+    return entity;
+  }
+  function sphere(name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial): Entity {
+    const entity = new Entity(name);
+    entity.addComponent("render", { type: "sphere", material, castShadows: false, receiveShadows: true });
+    entity.setPosition(x, y, z);
+    entity.setLocalScale(sx, sy, sz);
+    includeModelBounds(x, z, sx / 2, sz / 2);
+    app.root.addChild(entity);
+    return entity;
+  }
+  const at = (id: string): Point => {
+    const item = footprint.get(id);
+    if (!item) throw new Error("Missing registered landmark footprint: " + id);
+    activeLandmarkId = id;
+    return { x: item.x, z: item.z };
+  };
+
+  // Villaggio Vista: three unequal glass towers, deep podium and Ghana-inspired
+  // gold/green vertical fins. The registered footprint and map position stay unchanged.
+  {
+    const p = at("villaggio-vista");
+    box("Villaggio Vista retail podium", p.x, 18, p.z, 132, 36, 110, mats.pale);
+    box("Villaggio Vista podium glazing", p.x, 20, p.z + 58, 112, 12, 2, mats.blueGlass);
+    const towers = [
+      { name: "Aqua", dx: -39, dz: 0, w: 27, d: 28, h: 58 },
+      { name: "Azure", dx: 0, dz: -5, w: 29, d: 30, h: 78 },
+      { name: "Alto", dx: 39, dz: 2, w: 31, d: 31, h: 91 }
+    ];
+    for (const tower of towers) {
+      const bottom = 36;
+      box("Villaggio Vista " + tower.name + " glass tower", p.x + tower.dx, bottom + tower.h / 2, p.z + tower.dz, tower.w, tower.h, tower.d, mats.glass);
+      box("Villaggio Vista " + tower.name + " kente fin", p.x + tower.dx, bottom + tower.h / 2, p.z + tower.dz - tower.d / 2 - 0.18, 1.5, tower.h * 0.94, 0.35, mats.gold);
+      for (const level of [0.34, 0.68]) {
+        box("Villaggio Vista " + tower.name + " facade band", p.x + tower.dx, bottom + tower.h * level, p.z + tower.dz - tower.d / 2 - 0.24, tower.w + 0.4, 0.16, 0.24, mats.pale);
+      }
+      box("Villaggio Vista " + tower.name + " crown", p.x + tower.dx, bottom + tower.h + 0.8, p.z + tower.dz, tower.w + 1.5, 1.6, tower.d + 1.5, mats.roof);
+    }
+  }
+
+  // The Signature: two separate East Legon residential towers with floor plates,
+  // vertical fins, roof crowns and a shared entrance podium.
+  {
+    const p = at("the-signature");
+    box("The Signature residential podium", p.x, 26, p.z, 126, 52, 128, mats.pale);
+    box("The Signature entrance canopy", p.x, 10, p.z + 48, 72, 1.2, 16, mats.gold);
+    for (const tower of [
+      { name: "North", dx: -25, w: 31, h: 74 },
+      { name: "South", dx: 22, w: 29, h: 61 }
+    ]) {
+      const baseY = 52;
+      box("The Signature " + tower.name + " tower", p.x + tower.dx, baseY + tower.h / 2, p.z, tower.w, tower.h, 31, mats.blueGlass);
+      for (const side of [-1, 1]) {
+        box("The Signature " + tower.name + " gold fin", p.x + tower.dx + side * (tower.w / 2 - 1.5), baseY + tower.h / 2, p.z - 15.8, 1.1, tower.h * 0.98, 0.35, mats.gold);
+      }
+      for (const level of [0.25, 0.5, 0.75]) {
+        box("The Signature " + tower.name + " floor band", p.x + tower.dx, baseY + tower.h * level, p.z - 15.7, tower.w + 0.25, 0.12, 0.25, mats.white);
+      }
+      box("The Signature " + tower.name + " roof crown", p.x + tower.dx, baseY + tower.h + 0.8, p.z, tower.w + 1.2, 1.6, 32, mats.pale);
+    }
+  }
+
+  // Accra Mall: broad retail frontage, glass shop bays, a visible entrance,
+  // roof skylights and a proper forecourt within the existing mall footprint.
+  {
+    const p = at("accra-mall");
+    box("Accra Mall retail volume", p.x, 9, p.z, 190, 18, 188, mats.concrete);
+    const frontZ = p.z + 101;
+    box("Accra Mall continuous glazed frontage", p.x, 7.5, frontZ, 174, 13, 0.65, mats.blueGlass);
+    box("Accra Mall main entrance portal", p.x, 8.5, frontZ + 1.1, 30, 15, 1.2, mats.pale);
+    box("Accra Mall entrance glass doors", p.x, 6.2, frontZ + 1.85, 20, 8.2, 0.18, mats.glass);
+    box("Accra Mall red identity sign", p.x, 17.2, frontZ + 1.3, 46, 3.4, 0.6, mats.red);
+    for (let bay = 0; bay < 5; bay++) {
+      const x = p.x - 62 + bay * 31;
+      box("Accra Mall shop bay " + bay, x, 6.4, frontZ + 0.65, 15.5, 9.4, 0.22, bay % 2 ? mats.glass : mats.blueGlass);
+      box("Accra Mall shop canopy " + bay, x, 12, frontZ + 1.25, 16.5, 0.42, 1.5, mats.pale);
+    }
+    for (let i = 0; i < 3; i++) {
+      box("Accra Mall roof skylight " + i, p.x - 60 + i * 30, 19.1, p.z - 28, 18, 0.55, 24, mats.blueGlass);
+    }
+    box("Accra Mall parking forecourt", p.x, 0.035, p.z + 126, 190, 0.08, 34, mats.concrete);
+  }
+
+  // Kotoka International Airport: long terminal concourse, repeated glazed gates,
+  // departure canopy, air-traffic control tower and apron-side service wing.
+  {
+    const p = at("kotoka-airport");
+    // Compact runway and apron-side taxi strip. These are stylised gameplay
+    // surfaces contained by the registered airport footprint, not surveyed
+    // runway bearings, dimensions or operational airport data.
+    box("Kotoka runway asphalt", p.x, 0.035, p.z - 55, 390, 0.07, 26, mats.dark);
+    box("Kotoka runway centreline", p.x, 0.078, p.z - 55, 350, 0.018, 0.28, mats.white);
+    for (const side of [-1, 1]) {
+      box("Kotoka runway threshold bar " + side, p.x + side * 177, 0.08, p.z - 55, 1.2, 0.02, 18, mats.white);
+      for (let mark = 0; mark < 6; mark++) {
+        box("Kotoka runway threshold marking " + side + " " + mark, p.x + side * (148 + mark * 4.2), 0.082, p.z - 55, 2.4, 0.02, 0.65, mats.white);
+      }
+    }
+    box("Kotoka runway designation west", p.x - 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
+    box("Kotoka runway designation east", p.x + 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
+    box("Kotoka terminal main building", p.x, 8, p.z + 8, 390, 16, 96, mats.concrete);
+    box("Kotoka terminal main concourse", p.x, 13, p.z + 18, 370, 10, 38, mats.pale);
+    box("Kotoka terminal glass curtain wall", p.x, 10.5, p.z + 38, 350, 7, 0.5, mats.blueGlass);
+    box("Kotoka terminal departure roof", p.x, 19, p.z + 16, 390, 1.6, 48, mats.roof);
+    box("Kotoka terminal landside canopy", p.x, 7.7, p.z + 52, 340, 1, 18, mats.white);
+    for (let bay = 0; bay < 7; bay++) {
+      const x = p.x - 144 + bay * 48;
+      box("Kotoka terminal gate mullion " + bay, x, 10.5, p.z + 38.35, 0.35, 7.2, 0.18, mats.pale);
+    }
+    box("Kotoka terminal east pier", p.x + 190, 8, p.z - 18, 110, 14, 34, mats.concrete);
+    box("Kotoka terminal west pier", p.x - 190, 8, p.z - 18, 110, 14, 34, mats.concrete);
+    box("Kotoka air traffic control tower shaft", p.x + 220, 20, p.z - 62, 9, 38, 9, mats.pale);
+    box("Kotoka air traffic control glass cab", p.x + 220, 40, p.z - 62, 15, 5, 15, mats.blueGlass);
+    box("Kotoka air traffic control roof", p.x + 220, 43, p.z - 62, 17, 0.8, 17, mats.roof);
+  }
+
+  // Accra Sports Stadium: open oval playing field, red athletics ring,
+  // four seating stands and a segmented roof rim.
+  {
+    const p = at("accra-sports-stadium");
+    cylinder("Accra Sports Stadium athletics outer ring", p.x, 0.18, p.z, 186, 0.28, mats.track);
+    cylinder("Accra Sports Stadium pitch base", p.x, 0.24, p.z, 132, 0.2, mats.grass);
+    box("Accra Sports Stadium pitch marking", p.x, 0.38, p.z, 82, 0.035, 48, mats.white);
+    const stands = [
+      { name: "North", dx: 0, dz: -61, yaw: 0, w: 136, d: 20 },
+      { name: "South", dx: 0, dz: 61, yaw: 0, w: 136, d: 20 },
+      { name: "East", dx: 75, dz: 0, yaw: 90, w: 20, d: 110 },
+      { name: "West", dx: -75, dz: 0, yaw: 90, w: 20, d: 110 }
+    ];
+    for (const stand of stands) {
+      box("Accra Sports Stadium " + stand.name + " grandstand", p.x + stand.dx, 9, p.z + stand.dz, stand.w, 18, stand.d, mats.concrete, stand.yaw);
+      box("Accra Sports Stadium " + stand.name + " roof", p.x + stand.dx, 18.8, p.z + stand.dz, stand.w + 4, 1.2, stand.d + 5, mats.roof, stand.yaw);
+    }
+  }
+
+  // University of Ghana, Legon: a compact but recognisable campus core.
+  // The Main Hall remains the visual anchor; the surrounding library, lecture
+  // hall, academic block, residences, student centre and formal gate make this
+  // read as a university campus rather than a single isolated monument.
+  {
+    const p = at("university-of-ghana");
+    // Main Hall: warm masonry, red roof and the distinctive clock tower.
+    box("University of Ghana Main Hall main block", p.x, 10, p.z, 68, 20, 40, mats.stone);
+    box("University of Ghana Main Hall front portico", p.x, 11, p.z + 21, 72, 22, 2.2, mats.stone);
+    box("University of Ghana Main Hall red hipped roof", p.x, 21, p.z, 75, 2.2, 44, mats.red);
+    box("University of Ghana Main Hall clock tower", p.x, 34, p.z - 15, 14, 24, 14, mats.pale);
+    box("University of Ghana Main Hall clock face", p.x, 42, p.z - 22.3, 5.4, 5.4, 0.35, mats.dark);
+    sphere("University of Ghana Main Hall clock dial", p.x, 42, p.z - 22.55, 4.4, 4.4, 0.18, mats.white);
+    box("University of Ghana Main Hall clock hand vertical", p.x, 42, p.z - 22.72, 0.18, 3.1, 0.08, mats.dark);
+    box("University of Ghana Main Hall clock hand horizontal", p.x + 0.75, 42, p.z - 22.74, 1.6, 0.18, 0.08, mats.dark);
+    for (const side of [-1, 1]) {
+      box("University of Ghana Main Hall entrance wing", p.x + side * 49, 6.5, p.z + 5, 29, 13, 27, mats.stone);
+      box("University of Ghana Main Hall entrance wing roof", p.x + side * 49, 13.2, p.z + 5, 31, 0.8, 29, mats.red);
+    }
+
+    // Campus academic buildings are deliberately varied in massing and roofline.
+    const libraryX = p.x - 68, lectureX = p.x + 68, northZ = p.z - 30;
+    box("University of Ghana Balme Library academic wing", libraryX, 7, northZ, 42, 14, 36, mats.pale);
+    box("University of Ghana Balme Library roof", libraryX, 14.4, northZ, 45, 1.1, 39, mats.roof);
+    box("University of Ghana Balme Library entrance canopy", libraryX, 8.5, northZ + 19, 20, 0.7, 5, mats.gold);
+    for (let bay = 0; bay < 4; bay++) {
+      box("University of Ghana Balme Library window bay " + bay, libraryX - 14 + bay * 9.2, 7.5, northZ + 18.4, 5.2, 7.2, 0.25, mats.glass);
+    }
+    box("University of Ghana lecture theatre", lectureX, 6.5, northZ, 42, 13, 36, mats.stone);
+    box("University of Ghana lecture theatre roof", lectureX, 13.3, northZ, 45, 0.9, 39, mats.red);
+    box("University of Ghana lecture theatre glazed frontage", lectureX, 6.2, northZ + 18.3, 30, 7.2, 0.25, mats.blueGlass);
+    box("University of Ghana north academic block", p.x, 5.5, p.z - 59, 72, 11, 16, mats.pale);
+    box("University of Ghana north academic block roof", p.x, 11.3, p.z - 59, 75, 0.8, 18, mats.roof);
+    for (let bay = 0; bay < 5; bay++) {
+      box("University of Ghana academic block window " + bay, p.x - 28 + bay * 14, 6.2, p.z - 50.7, 7, 5.5, 0.22, mats.glass);
+    }
+
+    // Student centre and two compact residence blocks complete the campus core.
+    box("University of Ghana student centre", p.x, 5.5, p.z + 50, 62, 11, 22, mats.green);
+    box("University of Ghana student centre roof", p.x, 11.3, p.z + 50, 65, 0.8, 25, mats.gold);
+    for (const side of [-1, 1]) {
+      const residenceX = p.x + side * 72;
+      box("University of Ghana student residence " + side, residenceX, 7.5, p.z + 42, 30, 15, 34, mats.pale);
+      box("University of Ghana student residence roof " + side, residenceX, 15.3, p.z + 42, 32, 0.9, 36, mats.red);
+      for (let floor = 0; floor < 3; floor++) for (let bay = 0; bay < 2; bay++) {
         box("University of Ghana residence window " + side + " " + floor + " " + bay,
           residenceX - 7 + bay * 14, 4.2 + floor * 4.2, p.z + 59.2, 5.4, 2.1, 0.22, mats.glass);
       }
