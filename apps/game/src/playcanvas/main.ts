@@ -202,6 +202,36 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  document.documentElement.dataset.akwantuoArchitectureModels = "loading";
+  let loadedArchitectureModels = 0;
+  const architectureModelLoads = world.heroArchitecture.map((model) => new Promise<void>((resolve) => {
+    app.assets.loadFromUrl(model.url, "container", (error, asset) => {
+      try {
+        if (error || !asset?.resource) throw error ?? new Error("GLB container has no resource.");
+        const container = asset.resource as any;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          throw new Error("GLB container has no render assets.");
+        }
+        const building = container.instantiateRenderEntity({ castShadows: !coarsePointer });
+        building.name = "AKWANTUO authored " + model.id;
+        building.enabled = true;
+        building.setPosition(model.x, 0, model.z);
+        building.setEulerAngles(0, model.yaw, 0);
+        building.setLocalScale(model.scale, model.scale, model.scale);
+        app.root.addChild(building);
+        loadedArchitectureModels++;
+        document.documentElement.dataset.akwantuoArchitectureModelsLoaded = String(loadedArchitectureModels);
+      } catch (loadError) {
+        console.error("[AKWANTUO] Authored architecture GLB failed:", model.id, loadError);
+      }
+      resolve();
+    });
+  }));
+  void Promise.all(architectureModelLoads).then(() => {
+    document.documentElement.dataset.akwantuoArchitectureModels =
+      loadedArchitectureModels === world.heroArchitecture.length ? "loaded" : "partial";
+    document.documentElement.dataset.akwantuoArchitectureModelsExpected = String(world.heroArchitecture.length);
+  });
   document.documentElement.dataset.akwantuoCedarCrestHomes = String(world.districtVisuals.filter(item => item.name.endsWith(" main villa")).length);
   document.documentElement.dataset.akwantuoCedarCrestRoadPieces = String(world.districtVisuals.filter(item => item.name.startsWith("Cedar Crest") && item.name.endsWith(" asphalt")).length);
   document.documentElement.dataset.akwantuoCedarCrestVehicleProps = String(world.districtVisuals.filter(item => /^Cedar Crest.*(vehicle|car|npc)/i.test(item.name)).length);
