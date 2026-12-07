@@ -326,8 +326,13 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
     if (anchor.regionId === "greater-accra") continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
-    const isModern = anchor.regionId === "airport-city" || anchor.regionId === "east-legon" || anchor.regionId === "tema";
-    const facade = isMarket ? mats.market : isModern ? mats.modern : mats.residential;
+    const isAirport = anchor.regionId === "airport-city";
+    const isEastLegon = anchor.regionId === "east-legon";
+    const isTema = anchor.regionId === "tema" || anchor.regionId === "spintex";
+    const isCoastal = anchor.regionId === "labadi";
+    const isDenseResidential = anchor.regionId === "madina-adenta" || anchor.regionId === "dansoman" || anchor.regionId === "achimota" || anchor.regionId === "legon";
+    const isModern = isAirport || isEastLegon || isTema;
+    const facade = isMarket ? mats.market : isAirport ? mats.modern : isTema ? mats.industrial : isEastLegon ? mats.lightConcrete : isCoastal ? mats.sand : mats.residential;
     const name = districtNames[anchor.regionId] ?? anchor.regionId.toUpperCase();
     box(name + " sign post", anchor.x - 35, 3.1, anchor.z + 65, 0.55, 6.2, 0.55, mats.roof);
     box(name + " green sign", anchor.x - 35, 5.4, anchor.z + 65, 13, 2.1, 0.42, makeSignMaterial(name));
@@ -375,9 +380,45 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
         box(name + " facade pilaster", p.x, height / 2, p.z, 0.45, height, depth + 0.15, mats.lightConcrete, yaw);
       }
       box(name + " rooftop utility", x + width * 0.18, height + 0.85, z - depth * 0.12, width * 0.24, 1.4, depth * 0.22, mats.concrete, yaw);
-      if (isMarket) {
+
+      // District-specific silhouettes: keep the shared footprint system, but avoid
+      // giving every part of Accra the same generic mid-rise facade.
+      if (isAirport) {
+        // Office podium, vertical bronze fins and a restrained glazed crown.
+        box(name + " office podium", x, 1.05, z, width + 2.4, 2.1, depth + 2.4, mats.concrete, yaw);
+        for (let fin = -1; fin <= 1; fin++) {
+          const p = local(fin * width * 0.31, depth / 2 + 0.18);
+          box(name + " bronze solar fin", p.x, height * 0.52, p.z, 0.22, height * 0.82, 0.34, mats.gold, yaw);
+        }
+        box(name + " rooftop plant screen", x, height + 1.05, z - depth * 0.3, width * 0.58, 1.8, 0.35, mats.roof, yaw);
+      } else if (isEastLegon) {
+        // Residential blocks read as apartment villas, with shaded terraces.
+        const p = local(0, depth / 2 + 0.8);
+        box(name + " deep terrace canopy", p.x, Math.min(height - 0.5, 4.2), p.z, width * 0.88, 0.24, 1.8, mats.roof, yaw);
+        box(name + " entry portal", p.x, 1.7, p.z + 0.22, width * 0.2, 3.4, 0.28, mats.gold, yaw);
+        box(name + " rooftop pergola beam", x, height + 1.0, z, width * 0.62, 0.18, depth * 0.42, mats.roof, yaw);
+      } else if (isMarket) {
         const p = local(0, depth / 2 + 0.5);
         box(name + " market awning", p.x, 2.4, p.z, width * 0.82, 0.28, 2.4, i % 2 ? mats.red : mats.gold, yaw);
+        box(name + " shopfront arcade", p.x, 1.55, p.z - 0.18, width * 0.72, 2.8, 0.18, mats.glass, yaw);
+        if (i % 2 === 0) box(name + " loading shutter", p.x, 1.25, p.z + 0.28, width * 0.34, 2.2, 0.12, mats.roof, yaw);
+      } else if (isTema) {
+        // Tema / Spintex workshops and logistics buildings have long industrial bays.
+        const p = local(0, depth / 2 + 0.16);
+        box(name + " industrial loading bay", p.x, 2.0, p.z, width * 0.58, 3.8, 0.24, mats.roof, yaw);
+        box(name + " loading dock", p.x, 0.48, p.z + 0.8, width * 0.72, 0.72, 1.4, mats.lightConcrete, yaw);
+        box(name + " ribbed roof strip", x, height + 0.38, z, width * 0.92, 0.16, depth * 0.72, mats.roof, yaw);
+      } else if (isCoastal) {
+        const p = local(0, depth / 2 + 0.75);
+        box(name + " coastal veranda canopy", p.x, 3.0, p.z, width * 0.92, 0.22, 2.1, mats.lightConcrete, yaw);
+        for (const side of [-1, 1]) {
+          const q = local(side * width * 0.38, depth / 2 + 1.5);
+          box(name + " veranda column", q.x, 1.55, q.z, 0.22, 3.1, 0.22, mats.roof, yaw);
+        }
+      } else if (isDenseResidential && i % 2 === 0) {
+        // Incremental upper-floor additions and rooftop water storage.
+        box(name + " incremental upper room", x + width * 0.12, height + 0.85, z, width * 0.42, 1.7, depth * 0.46, mats.concrete, yaw);
+        box(name + " rooftop water tank", x - width * 0.22, height + 1.15, z - depth * 0.2, 1.2, 1.7, 1.2, mats.industrial, yaw);
       }
     }
   }
