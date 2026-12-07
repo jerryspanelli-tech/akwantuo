@@ -66,12 +66,21 @@ export function createWorldBlockerIndex(blockers: readonly WorldBlocker[], cellS
   };
 }
 
+export type HeroArchitectureAsset = {
+  id: "airport-city-mixed-use" | "east-legon-villa";
+  url: string;
+  x: number;
+  z: number;
+  yaw: number;
+  scale: number;
+};
 export type GreaterAccraWorld = {
   blockers: WorldBlocker[];
   spawn: { x: number; z: number };
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
   districtVisuals: DistrictVisualDescriptor[];
+  heroArchitecture: HeroArchitectureAsset[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -89,6 +98,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
+  const heroArchitecture: HeroArchitectureAsset[] = [];
   let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
@@ -350,6 +360,30 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
       const floors = isModern ? 5 + (i % 4) : isMarket ? 1 + (i % 2) : 2 + (i % 3);
       const height = floors * 3.2;
       const yaw = (i * 23) % 360;
+      // Replace one generic procedural block in each showcase district with
+      // the authored, mobile-optimised GLB. Keep the exact same safe plot
+      // placement and register its real footprint for player/traffic clearance.
+      if (isAirport && i === 0) {
+        const modelYaw = 90;
+        const modelScale = 1.45;
+        heroArchitecture.push({
+          id: "airport-city-mixed-use",
+          url: "https://d2ol7oe51mr4n9.cloudfront.net/user_3N7f1eVvg4kZjzg1caFz3EyXTz7/6a980b6e-178a-435b-9439-8d9b31800a0a.glb",
+          x, z, yaw: modelYaw, scale: modelScale
+        });
+        blockers.push({ x, z, hx: 9.544984102249146 * modelScale / 2, hz: 20 * modelScale / 2, yaw: modelYaw });
+        continue;
+      }
+      if (isEastLegon && i === 0) {
+        const modelScale = 1.15;
+        heroArchitecture.push({
+          id: "east-legon-villa",
+          url: "https://d2ol7oe51mr4n9.cloudfront.net/user_3N7f1eVvg4kZjzg1caFz3EyXTz7/9099f3e9-b329-46b0-a193-407497b8ba27.glb",
+          x, z, yaw, scale: modelScale
+        });
+        blockers.push({ x, z, hx: 20 * modelScale / 2, hz: 18.72429847717285 * modelScale / 2, yaw });
+        continue;
+      }
       box(name + " district building", x, height / 2, z, width, height, depth, facade, yaw, true);
       box(name + " roof parapet", x, height + 0.18, z, width + 0.6, 0.36, depth + 0.6, mats.roof, yaw);
       // Layered facade detailing: recessed glazing, pale frames, balcony ledges,
@@ -785,6 +819,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
+    heroArchitecture,
     // Stand on the concrete apron beside the marked taxi bay, not on top of the dark asphalt patch.
     spawn: { x: 1570.5, z: -1421 },
     taxiSpawn: { x: 1574.2, z: -1420 },
