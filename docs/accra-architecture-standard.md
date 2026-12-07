@@ -79,3 +79,9 @@ The PlayCanvas world builder now assigns district-specific architectural accents
 - Madina / Dansoman / Achimota / Legon residential areas: selected incremental upper-room additions and rooftop water tanks.
 
 This is a procedural geometry enhancement, not yet a replacement of the whole city with scanned or authored GLB assets. It intentionally reuses the existing world builder materials and footprint placements to avoid moving buildings into roads or changing landmark collision bounds. The new geometry increases scene complexity; the preview build and device performance checks remain required before considering it production-ready.
+
+## University of Ghana, Legon campus core — Dec 7, 2026
+
+The existing University of Ghana landmark has been expanded from a Main Hall-only composition into a compact campus core: Main Hall and clock tower, Balme Library-inspired academic wing, lecture theatre, north academic block, student centre, two student-residence blocks, formal gate/signage, forecourt, walkways and landscaped shade trees. The campus remains within its registered landmark footprint so it does not silently expand into nearby roads or neighbouring sites.
+
+The current geometry is a gameplay-scale architectural interpretation, not a surveyed or exact recreation of the full University of Ghana campus. Building placement, campus boundaries, internal circulation and the future school-system interaction points still need reference-photo/GIS review before being described as geographically exact or used for formal campus navigation.
