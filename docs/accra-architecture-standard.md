@@ -65,3 +65,17 @@ Intended use: a reusable East Legon residential hero asset, pending stable proje
 The villa includes a two-storey massing, broad frontage, shaded veranda, warm ivory/sand finishes, terracotta privacy screens, bronze-framed dark glazing, cantilevered roof edges, recessed entrance, two-car garage, balcony and rooftop service screen. Its JANCTION turntable preview passed the visual critic with a score of 100 and used 4.33 GPU-seconds. The preview is a render review, not proof of in-game integration.
 
 The two successful Creations3D generations used the available 8 credits. Do not queue further paid/credit-consuming model generations without checking the balance and getting approval.
+
+
+## Procedural district facade pass — Dec 7, 2026
+
+The PlayCanvas world builder now assigns district-specific architectural accents while retaining the existing landmark footprint placement and road system:
+
+- Airport City: office podiums, bronze solar fins and rooftop plant screens.
+- East Legon: deep terrace canopies, entrance portals and rooftop pergola beams.
+- Accra Central / Makola and Kaneshie: market awnings, glazed shopfront arcades and selected loading shutters.
+- Tema / Spintex: industrial loading bays, raised docks and ribbed roof strips.
+- Labadi: coastal veranda canopies and supporting columns.
+- Madina / Dansoman / Achimota / Legon residential areas: selected incremental upper-room additions and rooftop water tanks.
+
+This is a procedural geometry enhancement, not yet a replacement of the whole city with scanned or authored GLB assets. It intentionally reuses the existing world builder materials and footprint placements to avoid moving buildings into roads or changing landmark collision bounds. The new geometry increases scene complexity; the preview build and device performance checks remain required before considering it production-ready.
