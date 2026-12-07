@@ -198,9 +198,16 @@ export function createRoadStreaming(
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
   };
-  type StreetlightPlacement = RoadPoint & { yaw: number; side: number };
+  type StreetlightPlacement = RoadPoint & { yaw: number; side: number; offset: number };
   const streetlightsByChunk = new Map<string, StreetlightPlacement[]>();
-  const indexStreetlights = (points: readonly RoadPoint[], spacing = 84) => {
+  const streetlightSideIsBlocked = (x: number, z: number): boolean => roadBlockers.some((blocker) => {
+    const radians = blocker.yaw * Math.PI / 180;
+    const dx = x - blocker.x, dz = z - blocker.z;
+    const localX = dx * Math.cos(radians) - dz * Math.sin(radians);
+    const localZ = dx * Math.sin(radians) + dz * Math.cos(radians);
+    return Math.abs(localX) < blocker.hx + 1.1 && Math.abs(localZ) < blocker.hz + 1.1;
+  });
+  const indexStreetlights = (points: readonly RoadPoint[], roadWidthMeters: number, spacing = 84) => {
     if (points.length < 2) return;
     let travelled = 0;
     let nextPlacement = spacing / 2;
@@ -213,8 +220,24 @@ export function createRoadStreaming(
       while (nextPlacement <= travelled + length) {
         const t = (nextPlacement - travelled) / length;
         const point = { x: a.x + dx * t, z: a.z + dz * t };
-        const placement = { ...point, yaw: Math.atan2(dx, dz) * 180 / Math.PI, side: placementIndex % 2 === 0 ? 1 : -1 };
-        addToBucket(streetlightsByChunk, chunkKey(point.x, point.z), placement);
+        const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
+        const offset = roadWidthMeters / 2 + 2.5;
+        const preferredSide = placementIndex % 2 === 0 ? 1 : -1;
+        const radians = yaw * Math.PI / 180;
+        const candidate = (side: number) => ({
+          x: point.x + Math.cos(radians) * side * offset,
+          z: point.z - Math.sin(radians) * side * offset
+        });
+        let side = preferredSide;
+        let pole = candidate(side);
+        if (streetlightSideIsBlocked(pole.x, pole.z)) {
+          side = -preferredSide;
+          pole = candidate(side);
+        }
+        // Never put a pole inside a known building/site footprint.
+        if (!streetlightSideIsBlocked(pole.x, pole.z)) {
+          addToBucket(streetlightsByChunk, chunkKey(point.x, point.z), { ...point, yaw, side, offset });
+        }
         placementIndex++;
         nextPlacement += spacing;
       }
@@ -250,7 +273,7 @@ export function createRoadStreaming(
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
   for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-    indexStreetlights(street.points);
+    indexStreetlights(street.points, street.width);
     authoredRoadLines.push({ id: street.name, points: street.points, width: street.width });
     registerJunctionEndpoint(street.name, street.points[0], street.width);
     registerJunctionEndpoint(street.name, street.points[street.points.length - 1], street.width);
@@ -287,7 +310,7 @@ export function createRoadStreaming(
     // carriageways drift across local streets. Short straight chords preserve
     // the road graph while keeping each streamed mesh piece manageable.
     const points = subdividePolyline(path.points, 18);
-    if (!motorway) indexStreetlights(path.points);
+    if (!motorway) indexStreetlights(path.points, width);
     let routeDistance = 0;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
@@ -394,15 +417,14 @@ export function createRoadStreaming(
         pad.setLocalScale(diameter, 0.16, diameter);
         root.addChild(pad);
       };
-      const addStreetlight = (x: number, z: number, yaw: number, side: number) => {
+      const addStreetlight = (x: number, z: number, yaw: number, side: number, roadsideOffset: number) => {
         // Ghanaian urban streetlight: tapered-looking steel mast, short outreach
         // arm and a warm LED head. Actual point-light output follows the day cycle.
         const radians = yaw * Math.PI / 180;
         const nx = Math.cos(radians) * side;
         const nz = -Math.sin(radians) * side;
-        // Keep the pole fully outside the carriageway; the previous 5.2 m
-        // offset put poles inside wide roads and occasionally in the lane centre.
-        const roadsideOffset = 9.25;
+        // Place the pole beyond the full carriageway width plus a clear verge.
+        // Wide arterials therefore get a wider offset than narrow local streets.
         const px = x + nx * roadsideOffset;
         const pz = z + nz * roadsideOffset;
         addBox("Streetlight steel pole", px, 3.35, pz, 0.16, 6.7, 0.16, concrete, yaw);
@@ -485,7 +507,7 @@ export function createRoadStreaming(
         }
 
         for (const light of streetlightsByChunk.get(key) ?? []) {
-          addStreetlight(light.x, light.z, light.yaw, light.side);
+          addStreetlight(light.x, light.z, light.yaw, light.side, light.offset);
         }
 
         for (const point of junctionsByChunk.get(key) ?? []) {
@@ -594,7 +616,7 @@ export function createRoadStreaming(
         loadedChunks: manager.getLoadedChunkKeys().length,
         pendingChunks: manager.getPendingChunkKeys().length,
         loadedChunkKeys: manager.getLoadedChunkKeys(),
-        streetLights: streetlightEntities.size, nightLevel, streetlightIntensity: nightLevel * 18
+        streetLights: streetlightEntities.size, nightLevel, streetlightIntensity: nightLevel * 9.5
       };
     },
     dispose() {
