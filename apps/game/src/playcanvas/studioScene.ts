@@ -129,15 +129,16 @@ export function createStudioScene(app: AppBase): StudioSceneController {
             const label = `${nodeName} ${materialName}`;
             if (!material) continue;
             if (/(windshield|windscreen|window|glass|glazing|car.?glass)/.test(label)) {
-              material.diffuse = new Color(0.13, 0.22, 0.25);
-              material.specular = new Color(0.72, 0.79, 0.82);
+              material.diffuse = new Color(0.035, 0.085, 0.11);
+              material.specular = new Color(0.38, 0.46, 0.5);
               material.gloss = 78;
               if ("metalness" in material) material.metalness = 0.12;
               if ("emissive" in material) material.emissive = new Color(0.005, 0.009, 0.012);
               material.update?.();
             } else if (/(road|asphalt|street|carriageway)/.test(label)) {
+              material.diffuse = new Color(0.14, 0.15, 0.16);
               material.gloss = Math.min(Number(material.gloss ?? 20), 24);
-              if ("emissive" in material) material.emissive = new Color(0.018, 0.02, 0.022);
+              if ("emissive" in material) material.emissive = new Color(0.02, 0.022, 0.024);
               material.update?.();
             }
           }
