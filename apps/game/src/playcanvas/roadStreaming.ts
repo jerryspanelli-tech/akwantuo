@@ -217,6 +217,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           }
         }
 
+        // Circle's shared node is a single paved junction apron. It sits a
+        // fraction above the adjoining asphalt to hide coplanar slab seams and
+        // stop the overlapping approach meshes from flickering at the centre.
+        if (key === "-1:0") {
+          addBox("Kwame Nkrumah Circle continuous junction apron", -450, 0.041, 450, 54, 0.16, 54, asphalt, 0);
+        }
+
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
         for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
