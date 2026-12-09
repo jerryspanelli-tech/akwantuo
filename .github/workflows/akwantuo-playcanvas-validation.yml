@@ -1,0 +1,30 @@
+name: AKWANTUO PlayCanvas validation
+
+on:
+  push:
+    branches:
+      - test/vehicle-footprint-collision
+  pull_request:
+    branches:
+      - test/akwantuo-minimap-build-fix
+
+permissions:
+  contents: read
+
+jobs:
+  playcanvas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Type-check shared package and game
+        run: npm run typecheck
+      - name: Build PlayCanvas bundle
+        run: npm exec --workspace @akwantuo/game -- vite build
