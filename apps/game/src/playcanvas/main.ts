@@ -555,6 +555,27 @@ async function boot() {
       return overlaps(sx, sz);
     });
   };
+  // Sweep the rotated footprint between frames. Endpoint-only checks can
+  // tunnel through blockers when a mobile frame stalls or the car turns fast.
+  const vehicleSweepOverlaps = (
+    fromX: number, fromZ: number, toX: number, toZ: number,
+    fromYaw: number, toYaw: number
+  ) => {
+    const dx = toX - fromX, dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dz);
+    const angleDelta = Math.atan2(Math.sin(toYaw - fromYaw), Math.cos(toYaw - fromYaw));
+    const cornerRadius = Math.hypot(2.2, 1.02);
+    const sweptDistance = distance + Math.abs(angleDelta) * cornerRadius;
+    const steps = Math.max(1, Math.ceil(sweptDistance / 0.55));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = fromX + dx * t;
+      const z = fromZ + dz * t;
+      const yaw = fromYaw + angleDelta * t;
+      if (vehicleOverlaps(x, z, yaw)) return true;
+    }
+    return false;
+  };
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
     const p = player.getPosition();
@@ -713,11 +734,15 @@ async function boot() {
       }
       const steeringGrip = 0.3 + Math.min(Math.abs(vehicleSpeed) / 8, 1) * 0.7;
       // Proportional analog steering: small thumb movements make gentle turns.
+      const previousYaw = vehicleYaw;
       vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
-      const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
-      const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
+      const currentVehiclePosition = vehicle.getPosition();
+      const nextX = currentVehiclePosition.x + Math.sin(vehicleYaw) * vehicleSpeed * step;
+      const nextZ = currentVehiclePosition.z + Math.cos(vehicleYaw) * vehicleSpeed * step;
       const insideWorldBounds = nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500;
-      const blockedByWorldGeometry = insideWorldBounds && vehicleOverlaps(nextX, nextZ, vehicleYaw);
+      const blockedByWorldGeometry = insideWorldBounds && vehicleSweepOverlaps(
+        currentVehiclePosition.x, currentVehiclePosition.z, nextX, nextZ, previousYaw, vehicleYaw
+      );
       if (insideWorldBounds && !blockedByWorldGeometry) {
         vehicle.setPosition(nextX, 0, nextZ);
         document.documentElement.dataset.akwantuoVehicleCollision = "clear";
