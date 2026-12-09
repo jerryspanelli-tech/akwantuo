@@ -108,15 +108,17 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   // These are closed district loops, not short back-and-forth showcase paths.
   const airportCityLoop: Point[] = [
     { x: 1050, z: 850 }, { x: 800, z: 1050 }, { x: 650, z: 850 },
-    { x: 800, z: 600 }, { x: 1150, z: 450 }
+    { x: 800, z: 600 }, { x: 1150, z: 450 }, { x: 800, z: 600 },
+    { x: 650, z: 850 }, { x: 800, z: 1050 }
   ];
   const eastLegonLoop: Point[] = [
     { x: 3900, z: 1950 }, { x: 4050, z: 2350 }, { x: 4450, z: 2500 },
-    { x: 4750, z: 2250 }, { x: 4550, z: 2050 }
+    { x: 4750, z: 2250 }, { x: 4550, z: 2050 }, { x: 4750, z: 2250 },
+    { x: 4450, z: 2500 }, { x: 4050, z: 2350 }
   ];
   const temaCommunityLoop: Point[] = [
     { x: 9000, z: -750 }, { x: 9200, z: -350 }, { x: 9600, z: -100 },
-    { x: 10000, z: -250 }, { x: 9500, z: -1100 }
+    { x: 10000, z: -250 }, { x: 9600, z: -100 }, { x: 9200, z: -350 }
   ];
   traffic.push(
     { root: createVehicle("Airport City private saloon traffic", materials.white, 1.9, 4.2, 1.42), route: airportCityLoop, segment: 0, progress: 0.22, speed: 6.8, lane: -2.0 },
