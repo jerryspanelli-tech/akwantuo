@@ -1,4 +1,4 @@
-import { AppBase, Asset, Entity } from "playcanvas";
+import { AppBase, Asset, Color, Entity, StandardMaterial } from "playcanvas";
 
 // User-exported 3D Jutsu revision 81, hosted as a stable GLB asset.
 // The source GLB is 37.16 MB and contains 2,143 meshes across 2,406 nodes.
@@ -126,6 +126,39 @@ export function createStudioScene(app: AppBase): StudioSceneController {
         root.setLocalScale(-1, 1, 1);
         app.root.addChild(root);
         root.syncHierarchy();
+        // Apply conservative material corrections to the imported source scene.
+        // Match both node and material names; leave all unrelated materials untouched.
+        let glassMaterials = 0;
+        let roadMaterials = 0;
+        const visitedMaterials = new Set<any>();
+        const tuneImportedMaterials = (node: any) => {
+          const nodeName = String(node.name ?? "").toLowerCase();
+          for (const instance of node.render?.meshInstances ?? []) {
+            const material = instance.material as any;
+            if (!material || visitedMaterials.has(material)) continue;
+            visitedMaterials.add(material);
+            const materialName = String(material.name ?? "").toLowerCase();
+            const label = nodeName + " " + materialName;
+            if (/(windshield|windscreen|glass|glazing|window)/.test(label) && material instanceof StandardMaterial) {
+              material.diffuse = new Color(0.055, 0.09, 0.105);
+              material.specular = new Color(0.34, 0.40, 0.43);
+              material.gloss = Math.max(38, material.gloss ?? 0);
+              material.opacity = Math.min(material.opacity ?? 1, 0.78);
+              material.blendType = material.opacity < 1 ? 2 : material.blendType;
+              material.update();
+              glassMaterials++;
+            } else if (/(asphalt|road|street|carriageway|pavement)/.test(label) && material instanceof StandardMaterial) {
+              material.diffuse = new Color(0.16, 0.17, 0.18);
+              material.specular = new Color(0.035, 0.035, 0.035);
+              material.gloss = Math.min(material.gloss ?? 24, 24);
+              material.update();
+              roadMaterials++;
+            }
+          }
+          for (const child of node.children ?? []) tuneImportedMaterials(child);
+        };
+        tuneImportedMaterials(root);
+        console.info("[AKWANTUO] Imported material pass", { glassMaterials, roadMaterials });
         sceneRoot = root;
 
         const grouped = new Map<string, Chunk>();
