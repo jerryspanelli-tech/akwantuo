@@ -13,7 +13,6 @@ import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmark
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { createStudioScene } from "./studioScene";
-import { createCompactMinimap } from "./minimap";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -36,7 +35,6 @@ const touchUi = document.querySelector<HTMLElement>(".touch-ui");
 const stick = document.querySelector<HTMLElement>("#stick");
 const stickKnob = document.querySelector<HTMLElement>("#stick-knob");
 const notice = document.querySelector<HTMLElement>("#notice");
-const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
 
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
 
@@ -131,11 +129,9 @@ async function boot() {
   const world = createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   const studioScene = createStudioScene(app);
-  const compactMinimap = minimapCanvas ? createCompactMinimap(minimapCanvas) : null;
   window.addEventListener("pagehide", () => {
     roadStreaming.dispose();
     studioScene.dispose();
-    compactMinimap?.destroy();
   }, { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
@@ -561,7 +557,7 @@ async function boot() {
     if (event.code === "Space" && !event.repeat) requestJump();
   });
 
-  let elapsed = 0, mapElapsed = 0;
+  let elapsed = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   roadStreaming.setRoadWetness(roadWetness);
@@ -744,13 +740,6 @@ async function boot() {
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
     worldMapHud.update(step);
-    mapElapsed += step;
-    if (mapElapsed > 0.14) {
-      mapElapsed = 0;
-      const center = inVehicle ? vehicle.getPosition() : player.getPosition();
-      const playerYaw = (inVehicle ? vehicle.getEulerAngles().y : player.getEulerAngles().y);
-      compactMinimap?.update({ x: center.x, z: center.z, playerYaw, cameraYaw });
-    }
     if (status) status.textContent = firstJourneyComplete ? "LABADI BEACH · ARRIVED" : inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (objective) objective.textContent = firstJourneyComplete ? "Journey complete · Welcome to Labadi Beach!" : inVehicle ? "Drive towards Labadi Beach" : "Explore Osu and find the taxi";
     if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
