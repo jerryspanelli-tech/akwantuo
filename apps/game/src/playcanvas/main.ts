@@ -504,8 +504,18 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
+  // While driving, the chase camera follows the car's heading. Mouse-drag
+  // changes only its orbit offset, so W/A/S/D remain intuitive on screen.
+  let vehicleCameraOffset = 0;
   canvas.addEventListener("pointerdown", (event) => { dragPointer = event.pointerId; lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointermove", (event) => { if (dragPointer !== event.pointerId) return; cameraYaw -= (event.clientX - lastX) * 0.22; cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30); lastX = event.clientX; lastY = event.clientY; });
+  window.addEventListener("pointermove", (event) => {
+    if (dragPointer !== event.pointerId) return;
+    const deltaX = (event.clientX - lastX) * 0.22;
+    if (inVehicle) vehicleCameraOffset -= deltaX;
+    else cameraYaw -= deltaX;
+    cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30);
+    lastX = event.clientX; lastY = event.clientY;
+  });
   window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
@@ -610,7 +620,7 @@ async function boot() {
   };
   const enter = () => {
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    else if (canEnter()) { inVehicle = true; vehicleCameraOffset = 0; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Driving: W accelerate · S reverse · A/D steer · mouse drag look"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
@@ -810,7 +820,8 @@ async function boot() {
       playerCharacter.setEulerAngles(player.getEulerAngles());
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
-    const yaw = cameraYaw * Math.PI / 180;
+    const activeCameraYaw = inVehicle ? vehicleYaw + vehicleCameraOffset : cameraYaw;
+    const yaw = activeCameraYaw * Math.PI / 180;
     const distance = inVehicle ? 10 : 7.5;
     const height = inVehicle ? 4.4 : 3.6;
     camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
