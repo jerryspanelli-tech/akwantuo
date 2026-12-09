@@ -9,6 +9,7 @@ import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { createRoadStreaming } from "./roadStreaming";
 import { createCompactMinimap } from "./minimap";
+import { createStudioScene } from "./studioScene";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const minimapCanvas = document.querySelector<HTMLCanvasElement>("#minimap");
@@ -239,8 +240,9 @@ async function boot() {
   document.documentElement.dataset.akwantuoCedarCrestPools = String(world.districtVisuals.filter(item => /swimming pool/i.test(item.name)).length);
   document.documentElement.dataset.akwantuoCedarCrestFlowerBeds = String(world.districtVisuals.filter(item => /flower bed bloom/i.test(item.name)).length);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals, world.blockers);
+  const studioScene = createStudioScene(app);
   let currentNightLevel = 0;
-  window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
+  window.addEventListener("pagehide", () => { roadStreaming.dispose(); studioScene.dispose(); }, { once: true });
   let upgradeAmbientPedestrians: ReturnType<typeof createAmbientLife>;
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
@@ -930,6 +932,7 @@ async function boot() {
     simulationTime += step;
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    studioScene.update({ x: streamFocus.x, z: streamFocus.z });
     diagnosticElapsed += dt;
     if (diagnosticElapsed >= 0.5) {
       diagnosticElapsed = 0;
