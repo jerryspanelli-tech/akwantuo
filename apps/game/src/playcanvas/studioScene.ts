@@ -1,4 +1,4 @@
-import { AppBase, Asset, Entity } from "playcanvas";
+import { AppBase, Asset, Entity, Color } from "playcanvas";
 
 // User-exported 3D Jutsu revision 81, hosted as a stable GLB asset.
 // The source GLB is 37.16 MB and contains 2,143 meshes across 2,406 nodes.
@@ -120,6 +120,30 @@ export function createStudioScene(app: AppBase): StudioSceneController {
         }
 
         const root = container.instantiateRenderEntity({ castShadows: false });
+        // Normalize imported vehicle/building glazing so Blender viewport magenta does not survive as opaque purple glass.
+        const tuneImportedMaterials = (node: any) => {
+          const nodeName = String(node.name ?? "").toLowerCase();
+          for (const instance of node.render?.meshInstances ?? []) {
+            const material = instance.material as any;
+            const materialName = String(material?.name ?? "").toLowerCase();
+            const label = `${nodeName} ${materialName}`;
+            if (!material) continue;
+            if (/(windshield|windscreen|window|glass|glazing|car.?glass)/.test(label)) {
+              material.diffuse = new Color(0.13, 0.22, 0.25);
+              material.specular = new Color(0.72, 0.79, 0.82);
+              material.gloss = 78;
+              if ("metalness" in material) material.metalness = 0.12;
+              if ("emissive" in material) material.emissive = new Color(0.005, 0.009, 0.012);
+              material.update?.();
+            } else if (/(road|asphalt|street|carriageway)/.test(label)) {
+              material.gloss = Math.min(Number(material.gloss ?? 20), 24);
+              if ("emissive" in material) material.emissive = new Color(0.018, 0.02, 0.022);
+              material.update?.();
+            }
+          }
+          for (const child of node.children ?? []) tuneImportedMaterials(child);
+        };
+        tuneImportedMaterials(root);
         root.name = "AKWANTUO 3D Jutsu World — revision 81";
         root.setPosition(ANCHOR_X, 0, ANCHOR_Z);
         root.setEulerAngles(0, 180, 0);
