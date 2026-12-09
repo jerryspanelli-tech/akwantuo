@@ -119,3 +119,10 @@
   .map-place-button{font-size:9px;min-height:32px;padding:6px}
   .map-route-status{font-size:10px;padding:7px 9px}
 }
+
+/* Corrected 3D Jutsu driving HUD: unobstructed view and compact local radar. */
+.mission{display:none!important}
+#minimap.game-minimap{position:fixed;z-index:3;left:14px;right:auto;top:auto;bottom:max(154px,calc(env(safe-area-inset-bottom,0px) + 154px));width:104px;height:104px;border-radius:50%;border:1px solid rgba(241,226,195,.68);background:rgba(10,23,21,.9);box-shadow:0 4px 18px #0008;pointer-events:none;opacity:1;visibility:visible}
+.touch-ui.vehicle-mode #minimap.game-minimap{opacity:1!important;visibility:visible!important}
+@media(min-width:800px){#minimap.game-minimap{width:120px;height:120px;left:22px;bottom:142px}}
+@media(max-height:500px){#minimap.game-minimap{bottom:112px;width:92px;height:92px}}
