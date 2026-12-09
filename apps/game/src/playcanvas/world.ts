@@ -668,7 +668,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     { name: "Spintex", x: 5600, z: -1150 }
   ]) {
     for (let stripe = 0; stripe < 7; stripe++) {
-      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z - 18, 1.05, 0.035, 6.5, mats.white);
+      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.125, crossing.z - 18, 1.05, 0.01, 6.5, mats.white);
     }
     box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
   }
