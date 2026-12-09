@@ -236,17 +236,17 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
                 const edgeOffset = offset + carriageWidth / 2 - 0.35;
-                addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
+                addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.137, z + nz * side * edgeOffset, 0.22, 0.01, length, white, yaw);
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
               for (let mark = 12; mark < length - 4; mark += 34) {
                 const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.122, a.z + dz * t, 0.16, 0.01, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
-                addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                addBox("Urban road edge marking", x + nx * offset, 0.122, z + nz * offset, 0.12, 0.01, length, white, yaw);
               }
             }
             if (!motorway && width <= 14) {
@@ -294,13 +294,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          addBox(name + " centre marking", x, 0.107, z, 0.16, 0.008, length * 0.88, yellow, yaw);
           if (width >= 12) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
               const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-              addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
+              addBox(name + " edge marking", x + nx, 0.107, z + nz, 0.12, 0.008, length * 0.92, white, yaw);
             }
           }
           if (/market|Oxford|beach/i.test(name)) {
