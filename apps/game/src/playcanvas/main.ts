@@ -535,6 +535,26 @@ async function boot() {
     const vehicleCollision = !inVehicle && Math.abs(x - vehiclePosition.x) < 1.55 && Math.abs(z - vehiclePosition.z) < 2.45;
     return buildingCollision || vehicleCollision;
   };
+
+  // Test the full rotated car footprint, not only its centre point. Sampling
+  // the nose, tail, sides and corners prevents the body from clipping building
+  // blockers while turning through tight Accra streets.
+  const vehicleOverlaps = (x: number, z: number, yaw: number) => {
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const halfLength = 2.2, halfWidth = 1.02;
+    const samples = [
+      [0, 0], [0, halfLength], [0, -halfLength],
+      [halfWidth, 0], [-halfWidth, 0],
+      [halfWidth, halfLength], [-halfWidth, halfLength],
+      [halfWidth, -halfLength], [-halfWidth, -halfLength]
+    ];
+    return samples.some(([lateral, longitudinal]) => {
+      const sx = x + rightX * lateral + forwardX * longitudinal;
+      const sz = z + rightZ * lateral + forwardZ * longitudinal;
+      return overlaps(sx, sz);
+    });
+  };
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
     const p = player.getPosition();
@@ -696,7 +716,17 @@ async function boot() {
       vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
       const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
       const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
-      if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
+      const insideWorldBounds = nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500;
+      const blockedByWorldGeometry = insideWorldBounds && vehicleOverlaps(nextX, nextZ, vehicleYaw);
+      if (insideWorldBounds && !blockedByWorldGeometry) {
+        vehicle.setPosition(nextX, 0, nextZ);
+        document.documentElement.dataset.akwantuoVehicleCollision = "clear";
+      } else if (blockedByWorldGeometry) {
+        // Resolve impacts by removing forward momentum. The player can steer
+        // away or reverse rather than pushing through the obstacle.
+        vehicleSpeed = 0;
+        document.documentElement.dataset.akwantuoVehicleCollision = "blocked";
+      }
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
       const vehiclePosition = vehicle.getPosition();
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
