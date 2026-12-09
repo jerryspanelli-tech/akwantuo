@@ -359,6 +359,29 @@ async function boot() {
       for (const child of node.children ?? []) collectMeshes(child);
     };
     collectMeshes(sportsCar);
+
+    // Give the imported vehicle a restrained factory-style blue/teal windshield
+    // tint. Clone only glass/window materials so the body paint and shared GLB
+    // materials remain untouched.
+    let tintedGlassMeshes = 0;
+    for (const meshInstance of meshInstances) {
+      const materialName = String(meshInstance.material?.name ?? "").toLowerCase();
+      const nodeName = String(meshInstance.node?.name ?? "").toLowerCase();
+      if (!/(glass|windshield|windscreen|window|canopy)/.test(materialName + " " + nodeName)) continue;
+      if (typeof meshInstance.material?.clone !== "function") continue;
+      const glassMaterial = meshInstance.material.clone() as StandardMaterial;
+      glassMaterial.name = "AKWANTUO realistic blue tinted vehicle glass";
+      glassMaterial.diffuse = new Color(0.055, 0.14, 0.19);
+      glassMaterial.specular = new Color(0.72, 0.82, 0.9);
+      glassMaterial.gloss = 78;
+      glassMaterial.opacity = 0.72;
+      glassMaterial.update();
+      meshInstance.material = glassMaterial;
+      tintedGlassMeshes++;
+    }
+    document.documentElement.dataset.akwantuoVehicleGlass = tintedGlassMeshes > 0 ? "blue-tinted" : "source-material";
+    console.info("[AKWANTUO] Vehicle glass material pass", { tintedGlassMeshes });
+
     if (meshInstances.length === 0) {
       sportsCar.destroy();
       throw new Error("Sports car GLB contains no visible render meshes.");
