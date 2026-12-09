@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { createStudioScene } from "./studioScene";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -129,7 +130,11 @@ async function boot() {
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
-  window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
+  const studioScene = createStudioScene(app);
+  window.addEventListener("pagehide", () => {
+    roadStreaming.dispose();
+    studioScene.dispose();
+  }, { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
@@ -562,6 +567,7 @@ async function boot() {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    studioScene.update({ x: streamFocus.x, z: streamFocus.z });
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
