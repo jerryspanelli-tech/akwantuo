@@ -19,7 +19,7 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
         { name: 'root', translation: [1, 0, 0], children: [2] },
         { name: 'UG_TEST_BUILDING', mesh: 0 },
         { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 },
-        { name: 'MATRIX_TEST_BUILDING_TWO', translation: [-5, 0, 0], mesh: 0 }
+        { name: 'MATRIX_TEST_BUILDING_TWO', translation: [-7, 0, 0], mesh: 0 }
       ],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }],
@@ -63,6 +63,9 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.deepEqual(manifest.staticChunkCandidates[0].materialIndices, [-1]);
     assert.equal(manifest.staticChunkCandidates[0].primitiveCount, 1);
     assert.equal(manifest.staticChunkCandidates.every((chunk) => chunk.nodeIndices.length <= 1), true);
+    assert.deepEqual(manifest.staticChunkCandidates[0].bounds.min, [-6, 0, -1]);
+    assert.deepEqual(manifest.staticChunkCandidates[1].bounds.min, [-8, 0, -1]);
+    assert.deepEqual(manifest.staticChunkCandidates[1].bounds.max, [-6, 2, 1]);
     assert.equal(manifest.animatedInstances.length, 1);
     assert.equal(manifest.animatedInstances[0].rigRootName, 'RIG_TEST_ROOT');
 
