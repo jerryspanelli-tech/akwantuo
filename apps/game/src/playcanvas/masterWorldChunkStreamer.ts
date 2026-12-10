@@ -105,7 +105,7 @@ export function createMasterWorldChunkStreamer(
     const fileSegments = typeof record.file === "string" ? record.file.split("/") : [];
     if (!record.id || ids.has(record.id) || fileSegments.length === 0 ||
         fileSegments.some((part) => !part || part === "." || part === "..") ||
-        record.file.startsWith("/") || record.file.includes("\\\\") ||
+        record.file.startsWith("/") || record.file.includes("\\") ||
         record.file.includes("?") || record.file.includes("#") ||
         !Number.isSafeInteger(record.bytes) || record.bytes <= 0 ||
         !Number.isInteger(record.mergedPrimitiveCount) || record.mergedPrimitiveCount <= 0) {
