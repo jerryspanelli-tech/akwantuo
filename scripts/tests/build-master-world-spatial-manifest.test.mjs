@@ -69,6 +69,15 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.deepEqual(manifest.staticChunkCandidates.map((chunk) => chunk.nodeIndices), [[3], [4]]);
     assert.deepEqual(manifest.staticChunkCandidates[0].materialIndices, [-1]);
     assert.equal(manifest.staticChunkCandidates[0].primitiveCount, 1);
+    assert.equal(manifest.staticChunkCandidates[0].batchGroups.length, 1);
+    assert.equal(manifest.staticChunkCandidates[0].batchGroups[0].materialIndex, -1);
+    assert.equal(manifest.staticChunkCandidates[0].batchGroups[0].mode, 4);
+    assert.deepEqual(manifest.staticChunkCandidates[0].batchGroups[0].attributes, [
+      { semantic: "POSITION", componentType: 5126, type: "VEC3", normalized: false }
+    ]);
+    assert.deepEqual(manifest.staticChunkCandidates[0].batchGroups[0].nodePrimitiveRefs, [
+      { nodeIndex: 3, meshIndex: 0, primitiveIndex: 0 }
+    ]);
     assert.equal(manifest.staticChunkCandidates.every((chunk) => chunk.nodeIndices.length <= 1), true);
     assert.deepEqual(manifest.staticChunkCandidates[0].bounds.min, [-6, 0, -1]);
     assert.deepEqual(manifest.staticChunkCandidates[1].bounds.min, [-8, 0, -1]);
