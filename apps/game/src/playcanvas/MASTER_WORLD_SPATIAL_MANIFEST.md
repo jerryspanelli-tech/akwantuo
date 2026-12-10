@@ -24,6 +24,8 @@ The script uses only Node built-ins. It validates the GLB 2.0 container, detects
 - 0 mesh nodes skipped and 0 nodes exceeding the configured cell-coverage limit.
 - Global source bounds: X -1,270 to 1,009.25; Y -15 to 119; Z -940 to 623.2.
 - The densest cell references 561 mesh nodes. Therefore a cell is only a spatial index, not a suitable one-to-one draw batch or streaming unit.
+- Animation audit: 334 channels target 194 unique nodes; 205 mesh nodes are classified animated through direct or ancestor animation channels, leaving 3,893 static candidates.
+- Skin audit: 4 skin definitions contain 68 joints in total, but no node references any skin; no mesh-bearing node is currently classified as skinned or morph-driven. Treat character skinning as unresolved until the export is corrected and visually checked.
 - A compact checked-in summary is in `master-world-spatial-manifest.summary.json`. The full generated node/cell manifest is intentionally generated from the original GLB rather than checked in as a large derived artifact.
 
 ## Explicit semantic groups
@@ -56,9 +58,10 @@ A name-level presence check also confirms authored campus components including `
 ## Important integration gates
 
 1. **Campus alignment is not yet correct.** With the current uniform-scale preview placement, the UG group's computed center lands around game X=2,259.9 / Z=1,489.6, while the legacy Legon map anchor is X=3,300 / Z=3,400. This is evidence of a coordinate mismatch, not permission to move the campus blindly. Reconcile the master-world road network, campus access and minimap together before activation.
-2. The bounds are rest-pose POSITION AABBs. Skinned, animated and morph-target geometry can move outside them; add conservative runtime envelopes before visibility decisions.
-3. Build subchunks from spatial cells, semantic ownership and asset type. Do not make every mesh a separate draw call; static merging, material grouping, LOD and character/vehicle animation separation are still required.
-4. The master GLB is not hosted or loaded by PlayCanvas. The existing procedural world remains the active fallback. No collision, navigation, spawn or minimap behavior is changed by this manifest.
+2. **Character skinning is unresolved in this export.** Four skin definitions / 68 joints exist, but zero nodes reference a skin. Do not assume character rigs are connected; correct the export and verify deformations in PlayCanvas before treating the characters as production-ready.
+3. The bounds are rest-pose POSITION AABBs. Animated and morph-target geometry can move outside them; add conservative runtime envelopes before visibility decisions.
+4. Build subchunks from spatial cells, semantic ownership and asset type. Do not make every mesh a separate draw call; static merging, material grouping, LOD and character/vehicle animation separation are still required.
+5. The master GLB is not hosted or loaded by PlayCanvas. The existing procedural world remains the active fallback. No collision, navigation, spawn or minimap behavior is changed by this manifest.
 
 ## Status
 
