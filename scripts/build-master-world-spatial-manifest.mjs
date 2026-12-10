@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/** Build a world-space spatial manifest from a glTF 2.0 binary (GLB).
+ * Uses POSITION accessor bounds and complete node-parent transforms. It does
+ * not infer district ownership from branding/name prefixes. */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const value = (flag, fallback) => {
+  const i = args.indexOf(flag);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+const input = value('--input', 'preview 2.glb');
+const output = value('--output', 'master-world-spatial-manifest.json');
+const cellSize = Number(value('--cell-size', '250'));
+const maxCellsPerNode = Number(value('--max-cells-per-node', '256'));
+if (!Number.isFinite(cellSize) || cellSize <= 0) throw new Error('--cell-size must be > 0');
+
+const bytes = fs.readFileSync(input);
+if (bytes.length < 20 || bytes.toString('utf8', 0, 4) !== 'glTF') throw new Error('Input is not a GLB file');
+if (bytes.readUInt32LE(4) !== 2) throw new Error('Only glTF 2.0 GLB is supported');
+if (bytes.readUInt32LE(8) !== bytes.length) throw new Error('GLB header length does not match file size');
+let cursor = 12;
+let document;
+let binary;
+while (cursor + 8 <= bytes.length) {
+  const length = bytes.readUInt32LE(cursor);
+  const type = bytes.readUInt32LE(cursor + 4);
+  const start = cursor + 8;
+  const end = start + length;
+  if (end > bytes.length) throw new Error('GLB chunk exceeds file boundary');
+  if (type === 0x4e4f534a) document = JSON.parse(bytes.toString('utf8', start, end).replace(/\0+$/g, '').trim());
+  if (type === 0x004e4942) binary = bytes.subarray(start, end);
+  cursor = end;
+}
+if (!document || document.asset?.version !== '2.0') throw new Error('Missing glTF 2.0 JSON chunk');
+if (!Array.isArray(document.nodes) || !Array.isArray(document.meshes)) throw new Error('Missing nodes or meshes');
+
+function multiply(a, b) {
+  const out = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    for (let k = 0; k < 4; k++) out[c*4+r] += a[k*4+r] * b[k*4+c];
+  return out;
+}
+function nodeMatrix(node) {
+  if (node.matrix) return node.matrix;
+  const [x,y,z,w] = node.rotation ?? [0,0,0,1];
+  const [sx,sy,sz] = node.scale ?? [1,1,1];
+  const [tx,ty,tz] = node.translation ?? [0,0,0];
+  const x2=x+x, y2=y+y, z2=z+z;
+  const xx=x*x2, xy=x*y2, xz=x*z2, yy=y*y2, yz=y*z2, zz=z*z2;
+  const wx=w*x2, wy=w*y2, wz=w*z2;
+  return [
+    (1-(yy+zz))*sx, (xy+wz)*sx, (xz-wy)*sx, 0,
+    (xy-wz)*sy, (1-(xx+zz))*sy, (yz+wx)*sy, 0,
+    (xz+wy)*sz, (yz-wx)*sz, (1-(xx+yy))*sz, 0,
+    tx,ty,tz,1
+  ];
+}
+function transformPoint(m, p) {
+  const [x,y,z] = p;
+  const w = m[3]*x + m[7]*y + m[11]*z + m[15];
+  const d = w && w !== 1 ? w : 1;
+  return [(m[0]*x+m[4]*y+m[8]*z+m[12])/d,
+          (m[1]*x+m[5]*y+m[9]*z+m[13])/d,
+          (m[2]*x+m[6]*y+m[10]*z+m[14])/d];
+}
+const parents = new Array(document.nodes.length).fill(-1);
+for (let i=0;i<document.nodes.length;i++) for (const child of document.nodes[i].children ?? []) {
+  if (!Number.isInteger(child) || child < 0 || child >= parents.length) throw new Error(`Invalid child index under node ${i}`);
+  if (parents[child] !== -1) throw new Error(`Node ${child} has multiple parents`);
+  parents[child] = i;
+}
+const worldMatrices = new Array(document.nodes.length);
+const visiting = new Uint8Array(document.nodes.length);
+function worldMatrix(index) {
+  if (worldMatrices[index]) return worldMatrices[index];
+  if (visiting[index]) throw new Error(`Cycle detected at node ${index}`);
+  visiting[index] = 1;
+  const local = nodeMatrix(document.nodes[index]);
+  const parent = parents[index];
+  const world = parent >= 0 ? multiply(worldMatrix(parent), local) : local;
+  visiting[index] = 0;
+  worldMatrices[index] = world;
+  return world;
+}
+function accessorBounds(accessorIndex) {
+  const accessor = document.accessors?.[accessorIndex];
+  if (!accessor) return null;
+  if (accessor.min?.length >= 3 && accessor.max?.length >= 3)
+    return { min: accessor.min.slice(0,3), max: accessor.max.slice(0,3) };
+  // Fallback for ordinary tightly packed FLOAT VEC3 accessors. Sparse or
+  // quantized accessors need a full glTF decoder and are reported as skipped.
+  const view = document.bufferViews?.[accessor.bufferView];
+  if (!binary || !view || accessor.componentType !== 5126 || accessor.type !== 'VEC3' || accessor.sparse) return null;
+  const stride = view.byteStride ?? 12;
+  const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const lastByte = start + Math.max(0, accessor.count - 1) * stride + 12;
+  if (start < 0 || lastByte > binary.length || stride < 12) return null;
+  const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
+  for (let i=0;i<accessor.count;i++) for (let axis=0;axis<3;axis++) {
+    const v = binary.readFloatLE(start + i*stride + axis*4);
+    if (!Number.isFinite(v)) continue;
+    min[axis]=Math.min(min[axis],v); max[axis]=Math.max(max[axis],v);
+  }
+  if (!Number.isFinite(min[0])) return null;
+  return {min,max};
+}
+const meshBounds = document.meshes.map((mesh) => {
+  const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
+  let primitiveCount=0, missingBounds=0;
+  for (const primitive of mesh.primitives ?? []) {
+    primitiveCount++;
+    const positionIndex=primitive.attributes?.POSITION;
+    if (positionIndex === undefined) { missingBounds++; continue; }
+    const bounds=accessorBounds(positionIndex);
+    if (!bounds) { missingBounds++; continue; }
+    for(let a=0;a<3;a++){ min[a]=Math.min(min[a],bounds.min[a]); max[a]=Math.max(max[a],bounds.max[a]); }
+  }
+  return Number.isFinite(min[0]) ? {min,max,primitiveCount,missingBounds} : null;
+});
+
+const prefixCounts = new Map();
+const nodes=[];
+const cells=new Map();
+const oversized=[];
+const skipped=[];
+const globalMin=[Infinity,Infinity,Infinity], globalMax=[-Infinity,-Infinity,-Infinity];
+const semanticLabels = { UG:'university-of-ghana-campus', ACCRA_AIRPORT:'airport-campus', ACC_STADIUM:'stadium-complex', MAKOLA:'makola-market-complex' };
+for(let i=0;i<document.nodes.length;i++) {
+  const node=document.nodes[i];
+  if(node.mesh === undefined) continue;
+  const local=meshBounds[node.mesh];
+  if(!local){ skipped.push({nodeIndex:i,name:node.name ?? `node_${i}`,reason:'mesh has no decodable POSITION bounds'}); continue; }
+  const matrix=worldMatrix(i);
+  const corners=[];
+  for(const x of [local.min[0],local.max[0]]) for(const y of [local.min[1],local.max[1]]) for(const z of [local.min[2],local.max[2]])
+    corners.push(transformPoint(matrix,[x,y,z]));
+  const min=[0,1,2].map(a=>Math.min(...corners.map(p=>p[a])));
+  const max=[0,1,2].map(a=>Math.max(...corners.map(p=>p[a])));
+  for(let a=0;a<3;a++){globalMin[a]=Math.min(globalMin[a],min[a]);globalMax[a]=Math.max(globalMax[a],max[a]);}
+  const name=node.name ?? `node_${i}`;
+  const prefix=name.split(/[_\s-]/)[0].toUpperCase();
+  prefixCounts.set(prefix,(prefixCounts.get(prefix)??0)+1);
+  const semanticKey=Object.keys(semanticLabels).sort((a,b)=>b.length-a.length).find((key)=>name.toUpperCase().startsWith(`${key}_`));
+  const center=min.map((v,a)=>(v+max[a])/2);
+  nodes.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
+    bounds:{min,max},center,semanticGroup:semanticKey ? semanticLabels[semanticKey] : null,
+    hasSkin:node.skin!==undefined,hasMorphTargets:(document.meshes[node.mesh]?.primitives??[]).some(p=>(p.targets??[]).length>0)});
+  const x0=Math.floor(min[0]/cellSize),x1=Math.floor(max[0]/cellSize);
+  const z0=Math.floor(min[2]/cellSize),z1=Math.floor(max[2]/cellSize);
+  const count=(x1-x0+1)*(z1-z0+1);
+  if(count>maxCellsPerNode){oversized.push({nodeIndex:i,name,cellCoverage:count,centerCell:`${Math.floor(center[0]/cellSize)}:${Math.floor(center[2]/cellSize)}`});continue;}
+  for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) {
+    const key=`${x}:${z}`;
+    if(!cells.has(key)) cells.set(key,{id:key,gridX:x,gridZ:z,nodeIndices:[]});
+    cells.get(key).nodeIndices.push(i);
+  }
+}
+const orderedCells=[...cells.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gridZ);
+const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
+  coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0]},
+  summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
+    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
+    prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
+  policy:{spatialCells:'A mesh node is assigned to every X/Z grid cell touched by its transformed world-space AABB; oversized nodes are listed separately.',
+    semanticGroups:'Only explicitly mapped landmark prefixes receive semanticGroup labels. Other prefixes are identifiers, not inferred districts.',
+    runtime:'Manifest is planning data only; it does not activate streaming, culling, collision or gameplay.'},
+  nodes,cells:orderedCells,oversizedNodes:oversized,skippedNodes:skipped};
+fs.writeFileSync(output,JSON.stringify(result));
+console.log(JSON.stringify({output,bytes:fs.statSync(output).size,summary:result.summary,topCells:orderedCells.length,oversized:oversized.length,skipped:skipped.length},null,2));
