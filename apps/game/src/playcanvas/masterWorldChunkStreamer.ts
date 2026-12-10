@@ -146,6 +146,7 @@ export function createMasterWorldChunkStreamer(
   let destroyed = false;
   let elapsed = 0;
   let activeLoads = 0;
+  let reservedBytes = 0;
 
   const localCamera = new Vec3();
   const setDiagnostic = (key: string, value?: string) => {
@@ -187,11 +188,13 @@ export function createMasterWorldChunkStreamer(
     if (destroyed || !chunk.wanted || chunk.loading || chunk.root) return;
     chunk.loading = true;
     activeLoads++;
+    reservedBytes += chunk.record.bytes;
     const generation = ++chunk.generation;
     const url = baseUrl.replace(/\/$/, "") + "/" + encodeURIComponent(chunk.record.file);
 
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       activeLoads = Math.max(0, activeLoads - 1);
+      reservedBytes = Math.max(0, reservedBytes - chunk.record.bytes);
       chunk.loading = false;
       const stale = destroyed || generation !== chunk.generation || !chunk.wanted;
       if (error || !asset?.resource || stale) {
@@ -244,14 +247,14 @@ export function createMasterWorldChunkStreamer(
       if (chunk.record.bytes > maxLoadedBytes) continue;
       // Keep the closest visible region resident on memory-constrained devices.
       // A farther loaded chunk may be evicted to make room for a nearer one.
-      while (loadedByteCount() + chunk.record.bytes > maxLoadedBytes) {
+      while (loadedByteCount() + reservedBytes + chunk.record.bytes > maxLoadedBytes) {
         const farthest = chunks
           .filter((resident) => resident.root && resident.record.id !== chunk.record.id)
           .sort((a, b) => b.distance - a.distance)[0];
         if (!farthest || farthest.distance <= chunk.distance) break;
         releaseChunk(farthest);
       }
-      if (loadedByteCount() + chunk.record.bytes > maxLoadedBytes) continue;
+      if (loadedByteCount() + reservedBytes + chunk.record.bytes > maxLoadedBytes) continue;
       loadChunk(chunk);
     }
   }
