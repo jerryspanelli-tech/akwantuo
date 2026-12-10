@@ -325,5 +325,17 @@
       "RIG_NPC_YAA": 23
     },
     "interpretation": "Character parts appear to be rigid meshes parented under animated joint nodes; this is not conventional GPU skin binding. Verify pivots, seams and deformations visually before runtime use."
+  },
+  "staticChunkPlan": {
+    "chunkSize": 150,
+    "maxStaticNodesPerChunk": 96,
+    "staticMeshNodes": 3893,
+    "initialSpatialSemanticGroups": 94,
+    "boundedChunkCandidates": 111,
+    "largestInitialGroup": 311,
+    "largestFinalCandidate": 96,
+    "animatedMeshNodesExcluded": 205,
+    "grouping": "Centroid X/Z cell + explicit semantic group; material IDs retained as submesh guidance",
+    "limitations": "Candidates are not merged geometry, runtime streaming assets, or collision objects."
   }
 }
