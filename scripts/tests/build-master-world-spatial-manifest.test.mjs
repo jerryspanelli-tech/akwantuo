@@ -20,7 +20,8 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
         { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 }
       ],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-      accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }]
+      accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }],
+      animations: [{ channels: [{ target: { node: 0, path: 'translation' } }] }]
     };
     const json = Buffer.from(JSON.stringify(document));
     const paddedLength = Math.ceil(json.length / 4) * 4;
@@ -44,15 +45,21 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.equal(manifest.summary.nodeCount, 3);
     assert.equal(manifest.summary.meshNodeCount, 2);
     assert.equal(manifest.summary.cellCount, 6);
+    assert.equal(manifest.summary.animationTargetCount, 1);
+    assert.equal(manifest.summary.animationChannelCount, 1);
+    assert.equal(manifest.summary.runtimeClassCounts.animated, 1);
 
     const trs = manifest.nodes.find((node) => node.name === 'UG_TEST_BUILDING');
     assert.deepEqual(trs.bounds.min, [10, 0, -3]);
     assert.deepEqual(trs.bounds.max, [14, 2, 3]);
     assert.equal(trs.semanticGroup, 'university-of-ghana-campus');
+    assert.equal(trs.runtimeClass, 'animated');
+    assert.equal(trs.hasAnimatedAncestor, true);
 
     const matrix = manifest.nodes.find((node) => node.name === 'MATRIX_TEST_BUILDING');
     assert.deepEqual(matrix.bounds.min, [-6, 0, -1]);
     assert.deepEqual(matrix.bounds.max, [-4, 2, 1]);
+    assert.equal(matrix.runtimeClass, 'static');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
