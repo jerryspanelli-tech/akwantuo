@@ -300,9 +300,12 @@ export function createMasterWorldChunkStreamer(
       app.off("update", onUpdate);
       for (const chunk of chunks) {
         chunk.wanted = false;
+        chunk.loading = false;
         chunk.generation++;
         releaseChunk(chunk);
       }
+      activeLoads = 0;
+      reservedBytes = 0;
       loaded.clear();
       setDiagnostic("akwantuoMasterWorldLoadedChunks");
       setDiagnostic("akwantuoMasterWorldLoadingChunks");
