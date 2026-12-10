@@ -289,5 +289,19 @@
     "Node bounds are rest-pose POSITION AABBs; animated, skinned and morphing content needs conservative runtime envelopes.",
     "Cell density is too high for naive one-cell-one-draw-batch activation; build subchunks and LOD/merge groups.",
     "The GLB is not hosted or active in PlayCanvas."
-  ]
+  ],
+  "animationAudit": {
+    "animationChannels": 334,
+    "uniqueAnimatedTargetNodes": 194,
+    "meshNodesClassified": {
+      "static": 3893,
+      "animated": 205,
+      "skinned": 0,
+      "morph": 0
+    },
+    "skinDefinitions": 4,
+    "skinReferencedNodes": 0,
+    "unreferencedSkinDefinitions": 4,
+    "totalSkinJoints": 68
+  }
 }
