@@ -127,6 +127,23 @@ const animationTargets = new Set((document.animations ?? []).flatMap((animation)
 const skinReferencedNodeCount = document.nodes.filter((node) => Number.isInteger(node.skin)).length;
 const referencedSkinIndices = new Set(document.nodes.map((node) => node.skin).filter((skinIndex) => Number.isInteger(skinIndex)));
 const unreferencedSkinDefinitionCount = (document.skins ?? []).filter((_, index) => !referencedSkinIndices.has(index)).length;
+const skinJointNodeIndices = new Set((document.skins ?? []).flatMap((skin) => skin.joints ?? []));
+const rigRootMeshNodeCounts = {};
+let meshNodesParentedToJointNodes = 0;
+for (let index = 0; index < document.nodes.length; index++) {
+  if (document.nodes[index].mesh === undefined) continue;
+  let parent = parents[index];
+  let hasJointAncestor = false;
+  let rigRootName = null;
+  while (parent >= 0) {
+    if (skinJointNodeIndices.has(parent)) hasJointAncestor = true;
+    const parentName = document.nodes[parent].name ?? '';
+    if (!rigRootName && parentName.startsWith('RIG_')) rigRootName = parentName;
+    parent = parents[parent];
+  }
+  if (hasJointAncestor) meshNodesParentedToJointNodes++;
+  if (rigRootName) rigRootMeshNodeCounts[rigRootName] = (rigRootMeshNodeCounts[rigRootName] ?? 0) + 1;
+}
 const runtimeClassCounts = { static: 0, animated: 0, skinned: 0, morph: 0 };
 function hasAnimatedAncestor(index) {
   let parent = parents[index];
@@ -199,7 +216,7 @@ const orderedCells=[...cells.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gr
 const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
   coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0]},
   summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
-    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
+    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
     prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
   policy:{spatialCells:'A mesh node is assigned to every X/Z grid cell touched by its transformed world-space AABB; oversized nodes are listed separately.',
     semanticGroups:'Only explicitly mapped landmark prefixes receive semanticGroup labels. Other prefixes are identifiers, not inferred districts.',
