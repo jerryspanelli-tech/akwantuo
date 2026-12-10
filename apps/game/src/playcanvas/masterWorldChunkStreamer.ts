@@ -30,6 +30,8 @@ export type MasterWorldChunkStreamerOptions = {
   updateInterval?: number;
   /** Optional cap prevents accidental activation of an unexpectedly large manifest. */
   maxManifestBytes?: number;
+  /** Approximate cap for currently resident chunk GLB payloads; defaults to 32 MiB. */
+  maxLoadedBytes?: number;
 };
 
 export type MasterWorldChunkStreamer = {
@@ -76,6 +78,7 @@ export function createMasterWorldChunkStreamer(
   const maxConcurrentLoads = options.maxConcurrentLoads ?? 2;
   const updateInterval = options.updateInterval ?? 0.5;
   const maxManifestBytes = options.maxManifestBytes ?? 80 * 1024 * 1024;
+  const maxLoadedBytes = options.maxLoadedBytes ?? 32 * 1024 * 1024;
 
   if (!baseUrl.trim()) throw new Error("A hosted static-chunk base URL is required.");
   if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) {
@@ -86,6 +89,9 @@ export function createMasterWorldChunkStreamer(
   }
   if (manifest.exportedChunks !== manifest.chunks.length) {
     throw new Error("The static-chunk manifest count does not match its chunk list.");
+  }
+  if (!Number.isSafeInteger(maxLoadedBytes) || maxLoadedBytes <= 0 || maxLoadedBytes > maxManifestBytes) {
+    throw new Error("Chunk maxLoadedBytes must be a positive safe integer no greater than maxManifestBytes.");
   }
   if (!Number.isFinite(loadDistance) || loadDistance <= 0) {
     throw new Error("Chunk loadDistance must be a positive number.");
@@ -101,6 +107,7 @@ export function createMasterWorldChunkStreamer(
   }
 
   const ids = new Set<string>();
+  let declaredChunkBytes = 0;
   const chunks: RuntimeChunk[] = manifest.chunks.map((record) => {
     const fileSegments = typeof record.file === "string" ? record.file.split("/") : [];
     if (!record.id || ids.has(record.id) || fileSegments.length === 0 ||
@@ -112,6 +119,7 @@ export function createMasterWorldChunkStreamer(
       throw new Error("The static-chunk manifest contains an invalid or duplicate chunk entry.");
     }
     ids.add(record.id);
+    declaredChunkBytes += record.bytes;
     const bounds = record.geometryBounds;
     if (!bounds || bounds.min.length !== 3 || bounds.max.length !== 3 ||
         [...bounds.min, ...bounds.max].some((value) => !Number.isFinite(value)) ||
@@ -130,6 +138,9 @@ export function createMasterWorldChunkStreamer(
     );
     return { record, center, radius, loading: false, wanted: false, generation: 0, distance: Number.POSITIVE_INFINITY };
   });
+  if (!Number.isSafeInteger(declaredChunkBytes) || declaredChunkBytes !== manifest.totalBytes) {
+    throw new Error("The static-chunk manifest totalBytes does not match the sum of chunk byte sizes.");
+  }
 
   const loaded = new Set<string>();
   let destroyed = false;
@@ -137,6 +148,22 @@ export function createMasterWorldChunkStreamer(
   let activeLoads = 0;
 
   const localCamera = new Vec3();
+  const setDiagnostic = (key: string, value?: string) => {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (value === undefined) delete document.documentElement.dataset[key];
+    else document.documentElement.dataset[key] = value;
+  };
+  const loadedByteCount = () => chunks.reduce((sum, chunk) => sum + (chunk.root ? chunk.record.bytes : 0), 0);
+  const releaseChunk = (chunk: RuntimeChunk) => {
+    chunk.root?.destroy();
+    chunk.root = undefined;
+    if (chunk.asset) {
+      app.assets.remove(chunk.asset);
+      chunk.asset.unload();
+      chunk.asset = undefined;
+    }
+    loaded.delete(chunk.record.id);
+  };
   const updateNow = () => {
     if (destroyed) return;
     const inverseParent = parent.getWorldTransform().clone().invert();
@@ -146,22 +173,14 @@ export function createMasterWorldChunkStreamer(
       const distance = Math.max(0, chunk.center.distance(localCamera) - chunk.radius);
       chunk.distance = distance;
       chunk.wanted = distance <= (chunk.root ? loadDistance + unloadHysteresis : loadDistance);
-      if (!chunk.wanted && chunk.root) {
-        chunk.root.destroy();
-        chunk.root = undefined;
-        if (chunk.asset) {
-          app.assets.remove(chunk.asset);
-          chunk.asset.unload();
-          chunk.asset = undefined;
-        }
-        loaded.delete(chunk.record.id);
-      }
+      if (!chunk.wanted && chunk.root) releaseChunk(chunk);
       if (!chunk.wanted && chunk.loading) chunk.generation++;
     }
 
     pumpLoads();
-    document.documentElement.dataset.akwantuoMasterWorldLoadedChunks = String(loaded.size);
-    document.documentElement.dataset.akwantuoMasterWorldLoadingChunks = String(activeLoads);
+    setDiagnostic("akwantuoMasterWorldLoadedChunks", String(loaded.size));
+    setDiagnostic("akwantuoMasterWorldLoadingChunks", String(activeLoads));
+    setDiagnostic("akwantuoMasterWorldLoadedBytes", String(loadedByteCount()));
   };
 
   const loadChunk = (chunk: RuntimeChunk) => {
@@ -182,7 +201,7 @@ export function createMasterWorldChunkStreamer(
         }
         if (error && !destroyed && chunk.wanted) {
           console.warn("[AKWANTUO] Static chunk failed to load:", chunk.record.id, error);
-          document.documentElement.dataset.akwantuoMasterWorldChunkError = chunk.record.id;
+          setDiagnostic("akwantuoMasterWorldChunkError", chunk.record.id);
         }
         pumpLoads();
         return;
@@ -201,12 +220,13 @@ export function createMasterWorldChunkStreamer(
         chunk.root = root;
         chunk.asset = asset;
         loaded.add(chunk.record.id);
-        delete document.documentElement.dataset.akwantuoMasterWorldChunkError;
+        setDiagnostic("akwantuoMasterWorldChunkError");
+        setDiagnostic("akwantuoMasterWorldLoadedBytes", String(loadedByteCount()));
       } catch (instantiateError) {
         app.assets.remove(asset);
         asset.unload();
         console.warn("[AKWANTUO] Static chunk could not be instantiated:", chunk.record.id, instantiateError);
-        document.documentElement.dataset.akwantuoMasterWorldChunkError = chunk.record.id;
+        setDiagnostic("akwantuoMasterWorldChunkError", chunk.record.id);
       }
       pumpLoads();
     });
@@ -221,6 +241,17 @@ export function createMasterWorldChunkStreamer(
       .sort((a, b) => a.distance - b.distance);
     for (const chunk of candidates) {
       if (activeLoads >= maxConcurrentLoads) break;
+      if (chunk.record.bytes > maxLoadedBytes) continue;
+      // Keep the closest visible region resident on memory-constrained devices.
+      // A farther loaded chunk may be evicted to make room for a nearer one.
+      while (loadedByteCount() + chunk.record.bytes > maxLoadedBytes) {
+        const farthest = chunks
+          .filter((resident) => resident.root && resident.record.id !== chunk.record.id)
+          .sort((a, b) => b.distance - a.distance)[0];
+        if (!farthest || farthest.distance <= chunk.distance) break;
+        releaseChunk(farthest);
+      }
+      if (loadedByteCount() + chunk.record.bytes > maxLoadedBytes) continue;
       loadChunk(chunk);
     }
   }
@@ -249,18 +280,13 @@ export function createMasterWorldChunkStreamer(
       for (const chunk of chunks) {
         chunk.wanted = false;
         chunk.generation++;
-        chunk.root?.destroy();
-        chunk.root = undefined;
-        if (chunk.asset) {
-          app.assets.remove(chunk.asset);
-          chunk.asset.unload();
-          chunk.asset = undefined;
-        }
+        releaseChunk(chunk);
       }
       loaded.clear();
-      delete document.documentElement.dataset.akwantuoMasterWorldLoadedChunks;
-      delete document.documentElement.dataset.akwantuoMasterWorldLoadingChunks;
-      delete document.documentElement.dataset.akwantuoMasterWorldChunkError;
+      setDiagnostic("akwantuoMasterWorldLoadedChunks");
+      setDiagnostic("akwantuoMasterWorldLoadingChunks");
+      setDiagnostic("akwantuoMasterWorldLoadedBytes");
+      setDiagnostic("akwantuoMasterWorldChunkError");
     }
   };
 }
