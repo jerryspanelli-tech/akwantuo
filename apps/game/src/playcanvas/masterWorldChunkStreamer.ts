@@ -118,7 +118,7 @@ export function createMasterWorldChunkStreamer(
       throw new Error("The static-chunk manifest contains an invalid chunk entry.");
     }
     const fileSegments = typeof record.file === "string" ? record.file.split("/") : [];
-    if (typeof record.id !== "string" || !record.id.trim() || ids.has(record.id) || fileSegments.length === 0 ||
+    if (typeof record.id !== "string" || !record.id.trim() || /[\u0000-\u001f\u007f]/.test(record.id) || ids.has(record.id) || fileSegments.length === 0 ||
         fileSegments.some((part) => !part || part === "." || part === "..") ||
         record.file.startsWith("/") || record.file.includes("\\") ||
         record.file.includes("?") || record.file.includes("#") ||
