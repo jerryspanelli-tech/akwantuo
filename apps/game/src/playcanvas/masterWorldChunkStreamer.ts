@@ -121,7 +121,8 @@ export function createMasterWorldChunkStreamer(
     ids.add(record.id);
     declaredChunkBytes += record.bytes;
     const bounds = record.geometryBounds;
-    if (!bounds || bounds.min.length !== 3 || bounds.max.length !== 3 ||
+    if (!bounds || !Array.isArray(bounds.min) || !Array.isArray(bounds.max) ||
+        bounds.min.length !== 3 || bounds.max.length !== 3 ||
         [...bounds.min, ...bounds.max].some((value) => !Number.isFinite(value)) ||
         bounds.min.some((value, axis) => value > bounds.max[axis])) {
       throw new Error("Chunk " + record.id + " has invalid geometry bounds.");
@@ -190,7 +191,8 @@ export function createMasterWorldChunkStreamer(
     activeLoads++;
     reservedBytes += chunk.record.bytes;
     const generation = ++chunk.generation;
-    const url = baseUrl.replace(/\/$/, "") + "/" + encodeURIComponent(chunk.record.file);
+    const encodedPath = chunk.record.file.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+    const url = baseUrl.replace(/\/$/, "") + "/" + encodedPath;
 
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       activeLoads = Math.max(0, activeLoads - 1);
