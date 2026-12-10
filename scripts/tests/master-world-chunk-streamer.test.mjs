@@ -212,3 +212,32 @@ test("streamer does not spin on a persistent chunk load failure and retries afte
   assert.equal(requests.length, 2);
   streamer.destroy();
 });
+
+
+test("streamer does not spin when a downloaded container has no render assets", () => {
+  const { streamer, requests, setCameraPosition } = makeHarness(
+    [makeRecord("invalid-container", 0, 10)],
+    { loadDistance: 100 }
+  );
+  const invalidAsset = {
+    resource: { renders: [], instantiateRenderEntity() { throw new Error("must not instantiate"); } },
+    unload() { this.unloaded = true; }
+  };
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    requests[0].callback(null, invalidAsset);
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(invalidAsset.unloaded, true);
+  assert.equal(streamer.loadingChunkIds.length, 0);
+
+  setCameraPosition(500, 0, 0);
+  streamer.updateNow();
+  setCameraPosition(0, 0, 0);
+  streamer.updateNow();
+  assert.equal(requests.length, 2);
+  streamer.destroy();
+});
