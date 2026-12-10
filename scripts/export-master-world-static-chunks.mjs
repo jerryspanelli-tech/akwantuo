@@ -49,7 +49,8 @@ function readAccessor(index){
   if(!view||!type||!width)throw new Error('Unsupported accessor layout: '+index);
   const stride=view.byteStride??type.size*width,start=(view.byteOffset??0)+(accessor.byteOffset??0);
   const end=start+Math.max(0,accessor.count-1)*stride+type.size*width;
-  if(stride<type.size*width||start<0||end>sourceBin.length)throw new Error('Accessor outside source BIN: '+index);
+  const viewStart=view.byteOffset??0,viewEnd=viewStart+view.byteLength;
+  if(stride<type.size*width||start<viewStart+(accessor.byteOffset??0)||end>viewEnd||viewEnd>sourceBin.length)throw new Error('Accessor outside its source buffer view: '+index);
   const values=new Float64Array(accessor.count*width);
   for(let i=0;i<accessor.count;i++)for(let c=0;c<width;c++){
     let value=type.read(sourceBin,start+i*stride+c*type.size);
@@ -86,7 +87,8 @@ function normalMatrix(m){
   const a=m[0],b=m[4],c=m[8],d=m[1],e=m[5],f=m[9],g=m[2],h=m[6],i=m[10];
   const A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,det=a*A+b*B+c*C;
   if(Math.abs(det)<1e-12)throw new Error('Cannot transform normals through a singular node matrix.');
-  return [A/det,(c*h-b*i)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,(c*d-a*f)/det,C/det,(b*g-a*h)/det,(a*e-b*d)/det];
+  // Return inverse-transpose in column-major layout, matching PlayCanvas/glTF.
+  return [A/det,B/det,C/det,(c*h-b*i)/det,(a*i-c*g)/det,(b*g-a*h)/det,(b*f-c*e)/det,(c*d-a*f)/det,(a*e-b*d)/det];
 }
 function apply3(m,v){
   const x=m[0]*v[0]+m[3]*v[1]+m[6]*v[2],y=m[1]*v[0]+m[4]*v[1]+m[7]*v[2],z=m[2]*v[0]+m[5]*v[1]+m[8]*v[2],length=Math.hypot(x,y,z)||1;
@@ -124,7 +126,8 @@ function exportChunk(candidate){
     let vertexOffset=0;
     for(const ref of refs){
       const node=gltf.nodes[ref.nodeIndex],mesh=gltf.meshes[ref.meshIndex],primitive=mesh?.primitives?.[ref.primitiveIndex];
-      if(!node||!primitive||node.skin!==undefined||(primitive.targets??[]).length||primitive.extensions)throw new Error('Unsafe or unsupported primitive reference in '+candidate.id);
+      if(!node||!primitive||node.skin!==undefined||node.weights||node.extensions||(primitive.targets??[]).length||(primitive.extensions&&Object.keys(primitive.extensions).length))throw new Error('Unsafe or unsupported node/primitive reference in '+candidate.id);
+      if(primitiveMode!==4)throw new Error('Only triangle-list primitives (mode 4) can be merged safely: '+candidate.id);
       if((primitive.material??-1)!==group.materialIndex)throw new Error('Batch material mismatch in '+candidate.id);
       if((primitive.mode??4)!==primitiveMode)throw new Error('Batch topology mismatch in '+candidate.id);
       const matrix=worldMatrix(ref.nodeIndex),det=determinant3(matrix);
@@ -151,7 +154,16 @@ function exportChunk(candidate){
           for(let v=0;v<vertexCount;v++)values.set(apply3(normalTransform,[data.values[v*3],data.values[v*3+1],data.values[v*3+2]]),v*3);
         }else if(semantic==='TANGENT'&&width===4){
           values=new Float32Array(vertexCount*4);
-          for(let v=0;v<vertexCount;v++)values.set([...applyLinear(matrix,[data.values[v*4],data.values[v*4+1],data.values[v*4+2]]),data.values[v*4+3]*(det<0?-1:1)],v*4);
+          for(let v=0;v<vertexCount;v++){
+            let tangent=applyLinear(matrix,[data.values[v*4],data.values[v*4+1],data.values[v*4+2]]);
+            if(decoded.NORMAL?.width===3){
+              const normal=apply3(normalTransform,[decoded.NORMAL.values[v*3],decoded.NORMAL.values[v*3+1],decoded.NORMAL.values[v*3+2]]);
+              const dot=tangent[0]*normal[0]+tangent[1]*normal[1]+tangent[2]*normal[2];
+              tangent=[tangent[0]-dot*normal[0],tangent[1]-dot*normal[1],tangent[2]-dot*normal[2]];
+              const length=Math.hypot(...tangent)||1;tangent=tangent.map(value=>value/length);
+            }
+            values.set([...tangent,data.values[v*4+3]*(det<0?-1:1)],v*4);
+          }
         }else values=Float32Array.from(data.values);
         if(!attributeParts.has(semantic))attributeParts.set(semantic,[]);
         attributeParts.get(semantic).push({values,width,count:vertexCount});
@@ -199,7 +211,9 @@ function exportChunk(candidate){
   const header=Buffer.alloc(12);header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(total,8);
   const jsonHeader=Buffer.alloc(8);jsonHeader.writeUInt32LE(json.length,0);jsonHeader.writeUInt32LE(0x4e4f534a,4);
   const binHeader=Buffer.alloc(8);binHeader.writeUInt32LE(binary.length,0);binHeader.writeUInt32LE(0x004e4942,4);
-  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount:accessors.filter(a=>a.type==='VEC3'&&a.componentType===5126).reduce((n,a)=>n+a.count,0)};
+  const positionAccessor=mergedPrimitives[0]?.attributes?.POSITION;
+  const vertexCount=Number.isInteger(positionAccessor)?accessors[positionAccessor].count:0;
+  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount};
 }
 fs.mkdirSync(outputDir,{recursive:true});
 const report=[];
