@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+test('spatial manifest composes nested TRS and matrix transforms', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'akwantuo-spatial-'));
+  try {
+    const input = path.join(directory, 'fixture.glb');
+    const output = path.join(directory, 'manifest.json');
+    const document = {
+      asset: { version: '2.0' },
+      scene: 0,
+      scenes: [{ nodes: [0, 2] }],
+      nodes: [
+        { name: 'ROOT_TRS', translation: [10, 0, 0], scale: [2, 1, 3], children: [1] },
+        { name: 'UG_TEST_BUILDING', translation: [1, 0, 0], mesh: 0 },
+        { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 }
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }]
+    };
+    const json = Buffer.from(JSON.stringify(document));
+    const paddedLength = Math.ceil(json.length / 4) * 4;
+    const chunk = Buffer.alloc(paddedLength, 0x20);
+    json.copy(chunk);
+    const glb = Buffer.alloc(12 + 8 + chunk.length);
+    glb.write('glTF', 0, 'ascii');
+    glb.writeUInt32LE(2, 4);
+    glb.writeUInt32LE(glb.length, 8);
+    glb.writeUInt32LE(chunk.length, 12);
+    glb.writeUInt32LE(0x4e4f534a, 16);
+    chunk.copy(glb, 20);
+    fs.writeFileSync(input, glb);
+
+    const script = path.resolve('scripts/build-master-world-spatial-manifest.mjs');
+    const run = spawnSync(process.execPath, [script, '--input', input, '--output', output, '--cell-size', '5'], {
+      encoding: 'utf8'
+    });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    const manifest = JSON.parse(fs.readFileSync(output, 'utf8'));
+    assert.equal(manifest.summary.nodeCount, 3);
+    assert.equal(manifest.summary.meshNodeCount, 2);
+    assert.equal(manifest.summary.cellCount, 6);
+
+    const trs = manifest.nodes.find((node) => node.name === 'UG_TEST_BUILDING');
+    assert.deepEqual(trs.bounds.min, [10, 0, -3]);
+    assert.deepEqual(trs.bounds.max, [14, 2, 3]);
+    assert.equal(trs.semanticGroup, 'university-of-ghana-campus');
+
+    const matrix = manifest.nodes.find((node) => node.name === 'MATRIX_TEST_BUILDING');
+    assert.deepEqual(matrix.bounds.min, [-6, 0, -1]);
+    assert.deepEqual(matrix.bounds.max, [-4, 2, 1]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
