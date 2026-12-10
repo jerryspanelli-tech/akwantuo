@@ -36,6 +36,18 @@ The generator only assigns semantic groups for explicit, reviewed name prefixes:
 | Airport campus | 107 | X 279..750; Y -0.175..62; Z -610..-359 |
 | Stadium complex | 79 | X 79..301; Y 0..54.6; Z -574..-388.97 |
 | Makola market complex | 129 | X -201..-129; Y 0.4..13.525; Z -275..-209.5 |
+| Residential Gardens precinct | 9 | X -485..-215; Y 0..8; Z -10..240 |
+| Automotive Mile precinct | 9 | X 45..265; Y 0..8; Z -290..-140 |
+| Hospitality and Nightlife precinct | 9 | X 65..275; Y 0..8; Z -10..140 |
+| Island resort zone | 8 | X 567.5..857.5; Y -3.5..14.25; Z -190..-26 |
+| Beach facilities | 4 | X 564..651.5; Y 1..10; Z 8..40 |
+| Marina facilities | 6 | X 592.5..707.5; Y 0..2.7; Z -25..9 |
+| Jet-ski facilities | 2 | X 575.08..619; Y 0.675..7.76; Z -38.01..39 |
+| Heritage fort museum | 72 | X 673.1..726.9; Y 4.275..22.85; Z -167.9..-123 |
+| Shopping mall complex | 210 | X -210..-100; Y 0.325..25.5; Z -146.5..-101 |
+| Resort complex | 119 | X 378..480.75; Y 0.8..25.5; Z 319..386.6 |
+| Motora dealership | 78 | X 69..141; Y 0.8..20.8; Z -236..-178 |
+| Nightlife club | 6 | X 141..199; Y 1..21.7; Z 48..85.5 |
 
 The University of Ghana is represented as a substantial campus group, not a locator pin. Other prefixes such as fashion labels, vehicle brands, retail names and asset categories are not automatically treated as districts.
 
