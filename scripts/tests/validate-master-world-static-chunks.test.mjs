@@ -49,3 +49,23 @@ test('static chunk validator rejects manifest geometry-count drift',()=>{
     assert.match(run.stderr,/Manifest geometry count mismatch/);
   }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
+
+test('static chunk validator rejects indices outside the position accessor',()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'akwantuo-chunk-index-'));
+  try{
+    fixture(directory);
+    const file=path.join(directory,'chunk.glb'),bytes=fs.readFileSync(file);
+    let offset=12,binaryStart=-1;
+    while(offset+8<=bytes.length){
+      const length=bytes.readUInt32LE(offset),type=bytes.readUInt32LE(offset+4);
+      if(type===0x004e4942){binaryStart=offset+8;break;}
+      offset+=8+length;
+    }
+    assert.ok(binaryStart>=0);
+    bytes.writeUInt32LE(3,binaryStart+36);
+    fs.writeFileSync(file,bytes);
+    const run=spawnSync(process.execPath,[path.resolve('scripts/validate-master-world-static-chunks.mjs'),'--input-dir',directory],{encoding:'utf8'});
+    assert.notEqual(run.status,0);
+    assert.match(run.stderr,/Index exceeds vertex count/);
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});
