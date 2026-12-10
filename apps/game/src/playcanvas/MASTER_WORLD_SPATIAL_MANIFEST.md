@@ -12,7 +12,9 @@ Place the original GLB at the repository root (or supply another path) and run:
 node scripts/build-master-world-spatial-manifest.mjs \
   --input "preview 2.glb" \
   --output apps/game/src/playcanvas/master-world-spatial-manifest.generated.json \
-  --cell-size 250
+  --cell-size 250 \\
+  --chunk-size 150 \\
+  --max-static-nodes-per-chunk 96
 ```
 
 The script uses only Node built-ins. It validates the GLB 2.0 container, detects multiple parents and hierarchy cycles, reads POSITION accessor min/max (with a FLOAT VEC3 fallback), composes node transforms, transforms all eight local AABB corners, and emits node records plus grid-cell membership. Unsupported accessors are reported as skipped rather than silently assigned incorrect bounds.
@@ -26,6 +28,8 @@ The script uses only Node built-ins. It validates the GLB 2.0 container, detects
 - The densest cell references 561 mesh nodes. Therefore a cell is only a spatial index, not a suitable one-to-one draw batch or streaming unit.
 - Animation audit: 334 channels target 194 unique nodes; 205 mesh nodes are classified animated through direct or ancestor animation channels, leaving 3,893 static candidates.
 - Cell density: 4,921 node-to-cell references; 6 cells exceed 300 mesh nodes, 10 exceed 200 and 13 exceed 100. The densest cell contains 561 nodes, so the next chunking pass must split dense cells by subregion/material rather than activate a whole cell as one batch.
+- Static chunk plan (150-unit X/Z centroid cells, grouped by reviewed semantic ownership and capped at 96 nodes per candidate): 3,893 static mesh nodes become 94 spatial/semantic groups and 111 bounded chunk candidates. The largest initial group has 311 nodes and is split into four candidates. The remaining 205 animated mesh nodes are listed separately and never enter static chunk candidates.
+- Each static candidate retains its node IDs, source mesh count, primitive count, material IDs and combined bounds. This is a batching plan only: the script does not rewrite geometry, merge buffers, alter pivots or create runtime streaming assets.
 - Rig audit: 4 skin definitions contain 68 joints, but no node uses a glTF skin binding. However, 68 character mesh nodes are parented beneath those joint nodes across four named rig roots (hero 15, Adwoa 15, Kwame 15, Yaa 23). This points to a rigid part-per-joint character setup rather than GPU skinning; validate pivots, seams and animation visually before runtime use. No mesh-bearing node uses morph targets.
 - A compact checked-in summary is in `master-world-spatial-manifest.summary.json`. The full generated node/cell manifest is intentionally generated from the original GLB rather than checked in as a large derived artifact.
 
@@ -61,9 +65,9 @@ A name-level presence check also confirms authored campus components including `
 1. **Campus alignment is not yet correct.** With the current uniform-scale preview placement, the UG group's computed center lands around game X=2,259.9 / Z=1,489.6, while the legacy Legon map anchor is X=3,300 / Z=3,400. This is evidence of a coordinate mismatch, not permission to move the campus blindly. Reconcile the master-world road network, campus access and minimap together before activation.
 2. **Character deformation needs visual QA.** The export contains four unused glTF skin definitions, but the character meshes are parented beneath the joint hierarchy (rigid part-per-joint setup). Check pivot placement, shoulder/hip seams, and animation transitions in PlayCanvas before production use; do not assume GPU skinning is active.
 3. The bounds are rest-pose POSITION AABBs. Animated and morph-target geometry can move outside them; add conservative runtime envelopes before visibility decisions.
-4. Build subchunks from spatial cells, semantic ownership and asset type. Static candidates can be merged by compatible material within subregions; animated candidates must remain separately managed. Add LOD and conservative bounds before runtime activation.
+4. The generator now emits 111 static chunk candidates (150-unit centroid cells, semantic ownership, max 96 nodes) and a separate animated-instance list. The next build step is actual geometry merging per material inside these candidates, with interactive doors/props, collision surfaces and named landmark components preserved as independent entities. Add LOD and conservative bounds before runtime activation.
 5. The master GLB is not hosted or loaded by PlayCanvas. The existing procedural world remains the active fallback. No collision, navigation, spawn or minimap behavior is changed by this manifest.
 
 ## Status
 
-Spatial audit and generator complete on the test branch. This is preparation for chunking, not proof of an integrated playable master world.
+Spatial audit, static chunk-candidate generator and automated transform/chunk-splitting tests are complete on the test branch. Geometry has not been merged and runtime streaming is not active; this is preparation for integration, not proof of an integrated playable master world.
