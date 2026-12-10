@@ -6,6 +6,10 @@
  * that would make horizontal geometry 8.6x wider while leaving building
  * heights unchanged. Keep a uniform 1:1 world scale for the first preview.
  *
+ * The GLB's local X/Z orientation has not been georeferenced against its
+ * named landmarks, road network and Gulf water/coastal geometry. Do not infer
+ * east/north from this preview placement or add a blind axis flip/rotation.
+ *
  * This is a placement transform only. It does not claim that the GLB's
  * landmarks, roads, collision or spawn points are aligned with the legacy
  * Greater Accra road graph. Those systems must be reconciled separately.
