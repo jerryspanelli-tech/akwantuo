@@ -163,6 +163,7 @@ const nodes=[];
 const cells=new Map();
 const staticChunkGroups = new Map();
 const animatedInstances = [];
+const infrastructureInstances = [];
 const oversized=[];
 const skipped=[];
 const globalMin=[Infinity,Infinity,Infinity], globalMax=[-Infinity,-Infinity,-Infinity];
@@ -184,6 +185,17 @@ const semanticLabels = {
   MOTORA:'motora-dealership',
   NIGHTLIFE_CLUB:'nightlife-club'
 };
+function infrastructureCategory(name){
+  const upper=name.toUpperCase();
+  if(upper.startsWith('ROAD_SURFACE_')) return 'road-surface';
+  if(upper.startsWith('ROAD_MARKINGS_')||upper.startsWith('ROAD_MARKING_')||upper.startsWith('MARKINGS_')) return 'road-markings';
+  if(upper.startsWith('CURB_')||upper.startsWith('CURBS_')) return 'curbs';
+  if(upper.startsWith('BATCH_ROAD_')) return 'roadside-detail';
+  if(upper.includes('STREETLIGHT')) return 'streetlights';
+  if(upper.startsWith('ROAD_')) return 'road-network-feature';
+  if(['_ROAD','_DRIVEWAY','_DROP_OFF_LANE','_LOCAL_STREET','_AVENUE','_STREET'].some((token)=>upper.includes(token))) return 'access-road-feature';
+  return null;
+}
 for(let i=0;i<document.nodes.length;i++) {
   const node=document.nodes[i];
   if(node.mesh === undefined) continue;
@@ -200,6 +212,7 @@ for(let i=0;i<document.nodes.length;i++) {
   const prefix=name.split(/[_\s-]/)[0].toUpperCase();
   prefixCounts.set(prefix,(prefixCounts.get(prefix)??0)+1);
   const semanticKey=Object.keys(semanticLabels).sort((a,b)=>b.length-a.length).find((key)=>name.toUpperCase().startsWith(`${key}_`));
+  const roadCategory=infrastructureCategory(name);
   const center=min.map((v,a)=>(v+max[a])/2);
   const hasSkin=node.skin!==undefined;
   const hasMorphTargets=(document.meshes[node.mesh]?.primitives??[]).some(p=>(p.targets??[]).length>0);
@@ -216,11 +229,14 @@ for(let i=0;i<document.nodes.length;i++) {
   runtimeClassCounts[runtimeClass]++;
   const record={nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
     materialIndices:local.materialIndices,bounds:{min,max},center,semanticGroup:semanticKey ? semanticLabels[semanticKey] : null,
-    hasSkin,hasMorphTargets,hasAnimationChannel,hasAnimatedAncestor:animatedAncestor,rigRootName,runtimeClass};
+    hasSkin,hasMorphTargets,hasAnimationChannel,hasAnimatedAncestor:animatedAncestor,rigRootName,infrastructureCategory:roadCategory,runtimeClass};
   nodes.push(record);
   if(runtimeClass==='animated'||runtimeClass==='skinned'||runtimeClass==='morph'){
     animatedInstances.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
-      materialIndices:local.materialIndices,rigRootName,semanticGroup:record.semanticGroup,bounds:record.bounds,runtimeClass});
+      materialIndices:local.materialIndices,rigRootName,semanticGroup:record.semanticGroup,infrastructureCategory:roadCategory,bounds:record.bounds,runtimeClass});
+  }else if(roadCategory){
+    infrastructureInstances.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,materialIndices:local.materialIndices,
+      infrastructureCategory:roadCategory,semanticGroup:record.semanticGroup,bounds:record.bounds});
   }else{
     const chunkX=Math.floor(center[0]/chunkSize);
     const chunkZ=Math.floor(center[2]/chunkSize);
@@ -267,17 +283,19 @@ for(const group of [...staticChunkGroups.values()].sort((a,b)=>a.gridX-b.gridX||
   }
 }
 animatedInstances.sort((a,b)=>a.nodeIndex-b.nodeIndex);
+infrastructureInstances.sort((a,b)=>a.nodeIndex-b.nodeIndex);
 
 const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
   coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0],chunkSize,chunkOrigin:[0,0]},
   summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
-    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,staticChunkCandidateCount:staticChunkCandidates.length,animatedInstanceCount:animatedInstances.length,maxStaticNodesPerChunk,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
+    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,staticChunkCandidateCount:staticChunkCandidates.length,animatedInstanceCount:animatedInstances.length,protectedInfrastructureCount:infrastructureInstances.length,maxStaticNodesPerChunk,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
     prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
   policy:{spatialCells:'A mesh node is assigned to every X/Z grid cell touched by its transformed world-space AABB; oversized nodes are listed separately.',
     semanticGroups:'Only explicitly mapped landmark prefixes receive semanticGroup labels. Other prefixes are identifiers, not inferred districts.',
     chunkCandidates:'Static candidates are grouped by centroid X/Z cell and semantic group, then split at maxStaticNodesPerChunk. Material IDs are retained as submesh guidance; no geometry is merged by this script.',
     animated:'Animated, skinned and morph-target nodes are excluded from static chunk candidates and listed separately. This is a classification aid, not proof that rig animation is visually correct.',
+    infrastructure:'Road surfaces, named routes, curbs, road markings, streetlights and named access-road features are excluded from static merging candidates and listed separately for later collision, navigation and traffic integration.',
     runtime:'Manifest is planning data only; it does not activate streaming, culling, collision or gameplay.'},
-  nodes,cells:orderedCells,staticChunkCandidates,animatedInstances,oversizedNodes:oversized,skippedNodes:skipped};
+  nodes,cells:orderedCells,staticChunkCandidates,animatedInstances,infrastructureInstances,oversizedNodes:oversized,skippedNodes:skipped};
 fs.writeFileSync(output,JSON.stringify(result));
 console.log(JSON.stringify({output,bytes:fs.statSync(output).size,summary:result.summary,topCells:orderedCells.length,oversized:oversized.length,skipped:skipped.length},null,2));
