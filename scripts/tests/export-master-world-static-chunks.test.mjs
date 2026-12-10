@@ -94,6 +94,7 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
     assert.equal(chunkManifest.chunks[0].vertexCount,12);
     assert.equal(chunkManifest.chunks[0].indexCount,12);
     assert.deepEqual(chunkManifest.chunks[0].bounds,{min:[0,0,0],max:[11,1,0]});
+    assert.deepEqual(chunkManifest.chunks[0].geometryBounds,{min:[0,0,0],max:[11,1,0]});
     assert.deepEqual(chunkManifest.chunks[0].materialIndices,[0,1]);
     assert.deepEqual(chunkManifest.chunks[0].sourceNodeIndices,[0,1]);
   } finally {
