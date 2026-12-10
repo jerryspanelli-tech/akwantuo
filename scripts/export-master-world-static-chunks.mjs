@@ -28,6 +28,7 @@ for(let offset=12;offset+8<=source.length;){
 }
 if(!gltf||!sourceBin)throw new Error('GLB must contain JSON and embedded BIN chunks.');
 if((gltf.buffers??[]).length!==1||gltf.buffers[0].uri)throw new Error('Only a single embedded GLB buffer is supported.');
+if(!Number.isInteger(gltf.buffers[0].byteLength)||gltf.buffers[0].byteLength>sourceBin.length)throw new Error('GLB BIN chunk is shorter than the declared buffer length.');
 if((gltf.images??[]).length||(gltf.textures??[]).length)throw new Error('Texture-bearing GLBs need image/texture remapping; refusing to emit broken materials.');
 const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
 const candidates=manifest.staticChunkCandidates??[];
@@ -48,7 +49,8 @@ function readAccessor(index){
   const accessor=gltf.accessors?.[index];
   if(!accessor||accessor.sparse)throw new Error('Missing or sparse accessor '+index);
   const view=gltf.bufferViews?.[accessor.bufferView],type=componentTypes[accessor.componentType],width=dimensions[accessor.type];
-  if(!view||!type||!width)throw new Error('Unsupported accessor layout: '+index);
+  if(!view||!type||!width||!Number.isInteger(view.byteLength)||view.byteLength<0||!Number.isInteger(accessor.count)||accessor.count<1)throw new Error('Unsupported accessor layout: '+index);
+  if(accessor.normalized&&![5120,5121,5122,5123].includes(accessor.componentType))throw new Error('Invalid normalized accessor component type: '+index);
   const stride=view.byteStride??type.size*width,start=(view.byteOffset??0)+(accessor.byteOffset??0);
   const end=start+Math.max(0,accessor.count-1)*stride+type.size*width;
   const viewStart=view.byteOffset??0,viewEnd=viewStart+view.byteLength;
@@ -141,6 +143,7 @@ function exportChunk(candidate){
     }
     const index=accessors.length;accessors.push(accessor);return index;
   }
+  const referencedNodes=new Set(),referencedPrimitives=new Set();
   for(const group of candidate.batchGroups??[]){
     const refs=group.nodePrimitiveRefs??[];
     if(!refs.length)continue;
@@ -149,6 +152,9 @@ function exportChunk(candidate){
     for(const ref of refs){
       const node=gltf.nodes[ref.nodeIndex],mesh=gltf.meshes[ref.meshIndex],primitive=mesh?.primitives?.[ref.primitiveIndex];
       if(!candidateNodeSet.has(ref.nodeIndex))throw new Error('Batch reference is outside candidate node list: '+candidate.id);
+      const refKey=ref.nodeIndex+':'+ref.meshIndex+':'+ref.primitiveIndex;
+      if(referencedPrimitives.has(refKey))throw new Error('Duplicate primitive reference in '+candidate.id);
+      referencedPrimitives.add(refKey);referencedNodes.add(ref.nodeIndex);
       if(!node||node.mesh!==ref.meshIndex||!primitive||node.skin!==undefined||node.weights||node.extensions&&Object.keys(node.extensions).length||node.camera!==undefined||(primitive.targets??[]).length||(primitive.extensions&&Object.keys(primitive.extensions).length))throw new Error('Unsafe or unsupported node/primitive reference in '+candidate.id);
       if(isAnimatedOrHasAnimatedAncestor(ref.nodeIndex))throw new Error('Animated node/ancestor entered static batch: '+ref.nodeIndex);
       if(primitiveMode!==4)throw new Error('Only triangle-list primitives (mode 4) can be merged safely: '+candidate.id);
@@ -171,6 +177,13 @@ function exportChunk(candidate){
       const semanticList=Object.keys(decoded).sort();
       const declaredLayout=(group.attributes??[]).map(attribute=>attribute.semantic).sort();
       if(declaredLayout.length&&JSON.stringify(declaredLayout)!==JSON.stringify(semanticList))throw new Error('Manifest attribute layout mismatch in '+candidate.id);
+      if((group.attributes??[]).length){
+        const actualLayout=semanticList.map(semantic=>{
+          const accessor=gltf.accessors[primitive.attributes[semantic]];
+          return {semantic,componentType:accessor.componentType,type:accessor.type,normalized:!!accessor.normalized};
+        });
+        if(JSON.stringify(actualLayout)!==JSON.stringify(group.attributes))throw new Error('Manifest vertex format mismatch in '+candidate.id);
+      }
       if(attributeParts.size&&JSON.stringify([...attributeParts.keys()].sort())!==JSON.stringify(semanticList))throw new Error('Attribute layouts differ inside batch group '+candidate.id);
       for(const semantic of semanticList){
         const data=decoded[semantic],width=data.width;
@@ -205,6 +218,7 @@ function exportChunk(candidate){
         if(decodedIndices.width!==1)throw new Error('Index accessor is not SCALAR.');
         localIndices=Array.from(decodedIndices.values,Number);
       }else localIndices=Array.from({length:vertexCount},(_,i)=>i);
+      if(localIndices.length%3!==0)throw new Error('Triangle-list index count must be divisible by three in '+candidate.id);
       for(const index of localIndices){if(!Number.isInteger(index)||index<0||index>=vertexCount)throw new Error('Invalid index in '+candidate.id);indices.push(index+vertexOffset);}
       if(det<0&&primitiveMode===4)for(let i=indices.length-localIndices.length;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
       vertexOffset+=vertexCount;
@@ -227,6 +241,7 @@ function exportChunk(candidate){
     if(group.materialIndex>=0)merged.material=group.materialIndex;
     mergedPrimitives.push(merged);
   }
+  if(referencedNodes.size!==candidateNodeSet.size)throw new Error('One or more candidate nodes have no exported primitive references: '+candidate.id);
   if(!mergedPrimitives.length)throw new Error('Chunk '+candidate.id+' has no exportable batch groups.');
   const bin=Buffer.concat(binaryParts);
   const extensionsUsed=(gltf.extensionsUsed??[]).filter(extension=>extension!=='KHR_lights_punctual');
