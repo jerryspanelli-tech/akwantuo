@@ -121,6 +121,21 @@ const meshBounds = document.meshes.map((mesh) => {
 });
 
 const prefixCounts = new Map();
+const animationTargets = new Set((document.animations ?? []).flatMap((animation) =>
+  (animation.channels ?? []).map((channel) => channel.target?.node).filter((nodeIndex) => Number.isInteger(nodeIndex))
+));
+const skinReferencedNodeCount = document.nodes.filter((node) => Number.isInteger(node.skin)).length;
+const referencedSkinIndices = new Set(document.nodes.map((node) => node.skin).filter((skinIndex) => Number.isInteger(skinIndex)));
+const unreferencedSkinDefinitionCount = (document.skins ?? []).filter((_, index) => !referencedSkinIndices.has(index)).length;
+const runtimeClassCounts = { static: 0, animated: 0, skinned: 0, morph: 0 };
+function hasAnimatedAncestor(index) {
+  let parent = parents[index];
+  while (parent >= 0) {
+    if (animationTargets.has(parent)) return true;
+    parent = parents[parent];
+  }
+  return false;
+}
 const nodes=[];
 const cells=new Map();
 const oversized=[];
@@ -161,9 +176,15 @@ for(let i=0;i<document.nodes.length;i++) {
   prefixCounts.set(prefix,(prefixCounts.get(prefix)??0)+1);
   const semanticKey=Object.keys(semanticLabels).sort((a,b)=>b.length-a.length).find((key)=>name.toUpperCase().startsWith(`${key}_`));
   const center=min.map((v,a)=>(v+max[a])/2);
+  const hasSkin=node.skin!==undefined;
+  const hasMorphTargets=(document.meshes[node.mesh]?.primitives??[]).some(p=>(p.targets??[]).length>0);
+  const hasAnimationChannel=animationTargets.has(i);
+  const animatedAncestor=hasAnimatedAncestor(i);
+  const runtimeClass=hasSkin?'skinned':hasMorphTargets?'morph':(hasAnimationChannel||animatedAncestor)?'animated':'static';
+  runtimeClassCounts[runtimeClass]++;
   nodes.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
     bounds:{min,max},center,semanticGroup:semanticKey ? semanticLabels[semanticKey] : null,
-    hasSkin:node.skin!==undefined,hasMorphTargets:(document.meshes[node.mesh]?.primitives??[]).some(p=>(p.targets??[]).length>0)});
+    hasSkin,hasMorphTargets,hasAnimationChannel,hasAnimatedAncestor:animatedAncestor,runtimeClass});
   const x0=Math.floor(min[0]/cellSize),x1=Math.floor(max[0]/cellSize);
   const z0=Math.floor(min[2]/cellSize),z1=Math.floor(max[2]/cellSize);
   const count=(x1-x0+1)*(z1-z0+1);
@@ -178,7 +199,7 @@ const orderedCells=[...cells.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gr
 const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
   coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0]},
   summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
-    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
+    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
     prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
   policy:{spatialCells:'A mesh node is assigned to every X/Z grid cell touched by its transformed world-space AABB; oversized nodes are listed separately.',
     semanticGroups:'Only explicitly mapped landmark prefixes receive semanticGroup labels. Other prefixes are identifiers, not inferred districts.',
