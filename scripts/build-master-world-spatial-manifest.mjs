@@ -245,19 +245,24 @@ for(let i=0;i<document.nodes.length;i++) {
   }
 }
 const orderedCells=[...cells.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gridZ);
+const nodeByIndex=new Map(nodes.map((entry)=>[entry.nodeIndex,entry]));
 const staticChunkCandidates=[];
 for(const group of [...staticChunkGroups.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gridZ||a.semanticGroup.localeCompare(b.semanticGroup))){
   group.nodeIndices.sort((a,b)=>a-b);
   const totalParts=Math.ceil(group.nodeIndices.length/maxStaticNodesPerChunk);
   for(let part=0;part<totalParts;part++){
     const nodeIndices=group.nodeIndices.slice(part*maxStaticNodesPerChunk,(part+1)*maxStaticNodesPerChunk);
+    const chunkNodes=nodeIndices.map((nodeIndex)=>nodeByIndex.get(nodeIndex)).filter(Boolean);
+    const chunkMin=[0,1,2].map((axis)=>Math.min(...chunkNodes.map((entry)=>entry.bounds.min[axis])));
+    const chunkMax=[0,1,2].map((axis)=>Math.max(...chunkNodes.map((entry)=>entry.bounds.max[axis])));
+    const chunkMaterials=new Set(chunkNodes.flatMap((entry)=>entry.materialIndices));
     staticChunkCandidates.push({
       id:`static-${group.gridX}-${group.gridZ}-${group.semanticGroup}-${part+1}`,
       gridX:group.gridX,gridZ:group.gridZ,chunkSize,semanticGroup:group.semanticGroup,part:part+1,parts:totalParts,
-      nodeIndices,meshCount:new Set(nodeIndices.map((nodeIndex)=>document.nodes[nodeIndex].mesh)).size,
-      primitiveCount:nodeIndices.reduce((sum,nodeIndex)=>sum+(meshBounds[document.nodes[nodeIndex].mesh]?.primitiveCount??0),0),
-      materialIndices:group.materialIndices?[...group.materialIndices].sort((a,b)=>a-b):[],
-      bounds:{min:group.min,max:group.max}
+      nodeIndices,meshCount:new Set(chunkNodes.map((entry)=>entry.meshIndex)).size,
+      primitiveCount:chunkNodes.reduce((sum,entry)=>sum+entry.primitiveCount,0),
+      materialIndices:[...chunkMaterials].sort((a,b)=>a-b),
+      bounds:{min:chunkMin,max:chunkMax}
     });
   }
 }
