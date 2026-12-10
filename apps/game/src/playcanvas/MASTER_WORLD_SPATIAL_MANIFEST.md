@@ -2,6 +2,8 @@
 
 ## Purpose
 
+The source GLB's horizontal axes are local X/Z only; geographic north/east orientation is not assumed. See [MASTER_WORLD_COORDINATE_RECONCILIATION.md](./MASTER_WORLD_COORDINATE_RECONCILIATION.md) before changing the preview transform or rebuilding the legacy map.
+
 The supplied master-world GLB is mostly flat at the node level. This generator computes each mesh node's world-space AABB by applying the complete glTF parent transform chain, then indexes the result into X/Z grid cells. It is the groundwork for spatial chunk planning; it does not enable runtime streaming.
 
 ## Reproduce the audit
