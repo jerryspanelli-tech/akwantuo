@@ -312,5 +312,18 @@
     "cellsOver100Nodes": 13,
     "cellsAtMost100Nodes": 57,
     "policy": "Use static candidates for cell/material subchunking; keep animated candidates separate until their rigs and conservative bounds are verified."
+  },
+  "rigHierarchyAudit": {
+    "skinDefinitions": 4,
+    "skinDefinitionsReferencedByNodes": 0,
+    "skinJointNodes": 68,
+    "meshNodesParentedToJointNodes": 68,
+    "rigRoots": {
+      "RIG_AKWANTUO_HERO": 15,
+      "RIG_NPC_ADWOA": 15,
+      "RIG_NPC_KWAME": 15,
+      "RIG_NPC_YAA": 23
+    },
+    "interpretation": "Character parts appear to be rigid meshes parented under animated joint nodes; this is not conventional GPU skin binding. Verify pivots, seams and deformations visually before runtime use."
   }
 }
