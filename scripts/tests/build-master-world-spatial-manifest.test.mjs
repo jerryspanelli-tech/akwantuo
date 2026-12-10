@@ -55,6 +55,14 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.equal(manifest.summary.skinJointNodeCount, 1);
     assert.equal(manifest.summary.meshNodesParentedToJointNodes, 1);
     assert.equal(manifest.summary.rigRootMeshNodeCounts.RIG_TEST_ROOT, 1);
+    assert.equal(manifest.summary.staticChunkCandidateCount, 1);
+    assert.equal(manifest.summary.animatedInstanceCount, 1);
+    assert.equal(manifest.staticChunkCandidates.length, 1);
+    assert.deepEqual(manifest.staticChunkCandidates[0].nodeIndices, [3]);
+    assert.deepEqual(manifest.staticChunkCandidates[0].materialIndices, [-1]);
+    assert.equal(manifest.staticChunkCandidates[0].primitiveCount, 1);
+    assert.equal(manifest.animatedInstances.length, 1);
+    assert.equal(manifest.animatedInstances[0].rigRootName, 'RIG_TEST_ROOT');
 
     const trs = manifest.nodes.find((node) => node.name === 'UG_TEST_BUILDING');
     assert.deepEqual(trs.bounds.min, [10, 0, -3]);
