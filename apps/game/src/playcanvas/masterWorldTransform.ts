@@ -8,11 +8,11 @@
  */
 export const MASTER_WORLD_SOURCE_BOUNDS = {
   minX: -1270,
-  maxX: 1009.25,
+  maxX: 1009.25000026,
   minY: -15,
   maxY: 119,
   minZ: -940,
-  maxZ: 623.2
+  maxZ: 623.20000005
 } as const;
 
 export const MASTER_WORLD_TARGET_BOUNDS = {
