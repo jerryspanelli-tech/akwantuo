@@ -13,13 +13,14 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     const document = {
       asset: { version: '2.0' },
       scene: 0,
-      scenes: [{ nodes: [0, 3, 4] }],
+      scenes: [{ nodes: [0, 3, 4, 5] }],
       nodes: [
         { name: 'RIG_TEST_ROOT', translation: [10, 0, 0], scale: [2, 1, 3], children: [1] },
         { name: 'root', translation: [1, 0, 0], children: [2] },
         { name: 'UG_TEST_BUILDING', mesh: 0 },
         { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 },
-        { name: 'MATRIX_TEST_BUILDING_TWO', translation: [-7, 0, 0], mesh: 0 }
+        { name: 'MATRIX_TEST_BUILDING_TWO', translation: [-7, 0, 0], mesh: 0 },
+        { name: 'ROAD_SURFACE_TEST', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 }
       ],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }],
@@ -45,8 +46,8 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     });
     assert.equal(run.status, 0, run.stderr || run.stdout);
     const manifest = JSON.parse(fs.readFileSync(output, 'utf8'));
-    assert.equal(manifest.summary.nodeCount, 5);
-    assert.equal(manifest.summary.meshNodeCount, 3);
+    assert.equal(manifest.summary.nodeCount, 6);
+    assert.equal(manifest.summary.meshNodeCount, 4);
     assert.equal(manifest.summary.cellCount, 6);
     assert.equal(manifest.summary.animationTargetCount, 1);
     assert.equal(manifest.summary.animationChannelCount, 1);
@@ -58,6 +59,11 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.equal(manifest.summary.rigRootMeshNodeCounts.RIG_TEST_ROOT, 1);
     assert.equal(manifest.summary.staticChunkCandidateCount, 2);
     assert.equal(manifest.summary.animatedInstanceCount, 1);
+    assert.equal(manifest.summary.protectedInfrastructureCount, 1);
+    assert.equal(manifest.infrastructureInstances.length, 1);
+    assert.equal(manifest.infrastructureInstances[0].nodeIndex, 5);
+    assert.equal(manifest.infrastructureInstances[0].infrastructureCategory, 'road-surface');
+    assert.equal(manifest.staticChunkCandidates.every((chunk) => !chunk.nodeIndices.includes(5)), true);
     assert.equal(manifest.staticChunkCandidates.length, 2);
     assert.deepEqual(manifest.staticChunkCandidates.map((chunk) => chunk.nodeIndices), [[3], [4]]);
     assert.deepEqual(manifest.staticChunkCandidates[0].materialIndices, [-1]);
