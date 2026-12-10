@@ -14,7 +14,11 @@ const input = value('--input', 'preview 2.glb');
 const output = value('--output', 'master-world-spatial-manifest.json');
 const cellSize = Number(value('--cell-size', '250'));
 const maxCellsPerNode = Number(value('--max-cells-per-node', '256'));
+const chunkSize = Number(value('--chunk-size', '150'));
+const maxStaticNodesPerChunk = Number(value('--max-static-nodes-per-chunk', '96'));
 if (!Number.isFinite(cellSize) || cellSize <= 0) throw new Error('--cell-size must be > 0');
+if (!Number.isFinite(chunkSize) || chunkSize <= 0) throw new Error('--chunk-size must be > 0');
+if (!Number.isInteger(maxStaticNodesPerChunk) || maxStaticNodesPerChunk < 1) throw new Error('--max-static-nodes-per-chunk must be a positive integer');
 
 const bytes = fs.readFileSync(input);
 if (bytes.length < 20 || bytes.toString('utf8', 0, 4) !== 'glTF') throw new Error('Input is not a GLB file');
@@ -109,15 +113,17 @@ function accessorBounds(accessorIndex) {
 const meshBounds = document.meshes.map((mesh) => {
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
   let primitiveCount=0, missingBounds=0;
+  const materialIndices = new Set();
   for (const primitive of mesh.primitives ?? []) {
     primitiveCount++;
+    materialIndices.add(Number.isInteger(primitive.material) ? primitive.material : -1);
     const positionIndex=primitive.attributes?.POSITION;
     if (positionIndex === undefined) { missingBounds++; continue; }
     const bounds=accessorBounds(positionIndex);
     if (!bounds) { missingBounds++; continue; }
     for(let a=0;a<3;a++){ min[a]=Math.min(min[a],bounds.min[a]); max[a]=Math.max(max[a],bounds.max[a]); }
   }
-  return Number.isFinite(min[0]) ? {min,max,primitiveCount,missingBounds} : null;
+  return Number.isFinite(min[0]) ? {min,max,primitiveCount,missingBounds,materialIndices:[...materialIndices].sort((a,b)=>a-b)} : null;
 });
 
 const prefixCounts = new Map();
@@ -155,6 +161,8 @@ function hasAnimatedAncestor(index) {
 }
 const nodes=[];
 const cells=new Map();
+const staticChunkGroups = new Map();
+const animatedInstances = [];
 const oversized=[];
 const skipped=[];
 const globalMin=[Infinity,Infinity,Infinity], globalMax=[-Infinity,-Infinity,-Infinity];
@@ -198,10 +206,34 @@ for(let i=0;i<document.nodes.length;i++) {
   const hasAnimationChannel=animationTargets.has(i);
   const animatedAncestor=hasAnimatedAncestor(i);
   const runtimeClass=hasSkin?'skinned':hasMorphTargets?'morph':(hasAnimationChannel||animatedAncestor)?'animated':'static';
+  let rigRootName=null;
+  let ancestor=parents[i];
+  while(ancestor>=0){
+    const ancestorName=document.nodes[ancestor].name??'';
+    if(!rigRootName && ancestorName.startsWith('RIG_')) rigRootName=ancestorName;
+    ancestor=parents[ancestor];
+  }
   runtimeClassCounts[runtimeClass]++;
-  nodes.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
-    bounds:{min,max},center,semanticGroup:semanticKey ? semanticLabels[semanticKey] : null,
-    hasSkin,hasMorphTargets,hasAnimationChannel,hasAnimatedAncestor:animatedAncestor,runtimeClass});
+  const record={nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
+    materialIndices:local.materialIndices,bounds:{min,max},center,semanticGroup:semanticKey ? semanticLabels[semanticKey] : null,
+    hasSkin,hasMorphTargets,hasAnimationChannel,hasAnimatedAncestor:animatedAncestor,rigRootName,runtimeClass};
+  nodes.push(record);
+  if(runtimeClass==='animated'||runtimeClass==='skinned'||runtimeClass==='morph'){
+    animatedInstances.push({nodeIndex:i,name,meshIndex:node.mesh,primitiveCount:local.primitiveCount,
+      materialIndices:local.materialIndices,rigRootName,semanticGroup:record.semanticGroup,bounds:record.bounds,runtimeClass});
+  }else{
+    const chunkX=Math.floor(center[0]/chunkSize);
+    const chunkZ=Math.floor(center[2]/chunkSize);
+    const semanticGroup=record.semanticGroup??'general-static';
+    const groupKey=`${chunkX}:${chunkZ}|${semanticGroup}`;
+    if(!staticChunkGroups.has(groupKey)) staticChunkGroups.set(groupKey,{gridX:chunkX,gridZ:chunkZ,semanticGroup,nodeIndices:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],materialIndices:new Set(),meshIndices:new Set(),primitiveCount:0});
+    const group=staticChunkGroups.get(groupKey);
+    group.nodeIndices.push(i);
+    group.meshIndices.add(node.mesh);
+    group.primitiveCount+=local.primitiveCount;
+    for(const material of local.materialIndices) group.materialIndices.add(material);
+    for(let axis=0;axis<3;axis++){group.min[axis]=Math.min(group.min[axis],min[axis]);group.max[axis]=Math.max(group.max[axis],max[axis]);}
+  }
   const x0=Math.floor(min[0]/cellSize),x1=Math.floor(max[0]/cellSize);
   const z0=Math.floor(min[2]/cellSize),z1=Math.floor(max[2]/cellSize);
   const count=(x1-x0+1)*(z1-z0+1);
@@ -213,14 +245,34 @@ for(let i=0;i<document.nodes.length;i++) {
   }
 }
 const orderedCells=[...cells.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gridZ);
+const staticChunkCandidates=[];
+for(const group of [...staticChunkGroups.values()].sort((a,b)=>a.gridX-b.gridX||a.gridZ-b.gridZ||a.semanticGroup.localeCompare(b.semanticGroup))){
+  group.nodeIndices.sort((a,b)=>a-b);
+  const totalParts=Math.ceil(group.nodeIndices.length/maxStaticNodesPerChunk);
+  for(let part=0;part<totalParts;part++){
+    const nodeIndices=group.nodeIndices.slice(part*maxStaticNodesPerChunk,(part+1)*maxStaticNodesPerChunk);
+    staticChunkCandidates.push({
+      id:`static-${group.gridX}-${group.gridZ}-${group.semanticGroup}-${part+1}`,
+      gridX:group.gridX,gridZ:group.gridZ,chunkSize,semanticGroup:group.semanticGroup,part:part+1,parts:totalParts,
+      nodeIndices,meshCount:new Set(nodeIndices.map((nodeIndex)=>nodes.find((entry)=>entry.nodeIndex===nodeIndex)?.meshIndex)).size,
+      primitiveCount:nodeIndices.reduce((sum,nodeIndex)=>sum+(nodes.find((entry)=>entry.nodeIndex===nodeIndex)?.primitiveCount??0),0),
+      materialIndices:group.materialIndices?[...group.materialIndices].sort((a,b)=>a-b):[],
+      bounds:{min:group.min,max:group.max}
+    });
+  }
+}
+animatedInstances.sort((a,b)=>a.nodeIndex-b.nodeIndex);
+
 const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
-  coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0]},
+  coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0],chunkSize,chunkOrigin:[0,0]},
   summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
-    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
+    oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,staticChunkCandidateCount:staticChunkCandidates.length,animatedInstanceCount:animatedInstances.length,maxStaticNodesPerChunk,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
     prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
   policy:{spatialCells:'A mesh node is assigned to every X/Z grid cell touched by its transformed world-space AABB; oversized nodes are listed separately.',
     semanticGroups:'Only explicitly mapped landmark prefixes receive semanticGroup labels. Other prefixes are identifiers, not inferred districts.',
+    chunkCandidates:'Static candidates are grouped by centroid X/Z cell and semantic group, then split at maxStaticNodesPerChunk. Material IDs are retained as submesh guidance; no geometry is merged by this script.',
+    animated:'Animated, skinned and morph-target nodes are excluded from static chunk candidates and listed separately. This is a classification aid, not proof that rig animation is visually correct.',
     runtime:'Manifest is planning data only; it does not activate streaming, culling, collision or gameplay.'},
-  nodes,cells:orderedCells,oversizedNodes:oversized,skippedNodes:skipped};
+  nodes,cells:orderedCells,staticChunkCandidates,animatedInstances,oversizedNodes:oversized,skippedNodes:skipped};
 fs.writeFileSync(output,JSON.stringify(result));
 console.log(JSON.stringify({output,bytes:fs.statSync(output).size,summary:result.summary,topCells:orderedCells.length,oversized:oversized.length,skipped:skipped.length},null,2));
