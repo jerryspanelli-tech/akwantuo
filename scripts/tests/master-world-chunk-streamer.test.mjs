@@ -193,3 +193,22 @@ test("streamer evicts a farther resident chunk when a nearer chunk enters range"
   assert.equal(streamer.loadedBytes, 10);
   streamer.destroy();
 });
+
+
+test("streamer does not spin on a persistent chunk load failure and retries after re-entry", () => {
+  const { streamer, requests, setCameraPosition } = makeHarness(
+    [makeRecord("network-failure", 0, 10)],
+    { loadDistance: 100 }
+  );
+  assert.equal(requests.length, 1);
+  requests[0].callback(new Error("network unavailable"), null);
+  assert.equal(streamer.loadingChunkIds.length, 0);
+  assert.equal(requests.length, 1);
+
+  setCameraPosition(500, 0, 0);
+  streamer.updateNow();
+  setCameraPosition(0, 0, 0);
+  streamer.updateNow();
+  assert.equal(requests.length, 2);
+  streamer.destroy();
+});
