@@ -59,9 +59,22 @@ test("streamer rejects duplicate IDs, traversal paths, and invalid bounds", () =
   const duplicate = [makeRecord("same", 0), makeRecord("same", 2)];
   assert.throws(() => makeHarness(duplicate));
   assert.throws(() => makeHarness([makeRecord("bad", 0, 10, "../escape.glb")]));
+  assert.throws(() => makeHarness([makeRecord("bad\\u0000id", 0)]));
+  const numericId = makeRecord("numeric-id", 0);
+  numericId.id = 42;
+  assert.throws(() => makeHarness([numericId]));
   const badBounds = makeRecord("bad-bounds", 0);
   badBounds.geometryBounds.max[1] = Number.NaN;
   assert.throws(() => makeHarness([badBounds]));
+});
+
+test("streamer rejects an invalid manifest byte-budget configuration", () => {
+  const record = makeRecord("a", 0);
+  const app = { assets: {}, on() {}, off() {} };
+  const parent = { getWorldTransform: () => ({ clone() { return this; }, invert() { return this; }, transformPoint(p, out) { return out.copy(p); } }) };
+  const camera = { getPosition: () => new Vec3() };
+  const manifest = { exportedChunks: 1, totalBytes: 10, chunks: [record] };
+  assert.throws(() => createMasterWorldChunkStreamer(app, parent, camera, "https://cdn.example.test", manifest, { maxManifestBytes: 0 }));
 });
 
 test("streamer starts the nearest chunks first and respects concurrent-load limit", () => {
