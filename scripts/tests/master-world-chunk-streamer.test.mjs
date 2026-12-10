@@ -12,16 +12,19 @@ function makeRecord(id, x, bytes = 10, file = id + ".glb") {
 
 function makeHarness(records, overrides = {}) {
   const requests = [];
+  const removedAssets = [];
   const listeners = new Map();
   const app = {
     assets: {
       loadFromUrl(url, type, callback) { requests.push({ url, type, callback }); },
-      remove() {}
+      remove(asset) { removedAssets.push(asset); }
     },
     on(name, callback) { listeners.set(name, callback); },
     off(name) { listeners.delete(name); }
   };
+  const cameraPosition = new Vec3(0, 0, 0);
   const parent = {
+    addChild() {},
     getWorldTransform() {
       return {
         clone() { return this; },
@@ -30,7 +33,7 @@ function makeHarness(records, overrides = {}) {
       };
     }
   };
-  const camera = { getPosition: () => new Vec3(0, 0, 0) };
+  const camera = { getPosition: () => cameraPosition };
   const manifest = {
     exportedChunks: records.length,
     totalBytes: records.reduce((sum, record) => sum + record.bytes, 0),
@@ -39,7 +42,10 @@ function makeHarness(records, overrides = {}) {
   const streamer = createMasterWorldChunkStreamer(
     app, parent, camera, "https://cdn.example.test/world", manifest, overrides
   );
-  return { streamer, requests, listeners };
+  return {
+    streamer, requests, listeners, removedAssets,
+    setCameraPosition(x, y = 0, z = 0) { cameraPosition.set(x, y, z); }
+  };
 }
 
 test("streamer rejects manifest byte totals that do not match chunk records", () => {
@@ -100,5 +106,64 @@ test("streamer refuses a chunk larger than its resident payload budget", () => {
   );
   assert.equal(requests.length, 0);
   assert.deepEqual(streamer.loadingChunkIds, []);
+  streamer.destroy();
+});
+
+
+function makeContainerAsset() {
+  const root = {
+    name: "",
+    enabled: false,
+    destroyed: false,
+    destroy() { this.destroyed = true; },
+    syncHierarchy() {}
+  };
+  const asset = {
+    resource: {
+      renders: [{}],
+      instantiateRenderEntity() { return root; }
+    },
+    unloaded: false,
+    unload() { this.unloaded = true; }
+  };
+  return { asset, root };
+}
+
+test("streamer instantiates a completed chunk and releases it outside the unload radius", () => {
+  const { streamer, requests, setCameraPosition, removedAssets } = makeHarness(
+    [makeRecord("near", 0, 10)],
+    { loadDistance: 100, unloadHysteresis: 20 }
+  );
+  const { asset, root } = makeContainerAsset();
+  requests[0].callback(null, asset);
+  assert.deepEqual(streamer.loadedChunkIds, ["near"]);
+  assert.equal(streamer.loadedBytes, 10);
+  assert.equal(root.enabled, true);
+  assert.equal(root.name, "AKWANTUO static chunk near");
+
+  setCameraPosition(500, 0, 0);
+  streamer.updateNow();
+  assert.deepEqual(streamer.loadedChunkIds, []);
+  assert.equal(streamer.loadedBytes, 0);
+  assert.equal(root.destroyed, true);
+  assert.equal(removedAssets.includes(asset), true);
+  assert.equal(asset.unloaded, true);
+  streamer.destroy();
+});
+
+test("streamer discards a request that finishes after its chunk is no longer wanted", () => {
+  const { streamer, requests, setCameraPosition, removedAssets } = makeHarness(
+    [makeRecord("stale", 0, 10)],
+    { loadDistance: 100 }
+  );
+  const { asset, root } = makeContainerAsset();
+  setCameraPosition(500, 0, 0);
+  streamer.updateNow();
+  requests[0].callback(null, asset);
+  assert.deepEqual(streamer.loadedChunkIds, []);
+  assert.equal(streamer.loadedBytes, 0);
+  assert.equal(root.destroyed, false);
+  assert.equal(removedAssets.includes(asset), true);
+  assert.equal(asset.unloaded, true);
   streamer.destroy();
 });
