@@ -13,15 +13,17 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     const document = {
       asset: { version: '2.0' },
       scene: 0,
-      scenes: [{ nodes: [0, 2] }],
+      scenes: [{ nodes: [0, 3] }],
       nodes: [
-        { name: 'ROOT_TRS', translation: [10, 0, 0], scale: [2, 1, 3], children: [1] },
-        { name: 'UG_TEST_BUILDING', translation: [1, 0, 0], mesh: 0 },
+        { name: 'RIG_TEST_ROOT', translation: [10, 0, 0], scale: [2, 1, 3], children: [1] },
+        { name: 'root', translation: [1, 0, 0], children: [2] },
+        { name: 'UG_TEST_BUILDING', mesh: 0 },
         { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 }
       ],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }],
-      animations: [{ channels: [{ target: { node: 0, path: 'translation' } }] }]
+      animations: [{ channels: [{ target: { node: 1, path: 'translation' } }] }],
+      skins: [{ name: 'RIG_TEST', joints: [1] }]
     };
     const json = Buffer.from(JSON.stringify(document));
     const paddedLength = Math.ceil(json.length / 4) * 4;
@@ -42,12 +44,17 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     });
     assert.equal(run.status, 0, run.stderr || run.stdout);
     const manifest = JSON.parse(fs.readFileSync(output, 'utf8'));
-    assert.equal(manifest.summary.nodeCount, 3);
+    assert.equal(manifest.summary.nodeCount, 4);
     assert.equal(manifest.summary.meshNodeCount, 2);
     assert.equal(manifest.summary.cellCount, 6);
     assert.equal(manifest.summary.animationTargetCount, 1);
     assert.equal(manifest.summary.animationChannelCount, 1);
     assert.equal(manifest.summary.runtimeClassCounts.animated, 1);
+    assert.equal(manifest.summary.skinDefinitionCount, 1);
+    assert.equal(manifest.summary.skinReferencedNodeCount, 0);
+    assert.equal(manifest.summary.skinJointNodeCount, 1);
+    assert.equal(manifest.summary.meshNodesParentedToJointNodes, 1);
+    assert.equal(manifest.summary.rigRootMeshNodeCounts.RIG_TEST_ROOT, 1);
 
     const trs = manifest.nodes.find((node) => node.name === 'UG_TEST_BUILDING');
     assert.deepEqual(trs.bounds.min, [10, 0, -3]);
