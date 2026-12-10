@@ -241,6 +241,9 @@ export function createMasterWorldChunkStreamer(
         setDiagnostic("akwantuoMasterWorldChunkError");
         setDiagnostic("akwantuoMasterWorldLoadedBytes", String(loadedByteCount()));
       } catch (instantiateError) {
+        // Treat malformed render containers like network failures: avoid an
+        // immediate recursive reload loop until the camera leaves/re-enters.
+        chunk.failed = true;
         app.assets.remove(asset);
         asset.unload();
         console.warn("[AKWANTUO] Static chunk could not be instantiated:", chunk.record.id, instantiateError);
