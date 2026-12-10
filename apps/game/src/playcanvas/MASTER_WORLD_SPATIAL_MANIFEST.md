@@ -39,6 +39,8 @@ The generator only assigns semantic groups for explicit, reviewed name prefixes:
 
 The University of Ghana is represented as a substantial campus group, not a locator pin. Other prefixes such as fashion labels, vehicle brands, retail names and asset categories are not automatically treated as districts.
 
+A name-level presence check also confirms authored campus components including `UG_MAIN_GATE_SIGN`, `UG_GATE_ARRIVAL_FORECOURT`, `UG_BALME_LIBRARY_ENTRY_CANOPY`, `UG_LECTURE_HALL_COMPLEX_ENTRY_CANOPY`, `UG_CENTRAL_ADMINISTRATION_ENTRY_CANOPY`, `UG_AKUAFO_HALL_ENTRY_CANOPY`, `UG_COMMONWEALTH_HALL_ENTRY_CANOPY`, `UG_GREAT_HALL_ENTRY_CANOPY`, `UG_CAMPUS_CROSS_DRIVE`, `UG_LEGON_ACCESS_ROAD`, `UG_MULTIUSE_SPORTS_COURT`, `UG_CAMPUS_HEALTH_CENTRE_BASE` and `UG_PARKING_ACCESSIBLE_BAY`. This is evidence of campus-scale authored content in the GLB; it is not yet a visual QA pass or proof that every building interior is playable.
+
 ## Important integration gates
 
 1. **Campus alignment is not yet correct.** With the current uniform-scale preview placement, the UG group's computed center lands around game X=2,259.9 / Z=1,489.6, while the legacy Legon map anchor is X=3,300 / Z=3,400. This is evidence of a coordinate mismatch, not permission to move the campus blindly. Reconcile the master-world road network, campus access and minimap together before activation.
