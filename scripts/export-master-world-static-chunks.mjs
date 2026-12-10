@@ -126,6 +126,7 @@ function exportChunk(candidate){
     if(!record||record.runtimeClass!=='static'||record.infrastructureCategory)throw new Error('Candidate includes a non-static or protected node: '+nodeIndex);
   }
   const binaryParts=[],bufferViews=[],accessors=[],mergedPrimitives=[];
+  const geometryMin=[Infinity,Infinity,Infinity],geometryMax=[-Infinity,-Infinity,-Infinity];
   let byteOffset=0;
   function appendBytes(bytes,target){
     const aligned=align4(bytes),viewIndex=bufferViews.length;
@@ -190,7 +191,15 @@ function exportChunk(candidate){
         let values;
         if(semantic==='POSITION'){
           values=new Float32Array(vertexCount*3);
-          for(let v=0;v<vertexCount;v++)values.set(transformPosition(matrix,[data.values[v*3],data.values[v*3+1],data.values[v*3+2]]),v*3);
+          for(let v=0;v<vertexCount;v++){
+            const point=transformPosition(matrix,[data.values[v*3],data.values[v*3+1],data.values[v*3+2]]);
+            for(let axis=0;axis<3;axis++){
+              if(!Number.isFinite(point[axis]))throw new Error('Non-finite transformed position in '+candidate.id);
+              geometryMin[axis]=Math.min(geometryMin[axis],point[axis]);
+              geometryMax[axis]=Math.max(geometryMax[axis],point[axis]);
+            }
+            values.set(point,v*3);
+          }
         }else if(semantic==='NORMAL'&&width===3){
           values=new Float32Array(vertexCount*3);
           for(let v=0;v<vertexCount;v++)values.set(apply3(normalTransform,[data.values[v*3],data.values[v*3+1],data.values[v*3+2]]),v*3);
@@ -264,7 +273,9 @@ function exportChunk(candidate){
     return sum+(Number.isInteger(positionAccessor)?accessors[positionAccessor].count:0);
   },0);
   const indexCount=mergedPrimitives.reduce((sum,primitive)=>sum+accessors[primitive.indices].count,0);
-  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount,indexCount};
+  const geometryBounds={min:geometryMin,max:geometryMax};
+  if(geometryMin.some(value=>!Number.isFinite(value))||geometryMax.some(value=>!Number.isFinite(value)))throw new Error('Chunk has no finite transformed geometry bounds: '+candidate.id);
+  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount,indexCount,geometryBounds};
 }
 fs.mkdirSync(outputDir,{recursive:true});
 const report=[];
@@ -278,7 +289,7 @@ for(const candidate of candidates.filter(item=>!selected||item.id===selected)){
     sourcePrimitiveCount:candidate.primitiveCount,sourceNodeCount:candidate.nodeIndices.length,
     semanticGroup:candidate.semanticGroup,gridX:candidate.gridX,gridZ:candidate.gridZ,
     chunkSize:candidate.chunkSize,part:candidate.part,parts:candidate.parts,
-    bounds:candidate.bounds,materialIndices:candidate.materialIndices,
+    bounds:candidate.bounds,geometryBounds:result.geometryBounds,materialIndices:candidate.materialIndices,
     sourceNodeIndices:candidate.nodeIndices
   });
 }
