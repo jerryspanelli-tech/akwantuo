@@ -1,0 +1,51 @@
+# Master-world spatial manifest
+
+## Purpose
+
+The supplied master-world GLB is mostly flat at the node level. This generator computes each mesh node's world-space AABB by applying the complete glTF parent transform chain, then indexes the result into X/Z grid cells. It is the groundwork for spatial chunk planning; it does not enable runtime streaming.
+
+## Reproduce the audit
+
+Place the original GLB at the repository root (or supply another path) and run:
+
+```bash
+node scripts/build-master-world-spatial-manifest.mjs \
+  --input "preview 2.glb" \
+  --output apps/game/src/playcanvas/master-world-spatial-manifest.generated.json \
+  --cell-size 250
+```
+
+The script uses only Node built-ins. It validates the GLB 2.0 container, detects multiple parents and hierarchy cycles, reads POSITION accessor min/max (with a FLOAT VEC3 fallback), composes node transforms, transforms all eight local AABB corners, and emits node records plus grid-cell membership. Unsupported accessors are reported as skipped rather than silently assigned incorrect bounds.
+
+## Audit results for the supplied revision 121 GLB
+
+- 4,325 nodes, 3,996 meshes, 4,098 mesh-bearing nodes.
+- 70 occupied 250-unit X/Z cells.
+- 0 mesh nodes skipped and 0 nodes exceeding the configured cell-coverage limit.
+- Global source bounds: X -1,270 to 1,009.25; Y -15 to 119; Z -940 to 623.2.
+- The densest cell references 561 mesh nodes. Therefore a cell is only a spatial index, not a suitable one-to-one draw batch or streaming unit.
+- A compact checked-in summary is in `master-world-spatial-manifest.summary.json`. The full generated node/cell manifest is intentionally generated from the original GLB rather than checked in as a large derived artifact.
+
+## Explicit semantic groups
+
+The generator only assigns semantic groups for explicit, reviewed name prefixes:
+
+| Group | Mesh nodes | Source bounds (X, Y, Z) |
+|---|---:|---|
+| University of Ghana campus | 467 | X -500..-241; Y -0.125..26; Z -530..-307.6 |
+| Airport campus | 107 | X 279..750; Y -0.175..62; Z -610..-359 |
+| Stadium complex | 79 | X 79..301; Y 0..54.6; Z -574..-388.97 |
+| Makola market complex | 129 | X -201..-129; Y 0.4..13.525; Z -275..-209.5 |
+
+The University of Ghana is represented as a substantial campus group, not a locator pin. Other prefixes such as fashion labels, vehicle brands, retail names and asset categories are not automatically treated as districts.
+
+## Important integration gates
+
+1. **Campus alignment is not yet correct.** With the current uniform-scale preview placement, the UG group's computed center lands around game X=2,259.9 / Z=1,489.6, while the legacy Legon map anchor is X=3,300 / Z=3,400. This is evidence of a coordinate mismatch, not permission to move the campus blindly. Reconcile the master-world road network, campus access and minimap together before activation.
+2. The bounds are rest-pose POSITION AABBs. Skinned, animated and morph-target geometry can move outside them; add conservative runtime envelopes before visibility decisions.
+3. Build subchunks from spatial cells, semantic ownership and asset type. Do not make every mesh a separate draw call; static merging, material grouping, LOD and character/vehicle animation separation are still required.
+4. The master GLB is not hosted or loaded by PlayCanvas. The existing procedural world remains the active fallback. No collision, navigation, spawn or minimap behavior is changed by this manifest.
+
+## Status
+
+Spatial audit and generator complete on the test branch. This is preparation for chunking, not proof of an integrated playable master world.
