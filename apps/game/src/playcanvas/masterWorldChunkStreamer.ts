@@ -49,6 +49,7 @@ type RuntimeChunk = {
   loading: boolean;
   wanted: boolean;
   generation: number;
+  distance: number;
 };
 
 /**
@@ -101,7 +102,13 @@ export function createMasterWorldChunkStreamer(
 
   const ids = new Set<string>();
   const chunks: RuntimeChunk[] = manifest.chunks.map((record) => {
-    if (!record.id || ids.has(record.id) || !record.file || record.file.includes("..") || record.file.startsWith("/")) {
+    const fileSegments = typeof record.file === "string" ? record.file.split("/") : [];
+    if (!record.id || ids.has(record.id) || fileSegments.length === 0 ||
+        fileSegments.some((part) => !part || part === "." || part === "..") ||
+        record.file.startsWith("/") || record.file.includes("\\\\") ||
+        record.file.includes("?") || record.file.includes("#") ||
+        !Number.isSafeInteger(record.bytes) || record.bytes <= 0 ||
+        !Number.isInteger(record.mergedPrimitiveCount) || record.mergedPrimitiveCount <= 0) {
       throw new Error("The static-chunk manifest contains an invalid or duplicate chunk entry.");
     }
     ids.add(record.id);
@@ -121,7 +128,7 @@ export function createMasterWorldChunkStreamer(
       (bounds.max[1] - bounds.min[1]) / 2,
       (bounds.max[2] - bounds.min[2]) / 2
     );
-    return { record, center, radius, loading: false, wanted: false, generation: 0 };
+    return { record, center, radius, loading: false, wanted: false, generation: 0, distance: Number.POSITIVE_INFINITY };
   });
 
   const loaded = new Set<string>();
@@ -137,6 +144,7 @@ export function createMasterWorldChunkStreamer(
 
     for (const chunk of chunks) {
       const distance = Math.max(0, chunk.center.distance(localCamera) - chunk.radius);
+      chunk.distance = distance;
       chunk.wanted = distance <= (chunk.root ? loadDistance + unloadHysteresis : loadDistance);
       if (!chunk.wanted && chunk.root) {
         chunk.root.destroy();
@@ -206,9 +214,14 @@ export function createMasterWorldChunkStreamer(
 
   function pumpLoads() {
     if (destroyed) return;
-    for (const chunk of chunks) {
+    // Prioritize the nearest eligible chunks so the first visible area is
+    // populated quickly, regardless of manifest serialization order.
+    const candidates = chunks
+      .filter((chunk) => chunk.wanted && !chunk.loading && !chunk.root)
+      .sort((a, b) => a.distance - b.distance);
+    for (const chunk of candidates) {
       if (activeLoads >= maxConcurrentLoads) break;
-      if (chunk.wanted && !chunk.loading && !chunk.root) loadChunk(chunk);
+      loadChunk(chunk);
     }
   }
 
