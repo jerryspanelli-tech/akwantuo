@@ -252,6 +252,8 @@ test("streamer releases an in-flight asset that resolves after teardown", () => 
   assert.equal(listeners.has("update"), true);
   streamer.destroy();
   assert.equal(listeners.has("update"), false);
+  assert.deepEqual(streamer.loadingChunkIds, []);
+  assert.equal(streamer.loadedBytes, 0);
 
   const { asset } = makeContainerAsset();
   requests[0].callback(null, asset);
