@@ -108,3 +108,34 @@ node scripts/validate-master-world-static-chunks.mjs --input-dir master-world-ch
 ```
 
 The validator reopens every emitted GLB and checks file/header integrity, embedded buffer ranges, supported static geometry attributes, triangle-list topology, index bounds, material references, geometry counts, and recomputed position bounds against `chunks-manifest.json`. CI also tests rejection of incorrect manifest counts and out-of-range indices. This verifies structural integrity only; it does not replace visual review, material/render testing, geographic alignment, or mobile-device performance testing.
+
+## Opt-in runtime static chunk streamer (not activated)
+
+A camera-distance streamer is available in `masterWorldChunkStreamer.ts`. It consumes the `chunks-manifest.json` written by the exporter and loads individual GLBs as the player approaches them. It uses the chunk's baked geometry bounds, converts the camera into the transformed master-root's local space, limits concurrent requests, and unloads chunks after they pass the unload hysteresis distance. Stale in-flight requests are discarded if the player moves away before they finish.
+
+Example integration after the master-world transform root exists and after the chunk manifest has been fetched and parsed:
+
+```ts
+import { createMasterWorldChunkStreamer } from "./masterWorldChunkStreamer";
+
+const streamer = createMasterWorldChunkStreamer(
+  app,
+  masterWorldRoot, // the transformed parent used by the master-world preview loader
+  cameraEntity,
+  "/assets/akwantuo/master-world-chunks",
+  chunksManifest,
+  {
+    loadDistance: 850,
+    unloadHysteresis: 180,
+    maxConcurrentLoads: 2,
+    updateInterval: 0.5
+  }
+);
+
+// On scene/game teardown:
+streamer.destroy();
+```
+
+The folder URL must contain each manifest-listed GLB filename. Host the manifest JSON alongside the chunk files and pass the parsed JSON as `chunksManifest`. The streamer's default total-manifest budget is 80 MB; this is a guardrail, not a target download budget. Tune the distance and concurrency only after profiling representative mobile devices and network conditions.
+
+This controller is deliberately **not imported by the game entry point**. It does not stream animated characters or protected roads/access infrastructure, and it does not provide collision, navigation, LOD, occlusion, or geographic alignment. Keep the procedural world active until the actual source GLB has been exported, all chunks independently validated and visually inspected, the road/campus coordinate system reconciled, and collision/navigation plus mobile performance checks completed.
