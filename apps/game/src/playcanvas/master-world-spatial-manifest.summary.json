@@ -347,5 +347,80 @@
       "roadside-detail": 6,
       "streetlights": 2
     }
+  },
+  "coordinateReconciliation": {
+    "sourceHorizontalBounds": {
+      "x": [
+        -1270,
+        1009.25
+      ],
+      "z": [
+        -940,
+        623.2
+      ],
+      "width": 2279.25,
+      "depth": 1563.2
+    },
+    "legacyMapBounds": {
+      "x": [
+        -8000,
+        13000
+      ],
+      "z": [
+        -5000,
+        8500
+      ],
+      "width": 21000,
+      "depth": 13500
+    },
+    "sourceLandmarkCenters": {
+      "university-of-ghana-campus": [
+        -370.5,
+        -418.8
+      ],
+      "airport-campus": [
+        514.5,
+        -484.5
+      ],
+      "airport-city": [
+        210,
+        -343.2
+      ],
+      "makola-market": [
+        -165,
+        -242.2
+      ],
+      "mall-complex": [
+        -155,
+        -123.8
+      ],
+      "resort-complex": [
+        429.4,
+        352.8
+      ]
+    },
+    "gulfCoastWaterBounds": {
+      "x": [
+        510,
+        930
+      ],
+      "z": [
+        -560,
+        560
+      ]
+    },
+    "coastalBoulevardBounds": {
+      "x": [
+        293.5,
+        517.6
+      ],
+      "z": [
+        125.3,
+        472.5
+      ]
+    },
+    "geographicAxisMapping": "unverified",
+    "transformDecision": "retain uniform 1:1 preview placement; no geographic rotation, reflection or single-anchor translation",
+    "reason": "The source coast/water geometry and relative landmark positions do not yet prove a single geographic transform compatible with the legacy map."
   }
 }
