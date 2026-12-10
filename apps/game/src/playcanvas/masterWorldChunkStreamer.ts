@@ -80,14 +80,19 @@ export function createMasterWorldChunkStreamer(
   const maxManifestBytes = options.maxManifestBytes ?? 80 * 1024 * 1024;
   const maxLoadedBytes = options.maxLoadedBytes ?? 32 * 1024 * 1024;
 
-  if (!baseUrl.trim()) throw new Error("A hosted static-chunk base URL is required.");
-  if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) {
+  if (typeof baseUrl !== "string" || !baseUrl.trim()) {
+    throw new Error("A hosted static-chunk base URL is required.");
+  }
+  if (!manifest || typeof manifest !== "object" || !Array.isArray(manifest.chunks) || manifest.chunks.length === 0) {
     throw new Error("The static-chunk manifest contains no chunks.");
   }
-  if (!Number.isFinite(manifest.totalBytes) || manifest.totalBytes < 0 || manifest.totalBytes > maxManifestBytes) {
+  if (!Number.isSafeInteger(maxManifestBytes) || maxManifestBytes <= 0) {
+    throw new Error("Chunk maxManifestBytes must be a positive safe integer.");
+  }
+  if (!Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0 || manifest.totalBytes > maxManifestBytes) {
     throw new Error("The static-chunk manifest exceeds the configured byte budget.");
   }
-  if (manifest.exportedChunks !== manifest.chunks.length) {
+  if (!Number.isSafeInteger(manifest.exportedChunks) || manifest.exportedChunks !== manifest.chunks.length) {
     throw new Error("The static-chunk manifest count does not match its chunk list.");
   }
   if (!Number.isSafeInteger(maxLoadedBytes) || maxLoadedBytes <= 0 || maxLoadedBytes > maxManifestBytes) {
@@ -109,8 +114,11 @@ export function createMasterWorldChunkStreamer(
   const ids = new Set<string>();
   let declaredChunkBytes = 0;
   const chunks: RuntimeChunk[] = manifest.chunks.map((record) => {
+    if (!record || typeof record !== "object") {
+      throw new Error("The static-chunk manifest contains an invalid chunk entry.");
+    }
     const fileSegments = typeof record.file === "string" ? record.file.split("/") : [];
-    if (!record.id || ids.has(record.id) || fileSegments.length === 0 ||
+    if (typeof record.id !== "string" || !record.id.trim() || ids.has(record.id) || fileSegments.length === 0 ||
         fileSegments.some((part) => !part || part === "." || part === "..") ||
         record.file.startsWith("/") || record.file.includes("\\") ||
         record.file.includes("?") || record.file.includes("#") ||
