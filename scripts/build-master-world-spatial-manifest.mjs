@@ -126,7 +126,24 @@ const cells=new Map();
 const oversized=[];
 const skipped=[];
 const globalMin=[Infinity,Infinity,Infinity], globalMax=[-Infinity,-Infinity,-Infinity];
-const semanticLabels = { UG:'university-of-ghana-campus', ACCRA_AIRPORT:'airport-campus', ACC_STADIUM:'stadium-complex', MAKOLA:'makola-market-complex' };
+const semanticLabels = {
+  UG:'university-of-ghana-campus',
+  ACCRA_AIRPORT:'airport-campus',
+  ACC_STADIUM:'stadium-complex',
+  MAKOLA:'makola-market-complex',
+  RESIDENTIAL_GARDENS:'residential-gardens-precinct',
+  AUTOMOTIVE_MILE:'automotive-mile-precinct',
+  HOSPITALITY_AND_NIGHTLIFE:'hospitality-and-nightlife-precinct',
+  ISLAND:'island-resort-zone',
+  BEACH:'beach-facilities',
+  MARINA:'marina-facilities',
+  JETSKI:'jet-ski-facilities',
+  FORT_MUSEUM:'heritage-fort-museum',
+  MALL:'shopping-mall-complex',
+  RESORT:'resort-complex',
+  MOTORA:'motora-dealership',
+  NIGHTLIFE_CLUB:'nightlife-club'
+};
 for(let i=0;i<document.nodes.length;i++) {
   const node=document.nodes[i];
   if(node.mesh === undefined) continue;
