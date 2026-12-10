@@ -12,8 +12,8 @@ Place the original GLB at the repository root (or supply another path) and run:
 node scripts/build-master-world-spatial-manifest.mjs \
   --input "preview 2.glb" \
   --output apps/game/src/playcanvas/master-world-spatial-manifest.generated.json \
-  --cell-size 250 \\
-  --chunk-size 150 \\
+  --cell-size 250 \
+  --chunk-size 150 \
   --max-static-nodes-per-chunk 96
 ```
 
