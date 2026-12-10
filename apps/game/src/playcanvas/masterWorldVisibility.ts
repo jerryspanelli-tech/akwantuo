@@ -2,6 +2,7 @@ import type { AppBase, Entity } from "playcanvas";
 
 type MeshBounds = {
   center: { x: number; y: number; z: number };
+  halfExtents?: { x: number; y: number; z: number };
 };
 
 type CullableMesh = {
@@ -11,7 +12,7 @@ type CullableMesh = {
 };
 
 export type MasterWorldCullingOptions = {
-  /** Maximum camera-to-mesh-centre distance in world metres. */
+  /** Maximum camera-to-mesh distance in world metres. */
   maxDistance?: number;
   /** Distance band that prevents rapid visibility toggling at the cutoff. */
   hysteresis?: number;
@@ -73,20 +74,21 @@ export function createMasterWorldDistanceCulling(
   const updateNow = () => {
     if (destroyed) return;
     const cameraPosition = cameraEntity.getPosition();
-    const maxDistanceSq = maxDistance * maxDistance;
-    const showDistanceSq = (maxDistance - hysteresis) ** 2;
     let visible = 0;
 
     for (const mesh of meshes) {
-      const center = mesh.aabb.center;
+      const bounds = mesh.aabb;
+      const center = bounds.center;
+      const half = bounds.halfExtents;
+      const radius = half ? Math.hypot(half.x, half.y, half.z) : 0;
       const dx = center.x - cameraPosition.x;
       const dy = center.y - cameraPosition.y;
       const dz = center.z - cameraPosition.z;
-      const distanceSq = dx * dx + dy * dy + dz * dz;
-
-      // A hidden mesh uses a slightly nearer threshold before it can return.
-      const thresholdSq = mesh.visible ? maxDistanceSq : showDistanceSq;
-      mesh.visible = mesh.__akwantuoInitiallyVisible && distanceSq <= thresholdSq;
+      // Use distance to a conservative bounding sphere so large buildings
+      // remain visible when their centre is just outside the cutoff.
+      const nearestDistance = Math.max(0, Math.hypot(dx, dy, dz) - radius);
+      const threshold = mesh.visible ? maxDistance : maxDistance - hysteresis;
+      mesh.visible = mesh.__akwantuoInitiallyVisible && nearestDistance <= threshold;
       if (mesh.visible) visible++;
     }
 
