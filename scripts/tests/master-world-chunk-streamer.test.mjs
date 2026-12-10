@@ -44,22 +44,18 @@ function makeHarness(records, overrides = {}) {
 
 test("streamer rejects manifest byte totals that do not match chunk records", () => {
   const records = [makeRecord("a", 0)];
-  const { streamer } = (() => {
-    const manifest = { exportedChunks: 1, totalBytes: 11, chunks: records };
-    const app = { assets: {}, on() {}, off() {} };
-    const parent = { getWorldTransform: () => ({ clone() { return this; }, invert() { return this; }, transformPoint(p, out) { return out.copy(p); } }) };
-    const camera = { getPosition: () => new Vec3() };
-    assert.throws(() => createMasterWorldChunkStreamer(app, parent, camera, "https://cdn.example.test", manifest));
-    return { streamer: null };
-  })();
-  assert.equal(streamer, null);
+  const manifest = { exportedChunks: 1, totalBytes: 11, chunks: records };
+  const app = { assets: {}, on() {}, off() {} };
+  const parent = { getWorldTransform: () => ({ clone() { return this; }, invert() { return this; }, transformPoint(p, out) { return out.copy(p); } }) };
+  const camera = { getPosition: () => new Vec3() };
+  assert.throws(() => createMasterWorldChunkStreamer(app, parent, camera, "https://cdn.example.test", manifest));
 });
 
 test("streamer rejects duplicate IDs, traversal paths, and invalid bounds", () => {
   const duplicate = [makeRecord("same", 0), makeRecord("same", 2)];
   assert.throws(() => makeHarness(duplicate));
   assert.throws(() => makeHarness([makeRecord("bad", 0, 10, "../escape.glb")]));
-  assert.throws(() => makeHarness([makeRecord("bad\\u0000id", 0)]));
+  assert.throws(() => makeHarness([makeRecord("bad\u0000id", 0)]));
   const numericId = makeRecord("numeric-id", 0);
   numericId.id = 42;
   assert.throws(() => makeHarness([numericId]));
