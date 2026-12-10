@@ -13,12 +13,13 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     const document = {
       asset: { version: '2.0' },
       scene: 0,
-      scenes: [{ nodes: [0, 3] }],
+      scenes: [{ nodes: [0, 3, 4] }],
       nodes: [
         { name: 'RIG_TEST_ROOT', translation: [10, 0, 0], scale: [2, 1, 3], children: [1] },
         { name: 'root', translation: [1, 0, 0], children: [2] },
         { name: 'UG_TEST_BUILDING', mesh: 0 },
-        { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 }
+        { name: 'MATRIX_TEST_BUILDING', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -5,0,0,1], mesh: 0 },
+        { name: 'MATRIX_TEST_BUILDING_TWO', translation: [-5, 0, 0], mesh: 0 }
       ],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       accessors: [{ componentType: 5126, count: 8, type: 'VEC3', min: [-1, 0, -1], max: [1, 2, 1] }],
@@ -39,13 +40,13 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     fs.writeFileSync(input, glb);
 
     const script = path.resolve('scripts/build-master-world-spatial-manifest.mjs');
-    const run = spawnSync(process.execPath, [script, '--input', input, '--output', output, '--cell-size', '5'], {
+    const run = spawnSync(process.execPath, [script, '--input', input, '--output', output, '--cell-size', '5', '--chunk-size', '150', '--max-static-nodes-per-chunk', '1'], {
       encoding: 'utf8'
     });
     assert.equal(run.status, 0, run.stderr || run.stdout);
     const manifest = JSON.parse(fs.readFileSync(output, 'utf8'));
-    assert.equal(manifest.summary.nodeCount, 4);
-    assert.equal(manifest.summary.meshNodeCount, 2);
+    assert.equal(manifest.summary.nodeCount, 5);
+    assert.equal(manifest.summary.meshNodeCount, 3);
     assert.equal(manifest.summary.cellCount, 6);
     assert.equal(manifest.summary.animationTargetCount, 1);
     assert.equal(manifest.summary.animationChannelCount, 1);
@@ -55,12 +56,13 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.equal(manifest.summary.skinJointNodeCount, 1);
     assert.equal(manifest.summary.meshNodesParentedToJointNodes, 1);
     assert.equal(manifest.summary.rigRootMeshNodeCounts.RIG_TEST_ROOT, 1);
-    assert.equal(manifest.summary.staticChunkCandidateCount, 1);
+    assert.equal(manifest.summary.staticChunkCandidateCount, 2);
     assert.equal(manifest.summary.animatedInstanceCount, 1);
-    assert.equal(manifest.staticChunkCandidates.length, 1);
-    assert.deepEqual(manifest.staticChunkCandidates[0].nodeIndices, [3]);
+    assert.equal(manifest.staticChunkCandidates.length, 2);
+    assert.deepEqual(manifest.staticChunkCandidates.map((chunk) => chunk.nodeIndices), [[3], [4]]);
     assert.deepEqual(manifest.staticChunkCandidates[0].materialIndices, [-1]);
     assert.equal(manifest.staticChunkCandidates[0].primitiveCount, 1);
+    assert.equal(manifest.staticChunkCandidates.every((chunk) => chunk.nodeIndices.length <= 1), true);
     assert.equal(manifest.animatedInstances.length, 1);
     assert.equal(manifest.animatedInstances[0].rigRootName, 'RIG_TEST_ROOT');
 
