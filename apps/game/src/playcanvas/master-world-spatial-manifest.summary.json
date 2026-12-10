@@ -303,5 +303,14 @@
     "skinReferencedNodes": 0,
     "unreferencedSkinDefinitions": 4,
     "totalSkinJoints": 68
+  },
+  "cellDensity": {
+    "totalNodeCellReferences": 4921,
+    "maximumNodeReferencesPerCell": 561,
+    "cellsOver300Nodes": 6,
+    "cellsOver200Nodes": 10,
+    "cellsOver100Nodes": 13,
+    "cellsAtMost100Nodes": 57,
+    "policy": "Use static candidates for cell/material subchunking; keep animated candidates separate until their rigs and conservative bounds are verified."
   }
 }
