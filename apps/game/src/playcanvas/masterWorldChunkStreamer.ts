@@ -50,6 +50,7 @@ type RuntimeChunk = {
   asset?: Asset;
   loading: boolean;
   wanted: boolean;
+  failed: boolean;
   generation: number;
   distance: number;
 };
@@ -145,7 +146,7 @@ export function createMasterWorldChunkStreamer(
       (bounds.max[1] - bounds.min[1]) / 2,
       (bounds.max[2] - bounds.min[2]) / 2
     );
-    return { record, center, radius, loading: false, wanted: false, generation: 0, distance: Number.POSITIVE_INFINITY };
+    return { record, center, radius, loading: false, wanted: false, failed: false, generation: 0, distance: Number.POSITIVE_INFINITY };
   });
   if (!Number.isSafeInteger(declaredChunkBytes) || declaredChunkBytes !== manifest.totalBytes) {
     throw new Error("The static-chunk manifest totalBytes does not match the sum of chunk byte sizes.");
@@ -184,6 +185,7 @@ export function createMasterWorldChunkStreamer(
       chunk.distance = distance;
       chunk.wanted = distance <= (chunk.root ? loadDistance + unloadHysteresis : loadDistance);
       if (!chunk.wanted && chunk.root) releaseChunk(chunk);
+      if (!chunk.wanted) chunk.failed = false;
       if (!chunk.wanted && chunk.loading) chunk.generation++;
     }
 
@@ -213,6 +215,9 @@ export function createMasterWorldChunkStreamer(
           asset.unload();
         }
         if (error && !destroyed && chunk.wanted) {
+          // Do not immediately requeue a persistently failing URL on every
+          // completion. Retry only after the camera leaves and re-enters range.
+          chunk.failed = true;
           console.warn("[AKWANTUO] Static chunk failed to load:", chunk.record.id, error);
           setDiagnostic("akwantuoMasterWorldChunkError", chunk.record.id);
         }
@@ -250,7 +255,7 @@ export function createMasterWorldChunkStreamer(
     // Prioritize the nearest eligible chunks so the first visible area is
     // populated quickly, regardless of manifest serialization order.
     const candidates = chunks
-      .filter((chunk) => chunk.wanted && !chunk.loading && !chunk.root)
+      .filter((chunk) => chunk.wanted && !chunk.loading && !chunk.root && !chunk.failed)
       .sort((a, b) => a.distance - b.distance);
     for (const chunk of candidates) {
       if (activeLoads >= maxConcurrentLoads) break;
