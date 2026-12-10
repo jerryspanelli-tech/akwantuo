@@ -178,3 +178,52 @@ test('static chunk exporter refuses triangle strips rather than joining independ
     fs.rmSync(directory,{recursive:true,force:true});
   }
 });
+
+
+test('static chunk exporter applies inverse-transpose normals under rotated non-uniform scale',()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'akwantuo-normal-matrix-'));
+  try {
+    const input=path.join(directory,'source.glb'),manifestPath=path.join(directory,'manifest.json'),outputDir=path.join(directory,'out');
+    const binary=Buffer.alloc(128);
+    const positions=[0,0,0,1,0,0,0,1,0],normals=[1,1,0,1,1,0,1,1,0];
+    const tangents=[1,-1,0,1,1,-1,0,1,1,-1,0,1],indices=[0,1,2];
+    positions.forEach((v,i)=>binary.writeFloatLE(v,i*4));
+    normals.forEach((v,i)=>binary.writeFloatLE(v,36+i*4));
+    tangents.forEach((v,i)=>binary.writeFloatLE(v,72+i*4));
+    indices.forEach((v,i)=>binary.writeUInt16LE(v,120+i*2));
+    const half=Math.SQRT1_2;
+    const document={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],
+      nodes:[{name:'ROTATED_NON_UNIFORM',mesh:0,translation:[10,0,0],rotation:[0,0,half,half],scale:[2,1,1]}],
+      meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1,TANGENT:2},indices:3}]}],
+      accessors:[
+        {bufferView:0,componentType:5126,count:3,type:'VEC3'},
+        {bufferView:1,componentType:5126,count:3,type:'VEC3'},
+        {bufferView:2,componentType:5126,count:3,type:'VEC4'},
+        {bufferView:3,componentType:5123,count:3,type:'SCALAR'}
+      ],
+      bufferViews:[
+        {buffer:0,byteOffset:0,byteLength:36},{buffer:0,byteOffset:36,byteLength:36},
+        {buffer:0,byteOffset:72,byteLength:48},{buffer:0,byteOffset:120,byteLength:6}
+      ],buffers:[{byteLength:126}]};
+    fs.writeFileSync(input,makeGlb(document,binary));
+    fs.writeFileSync(manifestPath,JSON.stringify({nodes:[{nodeIndex:0,runtimeClass:'static',infrastructureCategory:null}],
+      staticChunkCandidates:[{id:'rotated-chunk',nodeIndices:[0],
+        batchGroups:[{materialIndex:-1,mode:4,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:0}]}]}]}));
+    const run=spawnSync(process.execPath,[path.resolve('scripts/export-master-world-static-chunks.mjs'),
+      '--input',input,'--manifest',manifestPath,'--output-dir',outputDir],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr||run.stdout);
+    const output=parseGlb(fs.readFileSync(path.join(outputDir,'rotated-chunk.glb')));
+    const primitive=output.document.meshes[0].primitives[0];
+    const normal=readFloatAccessor(output.document,output.binary,primitive.attributes.NORMAL);
+    assert.ok(Math.abs(normal[0]+2/Math.sqrt(5))<1e-5);
+    assert.ok(Math.abs(normal[1]-1/Math.sqrt(5))<1e-5);
+    const tangent=readFloatAccessor(output.document,output.binary,primitive.attributes.TANGENT);
+    assert.ok(Math.abs(tangent[0]-1/Math.sqrt(5))<1e-5);
+    assert.ok(Math.abs(tangent[1]-2/Math.sqrt(5))<1e-5);
+    const position=readFloatAccessor(output.document,output.binary,primitive.attributes.POSITION);
+    assert.ok(Math.abs(position[3]-10)<1e-5&&Math.abs(position[4]-2)<1e-5);
+    assert.ok(Math.abs(position[6]-9)<1e-5&&Math.abs(position[7])<1e-5);
+  } finally {
+    fs.rmSync(directory,{recursive:true,force:true});
+  }
+});
