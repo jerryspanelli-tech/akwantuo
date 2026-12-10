@@ -421,6 +421,21 @@
     },
     "geographicAxisMapping": "unverified",
     "transformDecision": "retain uniform 1:1 preview placement; no geographic rotation, reflection or single-anchor translation",
-    "reason": "The source coast/water geometry and relative landmark positions do not yet prove a single geographic transform compatible with the legacy map."
+    "reason": "The source coast/water geometry and relative landmark positions do not yet prove a single geographic transform compatible with the legacy map.",
+    "pairwiseAnchorDistanceRatios": {
+      "university-of-ghana-to-makola": 17.983,
+      "makola-to-airport-city": 4.12,
+      "university-of-ghana-to-airport-city": 6.424
+    },
+    "bestFit2DSimilarity": {
+      "uniformScale": 4.639,
+      "rotationDegrees": 147.9,
+      "translation": [
+        1699.35,
+        -215.93
+      ],
+      "rmsAnchorErrorLegacyUnits": 1771.59,
+      "interpretation": "Tentative anchor fit only; high residual shows no single similarity transform aligns the three stylised legacy anchors."
+    }
   }
 }
