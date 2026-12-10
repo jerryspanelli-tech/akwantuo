@@ -286,7 +286,7 @@ animatedInstances.sort((a,b)=>a.nodeIndex-b.nodeIndex);
 infrastructureInstances.sort((a,b)=>a.nodeIndex-b.nodeIndex);
 
 const result={schemaVersion:1,generatedAt:new Date().toISOString(),source:{file:path.basename(input),bytes:bytes.length,assetVersion:document.asset.version},
-  coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{east:'+X',up:'+Y',north:'+Z'},cellSize,cellOrigin:[0,0],chunkSize,chunkOrigin:[0,0]},
+  coordinateSystem:{unit:'source GLB units (assumed metres; verify in scene)',axes:{up:'+Y',horizontal:'X/Z',geographicOrientation:'unverified against named landmarks and coast/water geometry'},cellSize,cellOrigin:[0,0],chunkSize,chunkOrigin:[0,0]},
   summary:{nodeCount:document.nodes.length,meshNodeCount:nodes.length,meshCount:document.meshes.length,cellCount:orderedCells.length,
     oversizedNodeCount:oversized.length,skippedMeshNodeCount:skipped.length,staticChunkCandidateCount:staticChunkCandidates.length,animatedInstanceCount:animatedInstances.length,protectedInfrastructureCount:infrastructureInstances.length,maxStaticNodesPerChunk,animationTargetCount:animationTargets.size,animationChannelCount:(document.animations??[]).reduce((sum,a)=>sum+(a.channels?.length??0),0),runtimeClassCounts,skinDefinitionCount:(document.skins??[]).length,skinReferencedNodeCount,unreferencedSkinDefinitionCount,totalSkinJointCount:(document.skins??[]).reduce((sum,skin)=>sum+(skin.joints?.length??0),0),skinJointNodeCount:skinJointNodeIndices.size,meshNodesParentedToJointNodes,rigRootCount:Object.keys(rigRootMeshNodeCounts).length,rigRootMeshNodeCounts,globalBounds:Number.isFinite(globalMin[0])?{min:globalMin,max:globalMax}:null,
     prefixCounts:Object.fromEntries([...prefixCounts.entries()].sort((a,b)=>b[1]-a[1]))},
