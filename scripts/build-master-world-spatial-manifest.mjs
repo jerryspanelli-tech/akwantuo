@@ -272,12 +272,32 @@ for(const group of [...staticChunkGroups.values()].sort((a,b)=>a.gridX-b.gridX||
     const chunkMin=[0,1,2].map((axis)=>Math.min(...chunkNodes.map((entry)=>entry.bounds.min[axis])));
     const chunkMax=[0,1,2].map((axis)=>Math.max(...chunkNodes.map((entry)=>entry.bounds.max[axis])));
     const chunkMaterials=new Set(chunkNodes.flatMap((entry)=>entry.materialIndices));
+    // A safe future merge must keep material, topology and vertex layout
+    // compatible. Record these groups without rewriting source geometry.
+    const compatibleBatches=new Map();
+    for(const entry of chunkNodes){
+      const mesh=document.meshes[entry.meshIndex];
+      for(let primitiveIndex=0;primitiveIndex<(mesh.primitives??[]).length;primitiveIndex++){
+        const primitive=mesh.primitives[primitiveIndex];
+        const attributes=Object.entries(primitive.attributes??{}).sort(([a],[b])=>a.localeCompare(b)).map(([semantic,accessorIndex])=>{
+          const accessor=document.accessors?.[accessorIndex];
+          return {semantic,componentType:accessor?.componentType??null,type:accessor?.type??null,normalized:!!accessor?.normalized};
+        });
+        const signature=JSON.stringify({material:Number.isInteger(primitive.material)?primitive.material:-1,mode:primitive.mode??4,attributes});
+        if(!compatibleBatches.has(signature)) compatibleBatches.set(signature,{
+          materialIndex:Number.isInteger(primitive.material)?primitive.material:-1,
+          mode:primitive.mode??4,attributes,nodePrimitiveRefs:[]
+        });
+        compatibleBatches.get(signature).nodePrimitiveRefs.push({nodeIndex:entry.nodeIndex,meshIndex:entry.meshIndex,primitiveIndex});
+      }
+    }
+    const batchGroups=[...compatibleBatches.values()].sort((a,b)=>a.materialIndex-b.materialIndex||a.mode-b.mode||JSON.stringify(a.attributes).localeCompare(JSON.stringify(b.attributes)));
     staticChunkCandidates.push({
       id:`static-${group.gridX}-${group.gridZ}-${group.semanticGroup}-${part+1}`,
       gridX:group.gridX,gridZ:group.gridZ,chunkSize,semanticGroup:group.semanticGroup,part:part+1,parts:totalParts,
       nodeIndices,meshCount:new Set(chunkNodes.map((entry)=>entry.meshIndex)).size,
       primitiveCount:chunkNodes.reduce((sum,entry)=>sum+entry.primitiveCount,0),
-      materialIndices:[...chunkMaterials].sort((a,b)=>a-b),
+      materialIndices:[...chunkMaterials].sort((a,b)=>a-b),batchGroups,
       bounds:{min:chunkMin,max:chunkMax}
     });
   }
