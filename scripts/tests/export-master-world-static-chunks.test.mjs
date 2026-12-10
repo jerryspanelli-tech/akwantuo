@@ -61,7 +61,7 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
       buffers:[{byteLength:78}]
     };
     fs.writeFileSync(input,makeGlb(document,binary));
-    const manifest={staticChunkCandidates:[{
+    const manifest={nodes:[{nodeIndex:0,runtimeClass:'static',infrastructureCategory:null},{nodeIndex:1,runtimeClass:'static',infrastructureCategory:null}],staticChunkCandidates:[{
       id:'test-chunk',nodeIndices:[0,1],primitiveCount:4,materialIndices:[0,1],
       batchGroups:[
         {materialIndex:0,mode:4,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:0},{nodeIndex:1,meshIndex:0,primitiveIndex:0}]},
@@ -125,7 +125,7 @@ test('static chunk exporter transforms normals/tangents correctly and reverses r
       buffers:[{byteLength:126}]
     };
     fs.writeFileSync(input,makeGlb(document,binary));
-    fs.writeFileSync(manifestPath,JSON.stringify({staticChunkCandidates:[{
+    fs.writeFileSync(manifestPath,JSON.stringify({nodes:[{nodeIndex:0,runtimeClass:'static',infrastructureCategory:null},{nodeIndex:1,runtimeClass:'static',infrastructureCategory:null}],staticChunkCandidates:[{
       id:'transform-chunk',nodeIndices:[0,1],
       batchGroups:[{materialIndex:0,mode:4,nodePrimitiveRefs:[
         {nodeIndex:0,meshIndex:0,primitiveIndex:0},{nodeIndex:1,meshIndex:0,primitiveIndex:0}
@@ -166,7 +166,7 @@ test('static chunk exporter refuses triangle strips rather than joining independ
       bufferViews:[{buffer:0,byteOffset:0,byteLength:36}],
       accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}]};
     fs.writeFileSync(input,makeGlb(document,binary));
-    fs.writeFileSync(manifestPath,JSON.stringify({staticChunkCandidates:[{
+    fs.writeFileSync(manifestPath,JSON.stringify({nodes:[{nodeIndex:0,runtimeClass:'static',infrastructureCategory:null}],staticChunkCandidates:[{
       id:'strip-chunk',nodeIndices:[0],
       batchGroups:[{materialIndex:-1,mode:5,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:0}]}]
     }]}));
