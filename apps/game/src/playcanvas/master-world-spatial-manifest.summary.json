@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "preview 2.glb",
+    "sha256": "399d987131adb5b406e044a5bc90a1d3131dc6fa73fdd6f275bd6112be439f97",
+    "bytes": 54246176
+  },
+  "grid": {
+    "cellSize": 250,
+    "occupiedCells": 70,
+    "meshNodes": 4098,
+    "meshCount": 3996,
+    "oversizedNodes": 0,
+    "skippedNodes": 0,
+    "maxNodeReferencesPerCell": 561
+  },
+  "bounds": {
+    "min": [-1270, -15, -940],
+    "max": [1009.250000258003, 119, 623.2000000476837]
+  },
+  "semanticGroups": {
+    "university-of-ghana-campus": {
+      "nodeCount": 467,
+      "bounds": {"min": [-500, -0.1249999963, -530], "max": [-241, 26, -307.6000123024]},
+      "center": [-370.5, 12.9375, -418.8000061512]
+    },
+    "airport-campus": {
+      "nodeCount": 107,
+      "bounds": {"min": [279, -0.175, -610], "max": [750, 62, -359]},
+      "center": [514.5, 30.9125, -484.5]
+    },
+    "stadium-complex": {
+      "nodeCount": 79,
+      "bounds": {"min": [79, 0, -574], "max": [301, 54.6, -388.9721]},
+      "center": [190, 27.3, -481.48605]
+    },
+    "makola-market-complex": {
+      "nodeCount": 129,
+      "bounds": {"min": [-201, 0.4, -275], "max": [-129, 13.525, -209.5]},
+      "center": [-165, 6.9625, -242.25]
+    }
+  },
+  "previewPlacement": {
+    "targetCenter": {"x": 2500, "z": 1750},
+    "uniformScale": 1,
+    "universityOfGhanaCampusCenterInPreview": {"x": 2259.875, "z": 1489.6},
+    "legacyLegonAnchor": {"x": 3300, "z": 3400},
+    "alignmentStatus": "not aligned; preview placement only; reconcile before activating against legacy roads or minimap"
+  },
+  "notes": [
+    "250m cells are spatial candidates, not district boundaries or finished streaming chunks.",
+    "Node bounds are rest-pose POSITION AABBs; animated, skinned and morphing content needs conservative runtime envelopes.",
+    "Cell density is too high for naive one-cell-one-draw-batch activation; build subchunks and LOD/merge groups.",
+    "The GLB is not hosted or active in PlayCanvas."
+  ]
+}
