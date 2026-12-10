@@ -25,6 +25,7 @@ The script uses only Node built-ins. It validates the GLB 2.0 container, detects
 - Global source bounds: X -1,270 to 1,009.25; Y -15 to 119; Z -940 to 623.2.
 - The densest cell references 561 mesh nodes. Therefore a cell is only a spatial index, not a suitable one-to-one draw batch or streaming unit.
 - Animation audit: 334 channels target 194 unique nodes; 205 mesh nodes are classified animated through direct or ancestor animation channels, leaving 3,893 static candidates.
+- Cell density: 4,921 node-to-cell references; 6 cells exceed 300 mesh nodes, 10 exceed 200 and 13 exceed 100. The densest cell contains 561 nodes, so the next chunking pass must split dense cells by subregion/material rather than activate a whole cell as one batch.
 - Skin audit: 4 skin definitions contain 68 joints in total, but no node references any skin; no mesh-bearing node is currently classified as skinned or morph-driven. Treat character skinning as unresolved until the export is corrected and visually checked.
 - A compact checked-in summary is in `master-world-spatial-manifest.summary.json`. The full generated node/cell manifest is intentionally generated from the original GLB rather than checked in as a large derived artifact.
 
@@ -60,7 +61,7 @@ A name-level presence check also confirms authored campus components including `
 1. **Campus alignment is not yet correct.** With the current uniform-scale preview placement, the UG group's computed center lands around game X=2,259.9 / Z=1,489.6, while the legacy Legon map anchor is X=3,300 / Z=3,400. This is evidence of a coordinate mismatch, not permission to move the campus blindly. Reconcile the master-world road network, campus access and minimap together before activation.
 2. **Character skinning is unresolved in this export.** Four skin definitions / 68 joints exist, but zero nodes reference a skin. Do not assume character rigs are connected; correct the export and verify deformations in PlayCanvas before treating the characters as production-ready.
 3. The bounds are rest-pose POSITION AABBs. Animated and morph-target geometry can move outside them; add conservative runtime envelopes before visibility decisions.
-4. Build subchunks from spatial cells, semantic ownership and asset type. Do not make every mesh a separate draw call; static merging, material grouping, LOD and character/vehicle animation separation are still required.
+4. Build subchunks from spatial cells, semantic ownership and asset type. Static candidates can be merged by compatible material within subregions; animated candidates must remain separately managed. Add LOD and conservative bounds before runtime activation.
 5. The master GLB is not hosted or loaded by PlayCanvas. The existing procedural world remains the active fallback. No collision, navigation, spawn or minimap behavior is changed by this manifest.
 
 ## Status
