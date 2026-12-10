@@ -329,13 +329,23 @@
   "staticChunkPlan": {
     "chunkSize": 150,
     "maxStaticNodesPerChunk": 96,
-    "staticMeshNodes": 3893,
+    "staticMeshNodes": 3749,
     "initialSpatialSemanticGroups": 94,
     "boundedChunkCandidates": 111,
-    "largestInitialGroup": 311,
+    "largestInitialGroup": 309,
     "largestFinalCandidate": 96,
     "animatedMeshNodesExcluded": 205,
-    "grouping": "Centroid X/Z cell + explicit semantic group; material IDs retained as submesh guidance",
-    "limitations": "Candidates are not merged geometry, runtime streaming assets, or collision objects."
+    "grouping": "Centroid X/Z cell + explicit semantic group; material IDs retained as submesh guidance; road/access infrastructure excluded.",
+    "limitations": "Candidates are not merged geometry, runtime streaming assets, or collision objects.",
+    "protectedInfrastructureCount": 144,
+    "protectedInfrastructureCategories": {
+      "curbs": 47,
+      "road-network-feature": 41,
+      "road-surface": 19,
+      "road-markings": 15,
+      "access-road-feature": 14,
+      "roadside-detail": 6,
+      "streetlights": 2
+    }
   }
 }
