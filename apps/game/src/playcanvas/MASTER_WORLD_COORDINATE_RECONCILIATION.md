@@ -36,6 +36,16 @@ The water and coastal road geometry suggest a different coastal orientation from
 
 ## Why a single translation is insufficient
 
+Using the current *stylised legacy anchors* as tentative correspondences (UG campus → Legon, Makola → Makola, Airport City → Airport City), the pairwise distances do not share one uniform scale:
+
+| Anchor pair | Source GLB distance | Legacy map distance | Implied scale |
+|---|---:|---:|---:|
+| UG–Makola | 271 | 4,873 | 17.98× |
+| Makola–Airport City | 388 | 1,600 | 4.12× |
+| UG–Airport City | 585 | 3,761 | 6.42× |
+
+A least-squares 2D similarity fit (uniform scale + rotation + translation) gives an approximate scale of 4.64× but still leaves about 1,772 legacy map units RMS anchor error. The legacy anchors are explicitly stylised rather than surveyed, so this is a compatibility diagnostic—not a geographic accuracy claim. It nevertheless confirms that forcing the compact GLB onto the old layout with one uniform transform will not align all three areas.
+
 The legacy map places Legon at (3300, 3400), Makola at (-500, 350), and Airport City at (1100, 350). The source GLB has the campus, Makola and Airport City at substantially different relative offsets. Translating the source campus centre onto the legacy Legon anchor would not simultaneously align Makola, Airport City, the road corridors and the coast.
 
 The old Greater Accra layout is explicitly a stylised 21 km x 13.5 km first-pass map, while the GLB is a compact authored region. They should not be treated as if they already share a surveyed coordinate system.
