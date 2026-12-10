@@ -267,9 +267,20 @@ for(const candidate of candidates.filter(item=>!selected||item.id===selected)){
   const result=exportChunk(candidate);
   if(result.bytes.length>maxBytes)throw new Error(candidate.id+' exceeds max chunk bytes: '+result.bytes.length+' > '+maxBytes);
   const filename=path.join(outputDir,candidate.id+'.glb');fs.writeFileSync(filename,result.bytes);
-  report.push({id:candidate.id,file:filename,bytes:result.bytes.length,mergedPrimitiveCount:result.primitiveCount,vertexCount:result.vertexCount,sourcePrimitiveCount:candidate.primitiveCount,sourceNodeCount:candidate.nodeIndices.length});
+  report.push({
+    id:candidate.id,file:path.basename(filename),bytes:result.bytes.length,
+    mergedPrimitiveCount:result.primitiveCount,vertexCount:result.vertexCount,
+    sourcePrimitiveCount:candidate.primitiveCount,sourceNodeCount:candidate.nodeIndices.length,
+    semanticGroup:candidate.semanticGroup,gridX:candidate.gridX,gridZ:candidate.gridZ,
+    chunkSize:candidate.chunkSize,part:candidate.part,parts:candidate.parts,
+    bounds:candidate.bounds,materialIndices:candidate.materialIndices,
+    sourceNodeIndices:candidate.nodeIndices
+  });
 }
 if(selected&&!report.length)throw new Error('Requested chunk was not found: '+selected);
-const summary={input,manifest:manifestPath,exportedChunks:report.length,totalBytes:report.reduce((sum,item)=>sum+item.bytes,0),chunks:report};
+const summary={
+  input,manifest:manifestPath,coordinateSystem:manifest.coordinateSystem??null,
+  exportedChunks:report.length,totalBytes:report.reduce((sum,item)=>sum+item.bytes,0),chunks:report
+};
 fs.writeFileSync(path.join(outputDir,'chunks-manifest.json'),JSON.stringify(summary,null,2));
 console.log(JSON.stringify({outputDir,exportedChunks:report.length,totalBytes:summary.totalBytes},null,2));
