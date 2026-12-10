@@ -63,7 +63,7 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
     };
     fs.writeFileSync(input,makeGlb(document,binary));
     const manifest={nodes:[{nodeIndex:0,runtimeClass:'static',infrastructureCategory:null},{nodeIndex:1,runtimeClass:'static',infrastructureCategory:null}],staticChunkCandidates:[{
-      id:'test-chunk',nodeIndices:[0,1],primitiveCount:4,materialIndices:[0,1],
+      id:'test-chunk',nodeIndices:[0,1],primitiveCount:4,materialIndices:[0,1],semanticGroup:'test-group',gridX:2,gridZ:-1,chunkSize:150,part:1,parts:1,bounds:{min:[0,0,0],max:[11,1,0]},
       batchGroups:[
         {materialIndex:0,mode:4,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:0},{nodeIndex:1,meshIndex:0,primitiveIndex:0}]},
         {materialIndex:1,mode:4,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:1},{nodeIndex:1,meshIndex:0,primitiveIndex:1}]}
@@ -85,7 +85,7 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
     const indexStart=indexView.byteOffset??0;
     assert.deepEqual(Array.from({length:6},(_,i)=>exported.binary.readUInt32LE(indexStart+i*4)),[0,1,2,3,4,5]);
     assert.equal(exported.document.buffers[0].byteLength,exported.binary.length);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(outputDir,'chunks-manifest.json'),'utf8')).exportedChunks,1);
+    const chunkManifest=JSON.parse(fs.readFileSync(path.join(outputDir,'chunks-manifest.json'),'utf8'));\n    assert.equal(chunkManifest.exportedChunks,1);\n    assert.equal(chunkManifest.chunks[0].file,'test-chunk.glb');\n    assert.equal(chunkManifest.chunks[0].semanticGroup,'test-group');\n    assert.deepEqual(chunkManifest.chunks[0].bounds,{min:[0,0,0],max:[11,1,0]});\n    assert.deepEqual(chunkManifest.chunks[0].materialIndices,[0,1]);\n    assert.deepEqual(chunkManifest.chunks[0].sourceNodeIndices,[0,1]);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }
