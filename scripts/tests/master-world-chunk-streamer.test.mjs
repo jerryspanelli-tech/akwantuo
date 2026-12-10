@@ -241,3 +241,45 @@ test("streamer does not spin when a downloaded container has no render assets", 
   assert.equal(requests.length, 2);
   streamer.destroy();
 });
+
+
+test("streamer releases an in-flight asset that resolves after teardown", () => {
+  const { streamer, requests, listeners, removedAssets } = makeHarness(
+    [makeRecord("pending-at-destroy", 0, 10)],
+    { loadDistance: 100 }
+  );
+  assert.equal(requests.length, 1);
+  assert.equal(listeners.has("update"), true);
+  streamer.destroy();
+  assert.equal(listeners.has("update"), false);
+
+  const { asset } = makeContainerAsset();
+  requests[0].callback(null, asset);
+  assert.deepEqual(streamer.loadedChunkIds, []);
+  assert.deepEqual(streamer.loadingChunkIds, []);
+  assert.equal(streamer.loadedBytes, 0);
+  assert.equal(removedAssets.includes(asset), true);
+  assert.equal(asset.unloaded, true);
+  streamer.updateNow();
+  assert.equal(requests.length, 1);
+});
+
+test("streamer keeps a loaded chunk through the unload hysteresis band", () => {
+  const { streamer, requests, setCameraPosition } = makeHarness(
+    [makeRecord("hysteresis", 0, 10)],
+    { loadDistance: 100, unloadHysteresis: 30 }
+  );
+  const { asset, root } = makeContainerAsset();
+  requests[0].callback(null, asset);
+
+  setCameraPosition(120, 0, 0);
+  streamer.updateNow();
+  assert.deepEqual(streamer.loadedChunkIds, ["hysteresis"]);
+  assert.equal(root.destroyed, false);
+
+  setCameraPosition(132, 0, 0);
+  streamer.updateNow();
+  assert.deepEqual(streamer.loadedChunkIds, []);
+  assert.equal(root.destroyed, true);
+  streamer.destroy();
+});
