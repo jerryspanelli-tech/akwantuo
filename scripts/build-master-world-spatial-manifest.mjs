@@ -254,8 +254,8 @@ for(const group of [...staticChunkGroups.values()].sort((a,b)=>a.gridX-b.gridX||
     staticChunkCandidates.push({
       id:`static-${group.gridX}-${group.gridZ}-${group.semanticGroup}-${part+1}`,
       gridX:group.gridX,gridZ:group.gridZ,chunkSize,semanticGroup:group.semanticGroup,part:part+1,parts:totalParts,
-      nodeIndices,meshCount:new Set(nodeIndices.map((nodeIndex)=>nodes.find((entry)=>entry.nodeIndex===nodeIndex)?.meshIndex)).size,
-      primitiveCount:nodeIndices.reduce((sum,nodeIndex)=>sum+(nodes.find((entry)=>entry.nodeIndex===nodeIndex)?.primitiveCount??0),0),
+      nodeIndices,meshCount:new Set(nodeIndices.map((nodeIndex)=>document.nodes[nodeIndex].mesh)).size,
+      primitiveCount:nodeIndices.reduce((sum,nodeIndex)=>sum+(meshBounds[document.nodes[nodeIndex].mesh]?.primitiveCount??0),0),
       materialIndices:group.materialIndices?[...group.materialIndices].sort((a,b)=>a-b):[],
       bounds:{min:group.min,max:group.max}
     });
