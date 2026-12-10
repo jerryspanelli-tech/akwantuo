@@ -257,9 +257,14 @@ function exportChunk(candidate){
   const header=Buffer.alloc(12);header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(total,8);
   const jsonHeader=Buffer.alloc(8);jsonHeader.writeUInt32LE(json.length,0);jsonHeader.writeUInt32LE(0x4e4f534a,4);
   const binHeader=Buffer.alloc(8);binHeader.writeUInt32LE(binary.length,0);binHeader.writeUInt32LE(0x004e4942,4);
-  const positionAccessor=mergedPrimitives[0]?.attributes?.POSITION;
-  const vertexCount=Number.isInteger(positionAccessor)?accessors[positionAccessor].count:0;
-  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount};
+  // Counts are totals across every material/layout batch in the chunk.
+  // Reading only the first POSITION accessor under-reported multi-material chunks.
+  const vertexCount=mergedPrimitives.reduce((sum,primitive)=>{
+    const positionAccessor=primitive.attributes?.POSITION;
+    return sum+(Number.isInteger(positionAccessor)?accessors[positionAccessor].count:0);
+  },0);
+  const indexCount=mergedPrimitives.reduce((sum,primitive)=>sum+accessors[primitive.indices].count,0);
+  return {bytes:Buffer.concat([header,jsonHeader,json,binHeader,binary]),primitiveCount:mergedPrimitives.length,vertexCount,indexCount};
 }
 fs.mkdirSync(outputDir,{recursive:true});
 const report=[];
