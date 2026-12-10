@@ -28,7 +28,8 @@ function parseGlb(bytes) {
 function readFloatAccessor(gltf,binary,index) {
   const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
   const start=(view.byteOffset??0)+(accessor.byteOffset??0);
-  const width=accessor.type==='VEC4'?4:accessor.type==='VEC3'?3:accessor.type==='VEC2'?2:1;\n  return Array.from({length:accessor.count*width},(_,i)=>binary.readFloatLE(start+i*4));
+  const width=accessor.type==='VEC4'?4:accessor.type==='VEC3'?3:accessor.type==='VEC2'?2:1;
+  return Array.from({length:accessor.count*width},(_,i)=>binary.readFloatLE(start+i*4));
 }
 
 test('static chunk exporter bakes node transforms and keeps material batches separate',()=>{
