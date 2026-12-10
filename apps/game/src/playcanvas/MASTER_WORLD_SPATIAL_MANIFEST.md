@@ -97,3 +97,14 @@ A name-level presence check also confirms authored campus components including `
 ## Status
 
 Spatial audit, static chunk-candidate generator, offline static geometry exporter and fixture-based geometry/transform safety tests are implemented on the test branch. The original GLB has not yet been exported or visually inspected; runtime streaming is not active. This is an offline asset-pipeline milestone, not proof of an integrated playable master world.
+
+
+## Static chunk validation
+
+After exporting chunks, run the independent validator before using them:
+
+```bash
+node scripts/validate-master-world-static-chunks.mjs --input-dir master-world-chunks
+```
+
+The validator reopens every emitted GLB and checks file/header integrity, embedded buffer ranges, supported static geometry attributes, triangle-list topology, index bounds, material references, geometry counts, and recomputed position bounds against `chunks-manifest.json`. CI also tests rejection of incorrect manifest counts and out-of-range indices. This verifies structural integrity only; it does not replace visual review, material/render testing, geographic alignment, or mobile-device performance testing.
