@@ -32,6 +32,8 @@ if((gltf.images??[]).length||(gltf.textures??[]).length)throw new Error('Texture
 const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
 const candidates=manifest.staticChunkCandidates??[];
 if(!candidates.length)throw new Error('Manifest has no static chunk candidates.');
+const manifestNodes=new Map((manifest.nodes??[]).map(node=>[node.nodeIndex,node]));
+if(!manifestNodes.size)throw new Error('Manifest node classification is required to protect animated and infrastructure nodes.');
 
 const componentTypes={
   5120:{size:1,read:(b,o)=>b.readInt8(o),normalizer:v=>Math.max(v/127,-1)},
@@ -71,12 +73,26 @@ function localMatrix(node){
   return [(1-(yy+zz))*sx,(xy+wz)*sx,(xz-wy)*sx,0,(xy-wz)*sy,(1-(xx+zz))*sy,(yz+wx)*sy,0,(xz+wy)*sz,(yz-wx)*sz,(1-(xx+yy))*sz,0,tx,ty,tz,1];
 }
 const parents=new Array(gltf.nodes.length).fill(-1);
-for(let i=0;i<gltf.nodes.length;i++)for(const child of gltf.nodes[i].children??[]){if(parents[child]!==-1)throw new Error('Multiple parents detected.');parents[child]=i;}
-const worldCache=new Array(gltf.nodes.length);
+for(let i=0;i<gltf.nodes.length;i++)for(const child of gltf.nodes[i].children??[]){
+  if(!Number.isInteger(child)||child<0||child>=parents.length)throw new Error('Invalid node child index.');
+  if(parents[child]!==-1)throw new Error('Multiple parents detected.');
+  parents[child]=i;
+}
+const animatedTargets=new Set((gltf.animations??[]).flatMap(animation=>(animation.channels??[]).map(channel=>channel.target?.node).filter(Number.isInteger)));
+function isAnimatedOrHasAnimatedAncestor(index){
+  let current=index;
+  while(current>=0){if(animatedTargets.has(current))return true;current=parents[current];}
+  return false;
+}
+const worldCache=new Array(gltf.nodes.length),worldVisiting=new Uint8Array(gltf.nodes.length);
 function worldMatrix(index){
   if(worldCache[index])return worldCache[index];
+  if(worldVisiting[index])throw new Error('Node hierarchy cycle detected at '+index);
+  worldVisiting[index]=1;
   const parent=parents[index];
-  return worldCache[index]=parent>=0?multiply(worldMatrix(parent),localMatrix(gltf.nodes[index])):localMatrix(gltf.nodes[index]);
+  const matrix=parent>=0?multiply(worldMatrix(parent),localMatrix(gltf.nodes[index])):localMatrix(gltf.nodes[index]);
+  worldVisiting[index]=0;
+  return worldCache[index]=matrix;
 }
 function transformPosition(m,p){
   const [x,y,z]=p;
@@ -101,6 +117,12 @@ function applyLinear(m,v){
 function align4(buffer){const padding=(4-buffer.length%4)%4;return padding?Buffer.concat([buffer,Buffer.alloc(padding)]):buffer;}
 
 function exportChunk(candidate){
+  const candidateNodeSet=new Set(candidate.nodeIndices??[]);
+  if(!candidateNodeSet.size||candidateNodeSet.size!==(candidate.nodeIndices??[]).length)throw new Error('Candidate node list is empty or contains duplicates: '+candidate.id);
+  for(const nodeIndex of candidateNodeSet){
+    const record=manifestNodes.get(nodeIndex);
+    if(!record||record.runtimeClass!=='static'||record.infrastructureCategory)throw new Error('Candidate includes a non-static or protected node: '+nodeIndex);
+  }
   const binaryParts=[],bufferViews=[],accessors=[],mergedPrimitives=[];
   let byteOffset=0;
   function appendBytes(bytes,target){
@@ -126,7 +148,9 @@ function exportChunk(candidate){
     let vertexOffset=0;
     for(const ref of refs){
       const node=gltf.nodes[ref.nodeIndex],mesh=gltf.meshes[ref.meshIndex],primitive=mesh?.primitives?.[ref.primitiveIndex];
-      if(!node||!primitive||node.skin!==undefined||node.weights||node.extensions||(primitive.targets??[]).length||(primitive.extensions&&Object.keys(primitive.extensions).length))throw new Error('Unsafe or unsupported node/primitive reference in '+candidate.id);
+      if(!candidateNodeSet.has(ref.nodeIndex))throw new Error('Batch reference is outside candidate node list: '+candidate.id);
+      if(!node||node.mesh!==ref.meshIndex||!primitive||node.skin!==undefined||node.weights||node.extensions&&Object.keys(node.extensions).length||node.camera!==undefined||(primitive.targets??[]).length||(primitive.extensions&&Object.keys(primitive.extensions).length))throw new Error('Unsafe or unsupported node/primitive reference in '+candidate.id);
+      if(isAnimatedOrHasAnimatedAncestor(ref.nodeIndex))throw new Error('Animated node/ancestor entered static batch: '+ref.nodeIndex);
       if(primitiveMode!==4)throw new Error('Only triangle-list primitives (mode 4) can be merged safely: '+candidate.id);
       if((primitive.material??-1)!==group.materialIndex)throw new Error('Batch material mismatch in '+candidate.id);
       if((primitive.mode??4)!==primitiveMode)throw new Error('Batch topology mismatch in '+candidate.id);
@@ -136,12 +160,17 @@ function exportChunk(candidate){
       for(const [semantic,accessorIndex] of Object.entries(primitive.attributes??{})){
         if(semantic.startsWith('JOINTS_')||semantic.startsWith('WEIGHTS_'))throw new Error('Unexpected skin vertex attributes in static chunk.');
         const data=readAccessor(accessorIndex);
+        if(data.width>4)throw new Error('Matrix vertex attributes are not supported: '+semantic);
+        if((semantic==='POSITION'||semantic==='NORMAL')&&data.width!==3)throw new Error(semantic+' must be VEC3.');
+        if(semantic==='TANGENT'&&data.width!==4)throw new Error('TANGENT must be VEC4.');
         if(vertexCount===null)vertexCount=data.count;
         if(data.count!==vertexCount)throw new Error('Attribute vertex counts differ in '+candidate.id);
         decoded[semantic]=data;
       }
       if(!decoded.POSITION||decoded.POSITION.width!==3)throw new Error('Primitive has no VEC3 POSITION.');
       const semanticList=Object.keys(decoded).sort();
+      const declaredLayout=(group.attributes??[]).map(attribute=>attribute.semantic).sort();
+      if(declaredLayout.length&&JSON.stringify(declaredLayout)!==JSON.stringify(semanticList))throw new Error('Manifest attribute layout mismatch in '+candidate.id);
       if(attributeParts.size&&JSON.stringify([...attributeParts.keys()].sort())!==JSON.stringify(semanticList))throw new Error('Attribute layouts differ inside batch group '+candidate.id);
       for(const semantic of semanticList){
         const data=decoded[semantic],width=data.width;
@@ -170,6 +199,8 @@ function exportChunk(candidate){
       }
       let localIndices;
       if(primitive.indices!==undefined){
+        const indexAccessor=gltf.accessors[primitive.indices];
+        if(![5121,5123,5125].includes(indexAccessor?.componentType)||indexAccessor.normalized)throw new Error('Indices must use unsigned, non-normalized integer accessors.');
         const decodedIndices=readAccessor(primitive.indices);
         if(decodedIndices.width!==1)throw new Error('Index accessor is not SCALAR.');
         localIndices=Array.from(decodedIndices.values,Number);
