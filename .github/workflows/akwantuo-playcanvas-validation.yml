@@ -22,6 +22,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Test GLB spatial manifest transforms
+        run: node --test scripts/tests/build-master-world-spatial-manifest.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --ignore-scripts
       - name: Type-check shared package and game
