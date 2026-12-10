@@ -47,6 +47,7 @@ test('spatial manifest composes nested TRS and matrix transforms', () => {
     assert.equal(run.status, 0, run.stderr || run.stdout);
     const manifest = JSON.parse(fs.readFileSync(output, 'utf8'));
     assert.equal(manifest.summary.nodeCount, 6);
+    assert.equal(manifest.coordinateSystem.axes.geographicOrientation, 'unverified against named landmarks and coast/water geometry');
     assert.equal(manifest.summary.meshNodeCount, 4);
     assert.equal(manifest.summary.cellCount, 6);
     assert.equal(manifest.summary.animationTargetCount, 1);
