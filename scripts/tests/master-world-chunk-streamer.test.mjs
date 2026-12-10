@@ -167,3 +167,29 @@ test("streamer discards a request that finishes after its chunk is no longer wan
   assert.equal(asset.unloaded, true);
   streamer.destroy();
 });
+
+
+test("streamer evicts a farther resident chunk when a nearer chunk enters range", () => {
+  const { streamer, requests, setCameraPosition, removedAssets } = makeHarness(
+    [makeRecord("near-at-origin", 0, 10), makeRecord("far-at-eighty", 80, 10)],
+    { loadDistance: 100, unloadHysteresis: 30, maxLoadedBytes: 10 }
+  );
+  const first = makeContainerAsset();
+  requests[0].callback(null, first.asset);
+  assert.deepEqual(streamer.loadedChunkIds, ["near-at-origin"]);
+  assert.equal(streamer.loadedBytes, 10);
+
+  setCameraPosition(80, 0, 0);
+  streamer.updateNow();
+  assert.equal(first.root.destroyed, true);
+  assert.equal(first.asset.unloaded, true);
+  assert.equal(removedAssets.includes(first.asset), true);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].url, "https://cdn.example.test/world/far-at-eighty.glb");
+
+  const second = makeContainerAsset();
+  requests[1].callback(null, second.asset);
+  assert.deepEqual(streamer.loadedChunkIds, ["far-at-eighty"]);
+  assert.equal(streamer.loadedBytes, 10);
+  streamer.destroy();
+});
