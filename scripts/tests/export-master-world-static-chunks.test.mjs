@@ -28,7 +28,7 @@ function parseGlb(bytes) {
 function readFloatAccessor(gltf,binary,index) {
   const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
   const start=(view.byteOffset??0)+(accessor.byteOffset??0);
-  return Array.from({length:accessor.count*(accessor.type==='VEC3'?3:1)},(_,i)=>binary.readFloatLE(start+i*4));
+  const width=accessor.type==='VEC4'?4:accessor.type==='VEC3'?3:accessor.type==='VEC2'?2:1;\n  return Array.from({length:accessor.count*width},(_,i)=>binary.readFloatLE(start+i*4));
 }
 
 test('static chunk exporter bakes node transforms and keeps material batches separate',()=>{
@@ -85,6 +85,95 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
     assert.deepEqual(Array.from({length:6},(_,i)=>exported.binary.readUInt32LE(indexStart+i*4)),[0,1,2,3,4,5]);
     assert.equal(exported.document.buffers[0].byteLength,exported.binary.length);
     assert.equal(JSON.parse(fs.readFileSync(path.join(outputDir,'chunks-manifest.json'),'utf8')).exportedChunks,1);
+  } finally {
+    fs.rmSync(directory,{recursive:true,force:true});
+  }
+});
+
+
+test('static chunk exporter transforms normals/tangents correctly and reverses reflected triangle winding',()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'akwantuo-transform-export-'));
+  try {
+    const input=path.join(directory,'source.glb'),manifestPath=path.join(directory,'manifest.json'),outputDir=path.join(directory,'out');
+    const binary=Buffer.alloc(128);
+    const positions=[0,0,0,1,0,0,0,1,0],normals=[1,1,0,1,1,0,1,1,0];
+    const tangents=[1,-1,0,1,1,-1,0,1,1,-1,0,1],indices=[0,1,2];
+    positions.forEach((v,i)=>binary.writeFloatLE(v,i*4));
+    normals.forEach((v,i)=>binary.writeFloatLE(v,36+i*4));
+    tangents.forEach((v,i)=>binary.writeFloatLE(v,72+i*4));
+    indices.forEach((v,i)=>binary.writeUInt16LE(v,120+i*2));
+    const document={
+      asset:{version:'2.0'},scene:0,scenes:[{nodes:[0,1]}],
+      nodes:[
+        {name:'SCALED_STATIC',mesh:0,translation:[10,0,0],scale:[2,1,1]},
+        {name:'REFLECTED_STATIC',mesh:0,translation:[-5,0,0],scale:[-1,1,1]}
+      ],
+      meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1,TANGENT:2},indices:3,material:0}]}],
+      materials:[{}],
+      accessors:[
+        {bufferView:0,componentType:5126,count:3,type:'VEC3'},
+        {bufferView:1,componentType:5126,count:3,type:'VEC3'},
+        {bufferView:2,componentType:5126,count:3,type:'VEC4'},
+        {bufferView:3,componentType:5123,count:3,type:'SCALAR'}
+      ],
+      bufferViews:[
+        {buffer:0,byteOffset:0,byteLength:36},
+        {buffer:0,byteOffset:36,byteLength:36},
+        {buffer:0,byteOffset:72,byteLength:48},
+        {buffer:0,byteOffset:120,byteLength:6}
+      ],
+      buffers:[{byteLength:126}]
+    };
+    fs.writeFileSync(input,makeGlb(document,binary));
+    fs.writeFileSync(manifestPath,JSON.stringify({staticChunkCandidates:[{
+      id:'transform-chunk',nodeIndices:[0,1],
+      batchGroups:[{materialIndex:0,mode:4,nodePrimitiveRefs:[
+        {nodeIndex:0,meshIndex:0,primitiveIndex:0},{nodeIndex:1,meshIndex:0,primitiveIndex:0}
+      ]}]
+    }]}));
+    const run=spawnSync(process.execPath,[path.resolve('scripts/export-master-world-static-chunks.mjs'),
+      '--input',input,'--manifest',manifestPath,'--output-dir',outputDir],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr||run.stdout);
+    const output=parseGlb(fs.readFileSync(path.join(outputDir,'transform-chunk.glb')));
+    const primitive=output.document.meshes[0].primitives[0];
+    const normal=readFloatAccessor(output.document,output.binary,primitive.attributes.NORMAL);
+    assert.ok(Math.abs(normal[0]-1/Math.sqrt(5))<1e-5);
+    assert.ok(Math.abs(normal[1]-2/Math.sqrt(5))<1e-5);
+    assert.ok(Math.abs(normal[9]+Math.SQRT1_2)<1e-5);
+    assert.ok(Math.abs(normal[10]-Math.SQRT1_2)<1e-5);
+    const tangent=readFloatAccessor(output.document,output.binary,primitive.attributes.TANGENT);
+    assert.ok(Math.abs(tangent[0]-2/Math.sqrt(5))<1e-5);
+    assert.ok(Math.abs(tangent[1]+1/Math.sqrt(5))<1e-5);
+    assert.equal(tangent[15],-1);
+    const indexAccessor=output.document.accessors[primitive.indices];
+    const indexView=output.document.bufferViews[indexAccessor.bufferView];
+    const indexStart=indexView.byteOffset??0;
+    assert.deepEqual(Array.from({length:6},(_,i)=>output.binary.readUInt32LE(indexStart+i*4)),[0,1,2,3,5,4]);
+    const position=readFloatAccessor(output.document,output.binary,primitive.attributes.POSITION);
+    assert.deepEqual(position,[10,0,0,12,0,0,10,1,0,-5,0,0,-6,0,0,-5,1,0]);
+  } finally {
+    fs.rmSync(directory,{recursive:true,force:true});
+  }
+});
+
+test('static chunk exporter refuses triangle strips rather than joining independent strips',()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'akwantuo-strip-reject-'));
+  try {
+    const input=path.join(directory,'source.glb'),manifestPath=path.join(directory,'manifest.json'),outputDir=path.join(directory,'out');
+    const binary=Buffer.alloc(36);[0,0,0,1,0,0,0,1,0].forEach((v,i)=>binary.writeFloatLE(v,i*4));
+    const document={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
+      meshes:[{primitives:[{attributes:{POSITION:0},mode:5}]}],buffers:[{byteLength:36}],
+      bufferViews:[{buffer:0,byteOffset:0,byteLength:36}],
+      accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}]};
+    fs.writeFileSync(input,makeGlb(document,binary));
+    fs.writeFileSync(manifestPath,JSON.stringify({staticChunkCandidates:[{
+      id:'strip-chunk',nodeIndices:[0],
+      batchGroups:[{materialIndex:-1,mode:5,nodePrimitiveRefs:[{nodeIndex:0,meshIndex:0,primitiveIndex:0}]}]
+    }]}));
+    const run=spawnSync(process.execPath,[path.resolve('scripts/export-master-world-static-chunks.mjs'),
+      '--input',input,'--manifest',manifestPath,'--output-dir',outputDir],{encoding:'utf8'});
+    assert.notEqual(run.status,0);
+    assert.match(run.stderr,/Only triangle-list primitives/);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }
