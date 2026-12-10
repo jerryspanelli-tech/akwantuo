@@ -32,7 +32,8 @@ function parseGlb(file){
 }
 function accessorData(doc,bin,index,expectedType,expectedComponent){
   const a=doc.accessors?.[index],view=doc.bufferViews?.[a?.bufferView];
-  if(!a||!view||a.sparse||a.type!==expectedType||a.componentType!==expectedComponent||a.normalized)throw new Error('Unsupported or missing accessor '+index);\n  if(view.buffer!==0||!Number.isInteger(view.byteLength)||view.byteLength<0||!Number.isInteger(view.byteOffset??0)||!Number.isInteger(a.byteOffset??0))throw new Error('Invalid buffer-view range for accessor '+index);
+  if(!a||!view||a.sparse||a.type!==expectedType||a.componentType!==expectedComponent||a.normalized)throw new Error('Unsupported or missing accessor '+index);
+  if(view.buffer!==0||!Number.isInteger(view.byteLength)||view.byteLength<0||!Number.isInteger(view.byteOffset??0)||!Number.isInteger(a.byteOffset??0))throw new Error('Invalid buffer-view range for accessor '+index);
   const bytes=componentBytes[a.componentType],width=dimensions[a.type],stride=view.byteStride??bytes*width;
   const start=(view.byteOffset??0)+(a.byteOffset??0),viewEnd=(view.byteOffset??0)+view.byteLength;
   const end=start+Math.max(0,a.count-1)*stride+bytes*width;
