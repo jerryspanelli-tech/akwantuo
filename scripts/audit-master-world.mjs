@@ -50,6 +50,9 @@ for (let parentIndex = 0; parentIndex < nodes.length; parentIndex++) {
   }
 }
 const rootNodeIndices = nodes.map((_, index) => index).filter((index) => !parentByNode.has(index));
+if (nodes.length > 0 && rootNodeIndices.length === 0) {
+  throw new Error("No structural root nodes were found; the node hierarchy may contain a cycle.");
+}
 const depthMemo = new Map();
 function depthOf(index, active = new Set()) {
   if (depthMemo.has(index)) return depthMemo.get(index);
