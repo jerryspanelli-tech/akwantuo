@@ -274,7 +274,7 @@ for(const candidate of candidates.filter(item=>!selected||item.id===selected)){
   const filename=path.join(outputDir,candidate.id+'.glb');fs.writeFileSync(filename,result.bytes);
   report.push({
     id:candidate.id,file:path.basename(filename),bytes:result.bytes.length,
-    mergedPrimitiveCount:result.primitiveCount,vertexCount:result.vertexCount,
+    mergedPrimitiveCount:result.primitiveCount,vertexCount:result.vertexCount,indexCount:result.indexCount,
     sourcePrimitiveCount:candidate.primitiveCount,sourceNodeCount:candidate.nodeIndices.length,
     semanticGroup:candidate.semanticGroup,gridX:candidate.gridX,gridZ:candidate.gridZ,
     chunkSize:candidate.chunkSize,part:candidate.part,parts:candidate.parts,
