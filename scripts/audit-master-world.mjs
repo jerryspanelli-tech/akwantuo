@@ -37,11 +37,45 @@ const indexCount = primitives.reduce((sum, primitive) => {
   const accessor = gltf.accessors?.[primitive.indices];
   return sum + (accessor?.count ?? 0);
 }, 0);
+
+const parentByNode = new Map();
+let childReferenceCount = 0;
+for (let parentIndex = 0; parentIndex < nodes.length; parentIndex++) {
+  for (const childIndex of nodes[parentIndex].children ?? []) {
+    childReferenceCount++;
+    if (parentByNode.has(childIndex)) {
+      throw new Error(`Node ${childIndex} has more than one parent; glTF node hierarchy is invalid.`);
+    }
+    parentByNode.set(childIndex, parentIndex);
+  }
+}
+const rootNodeIndices = nodes.map((_, index) => index).filter((index) => !parentByNode.has(index));
+const depthMemo = new Map();
+function depthOf(index, active = new Set()) {
+  if (depthMemo.has(index)) return depthMemo.get(index);
+  if (active.has(index)) throw new Error(`Cycle detected in glTF node hierarchy at node ${index}.`);
+  active.add(index);
+  const children = nodes[index].children ?? [];
+  const depth = children.length
+    ? 1 + Math.max(...children.map((child) => depthOf(child, active)))
+    : 0;
+  active.delete(index);
+  depthMemo.set(index, depth);
+  return depth;
+}
+const maxHierarchyDepth = nodes.length
+  ? Math.max(...rootNodeIndices.map((index) => depthOf(index)))
+  : 0;
+
 const nodePrefixes = {};
-for (const node of nodes) {
-  const name = node.name ?? "(unnamed)";
+const topLevelPrefixCounts = {};
+for (let index = 0; index < nodes.length; index++) {
+  const name = nodes[index].name ?? "(unnamed)";
   const prefix = name.includes("_") ? name.split("_")[0] : name;
   nodePrefixes[prefix] = (nodePrefixes[prefix] ?? 0) + 1;
+  if (!parentByNode.has(index)) {
+    topLevelPrefixCounts[prefix] = (topLevelPrefixCounts[prefix] ?? 0) + 1;
+  }
 }
 
 const report = {
@@ -52,8 +86,14 @@ const report = {
   generator: gltf.asset?.generator ?? null,
   sceneCount: gltf.scenes?.length ?? 0,
   selectedScene: gltf.scene ?? null,
+  sceneRootReferenceCount: gltf.scenes?.[gltf.scene ?? 0]?.nodes?.length ?? 0,
   nodeCount: nodes.length,
   namedNodeCount: nodes.filter((node) => Boolean(node.name)).length,
+  structuralRootNodeCount: rootNodeIndices.length,
+  structuralRootRatio: nodes.length ? Number((rootNodeIndices.length / nodes.length).toFixed(4)) : 0,
+  nodesWithChildren: nodes.filter((node) => (node.children?.length ?? 0) > 0).length,
+  childReferenceCount,
+  maxHierarchyDepth,
   meshCount: meshes.length,
   primitiveCount: primitives.length,
   materialCount: gltf.materials?.length ?? 0,
@@ -66,7 +106,8 @@ const report = {
   indexCount,
   extensionsUsed: gltf.extensionsUsed ?? [],
   extensionsRequired: gltf.extensionsRequired ?? [],
-  nodePrefixes: Object.fromEntries(Object.entries(nodePrefixes).sort((a, b) => b[1] - a[1]))
+  nodePrefixes: Object.fromEntries(Object.entries(nodePrefixes).sort((a, b) => b[1] - a[1])),
+  topLevelPrefixCounts: Object.fromEntries(Object.entries(topLevelPrefixCounts).sort((a, b) => b[1] - a[1]))
 };
 
 console.log(JSON.stringify(report, null, 2));
@@ -77,6 +118,9 @@ if (report.extensionsRequired.some((extension) => extension !== "KHR_lights_punc
 }
 if (report.primitiveCount > 2500) {
   console.warn("Performance warning: primitive count exceeds the 2,500 draw-call planning budget. Merge static geometry by material and stream district chunks before mobile activation.");
+}
+if (report.structuralRootRatio > 0.5) {
+  console.warn("Hierarchy warning: more than half of scene nodes are top-level. Create authored district/zone groups before relying on parent-level streaming.");
 }
 if (report.imageCount === 0 && report.textureCount > 0) {
   console.error("Texture references exist without embedded images; inspect external resources.");
