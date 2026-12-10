@@ -104,7 +104,7 @@ function normalMatrix(m){
   const A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,det=a*A+b*B+c*C;
   if(Math.abs(det)<1e-12)throw new Error('Cannot transform normals through a singular node matrix.');
   // Return inverse-transpose in column-major layout, matching PlayCanvas/glTF.
-  return [A/det,B/det,C/det,(c*h-b*i)/det,(a*i-c*g)/det,(b*g-a*h)/det,(b*f-c*e)/det,(c*d-a*f)/det,(a*e-b*d)/det];
+  return [A/det,(c*h-b*i)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,(c*d-a*f)/det,C/det,(b*g-a*h)/det,(a*e-b*d)/det];
 }
 function apply3(m,v){
   const x=m[0]*v[0]+m[3]*v[1]+m[6]*v[2],y=m[1]*v[0]+m[4]*v[1]+m[7]*v[2],z=m[2]*v[0]+m[5]*v[1]+m[8]*v[2],length=Math.hypot(x,y,z)||1;
