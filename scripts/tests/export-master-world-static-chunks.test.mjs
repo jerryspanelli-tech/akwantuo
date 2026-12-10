@@ -85,7 +85,13 @@ test('static chunk exporter bakes node transforms and keeps material batches sep
     const indexStart=indexView.byteOffset??0;
     assert.deepEqual(Array.from({length:6},(_,i)=>exported.binary.readUInt32LE(indexStart+i*4)),[0,1,2,3,4,5]);
     assert.equal(exported.document.buffers[0].byteLength,exported.binary.length);
-    const chunkManifest=JSON.parse(fs.readFileSync(path.join(outputDir,'chunks-manifest.json'),'utf8'));\n    assert.equal(chunkManifest.exportedChunks,1);\n    assert.equal(chunkManifest.chunks[0].file,'test-chunk.glb');\n    assert.equal(chunkManifest.chunks[0].semanticGroup,'test-group');\n    assert.deepEqual(chunkManifest.chunks[0].bounds,{min:[0,0,0],max:[11,1,0]});\n    assert.deepEqual(chunkManifest.chunks[0].materialIndices,[0,1]);\n    assert.deepEqual(chunkManifest.chunks[0].sourceNodeIndices,[0,1]);
+    const chunkManifest=JSON.parse(fs.readFileSync(path.join(outputDir,'chunks-manifest.json'),'utf8'));
+    assert.equal(chunkManifest.exportedChunks,1);
+    assert.equal(chunkManifest.chunks[0].file,'test-chunk.glb');
+    assert.equal(chunkManifest.chunks[0].semanticGroup,'test-group');
+    assert.deepEqual(chunkManifest.chunks[0].bounds,{min:[0,0,0],max:[11,1,0]});
+    assert.deepEqual(chunkManifest.chunks[0].materialIndices,[0,1]);
+    assert.deepEqual(chunkManifest.chunks[0].sourceNodeIndices,[0,1]);
   } finally {
     fs.rmSync(directory,{recursive:true,force:true});
   }
