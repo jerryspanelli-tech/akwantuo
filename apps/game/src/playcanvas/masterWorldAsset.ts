@@ -32,8 +32,8 @@ function countVisibleMeshes(entity: Entity): number {
 /**
  * Load the authored Master Open World GLB as a single transformed scene root.
  * This deliberately does not replace the procedural world or alter gameplay
- * coordinates; callers must opt in only after the asset URL is hosted and the
- * scene has been visually checked against the existing map.
+ * coordinates. It is a preview loader: callers must opt in only after the
+ * asset URL is hosted and the scene has been visually checked against the map.
  */
 export function loadMasterWorldAsset(
   app: AppBase,
@@ -48,6 +48,7 @@ export function loadMasterWorldAsset(
   return new Promise((resolve, reject) => {
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
+        document.documentElement.dataset.akwantuoMasterWorld = "failed";
         reject(error ?? new Error("The Master World GLB did not return a container resource."));
         return;
       }
@@ -83,16 +84,20 @@ export function loadMasterWorldAsset(
 
         const renderMeshCount = countVisibleMeshes(renderEntity);
         if (renderMeshCount === 0) {
-          root.destroy();
           throw new Error("The Master World GLB instantiated without visible render meshes.");
         }
 
-        const maxRenderMeshes = options.maxRenderMeshes ?? 5000;
+        // Keep this warning threshold conservative until the asset is split
+        // into streamable district chunks and profiled on mobile hardware.
+        const maxRenderMeshes = options.maxRenderMeshes ?? 2500;
         if (renderMeshCount > maxRenderMeshes) {
-          console.warn("[AKWANTUO] Master World mesh count exceeds the configured scene budget.", {
+          console.warn("[AKWANTUO] Master World exceeds the preview draw-call planning budget.", {
             renderMeshCount,
             maxRenderMeshes
           });
+          document.documentElement.dataset.akwantuoMasterWorldPerformance = "over-budget";
+        } else {
+          document.documentElement.dataset.akwantuoMasterWorldPerformance = "within-budget";
         }
 
         document.documentElement.dataset.akwantuoMasterWorld = "loaded";
