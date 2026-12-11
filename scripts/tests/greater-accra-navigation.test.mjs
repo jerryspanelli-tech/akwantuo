@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
@@ -58,4 +59,13 @@ test("every authored first-release district and landmark is reachable from playe
 test("future expansion gateway remains outside first-release navigation", () => {
   const futureGateway = { x: 12200, z: -350 };
   assert.equal(findGreaterAccraRoadRoute(playerSpawn, futureGateway, roads), null);
+});
+
+
+test("authored local neighbourhood streets are instantiated in the PlayCanvas world", async () => {
+  const source = await readFile(new URL("../../apps/game/src/playcanvas/main.ts", import.meta.url), "utf8");
+  const worldCreation = source.indexOf("const world = createGreaterAccraWorld(app)");
+  const localStreetRender = source.indexOf("addGreaterAccraLocalStreets(app)");
+  assert.ok(worldCreation >= 0, "PlayCanvas world creation must exist");
+  assert.ok(localStreetRender > worldCreation, "local streets must be rendered after the world is created");
 });
