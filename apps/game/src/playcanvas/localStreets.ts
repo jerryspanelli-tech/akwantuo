@@ -1,11 +1,11 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 
 type Point = { x: number; z: number };
-type Street = { name: string; width: number; points: readonly Point[] };
+export type GreaterAccraLocalStreet = { name: string; width: number; points: readonly Point[] };
 
 // Local streets attach to the existing primary-road nodes. Coordinates use the
 // same compressed game-space grid as greaterAccraLayout.ts; they are not GPS data.
-export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
+export const GREATER_ACCRA_LOCAL_STREETS: readonly GreaterAccraLocalStreet[] = [
   { name: "Dansoman market street", width: 12, points: [{ x: -6100, z: -700 }, { x: -5900, z: -1050 }, { x: -5200, z: -1050 }, { x: -4300, z: -1050 }] },
   { name: "Dansoman inner connector", width: 10, points: [{ x: -5200, z: -1050 }, { x: -5350, z: -1450 }, { x: -4850, z: -1500 }, { x: -4300, z: -1050 }] },
   { name: "Kaneshie market street", width: 12, points: [{ x: -2850, z: -250 }, { x: -3200, z: -470 }, { x: -2700, z: -470 }, { x: -2200, z: -470 }] },
