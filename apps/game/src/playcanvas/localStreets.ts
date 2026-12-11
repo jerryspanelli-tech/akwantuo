@@ -1,11 +1,11 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 
 type Point = { x: number; z: number };
-type Street = { name: string; width: number; points: readonly Point[] };
+export type GreaterAccraLocalStreet = { name: string; width: number; points: readonly Point[] };
 
 // Local streets attach to the existing primary-road nodes. Coordinates use the
 // same compressed game-space grid as greaterAccraLayout.ts; they are not GPS data.
-export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
+export const GREATER_ACCRA_LOCAL_STREETS: readonly GreaterAccraLocalStreet[] = [
   { name: "Dansoman market street", width: 12, points: [{ x: -6100, z: -700 }, { x: -5900, z: -1050 }, { x: -5200, z: -1050 }, { x: -4300, z: -1050 }] },
   { name: "Dansoman inner connector", width: 10, points: [{ x: -5200, z: -1050 }, { x: -5350, z: -1450 }, { x: -4850, z: -1500 }, { x: -4300, z: -1050 }] },
   { name: "Kaneshie market street", width: 12, points: [{ x: -2850, z: -250 }, { x: -3200, z: -470 }, { x: -2700, z: -470 }, { x: -2200, z: -470 }] },
@@ -15,6 +15,9 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Accra central grid road", width: 10, points: [{ x: -450, z: 450 }, { x: -100, z: 700 }, { x: 250, z: 700 }, { x: 650, z: 450 }] },
   { name: "Nima Mamobi connector", width: 11, points: [{ x: -450, z: 450 }, { x: -650, z: 750 }, { x: -950, z: 1100 }, { x: -1250, z: 1350 }] },
   { name: "Airport City access loop", width: 12, points: [{ x: 1050, z: 850 }, { x: 800, z: 1050 }, { x: 650, z: 850 }, { x: 800, z: 600 }, { x: 1150, z: 450 }] },
+  { name: "Villaggio Vista access road", width: 11, points: [{ x: 800, z: 1050 }, { x: 700, z: 1400 }, { x: 650, z: 1710 }] },
+  { name: "Kotoka Airport approach", width: 13, points: [{ x: 1050, z: 850 }, { x: 1350, z: 900 }, { x: 1700, z: 950 }] },
+  { name: "Accra Sports Stadium access", width: 11, points: [{ x: -450, z: 450 }, { x: -250, z: 100 }, { x: -150, z: -350 }, { x: -150, z: -820 }] },
   { name: "Independence Square approach", width: 13, points: [{ x: 1450, z: -1350 }, { x: 1000, z: -1500 }, { x: 450, z: -1600 }, { x: -250, z: -1550 }] },
   { name: "Jamestown coastal connector", width: 11, points: [{ x: -250, z: -1550 }, { x: -900, z: -1600 }, { x: -1600, z: -1700 }, { x: -2300, z: -1850 }] },
   { name: "Osu Castle seafront approach", width: 11, points: [{ x: 1450, z: -1350 }, { x: 1350, z: -1700 }, { x: 1150, z: -2100 }] },
@@ -29,6 +32,7 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly Street[] = [
   { name: "Tema community street", width: 12, points: [{ x: 9000, z: -750 }, { x: 9000, z: -1100 }, { x: 9500, z: -1100 }] },
   { name: "Tema community inner road", width: 10, points: [{ x: 9000, z: -750 }, { x: 9200, z: -350 }, { x: 9600, z: -100 }, { x: 10000, z: -250 }] },
   { name: "Achimota residential street", width: 11, points: [{ x: -1750, z: 2100 }, { x: -2000, z: 1900 }, { x: -1600, z: 1900 }, { x: -1200, z: 1900 }] },
+  { name: "Achimota Nima connector", width: 11, points: [{ x: -1750, z: 2100 }, { x: -1550, z: 1750 }, { x: -1250, z: 1350 }] },
   { name: "Achimota Taifa connector", width: 10, points: [{ x: -1750, z: 2100 }, { x: -1450, z: 2450 }, { x: -1000, z: 2700 }, { x: -500, z: 2850 }] },
   { name: "Madina commercial street", width: 12, points: [{ x: 5000, z: 1750 }, { x: 5000, z: 1500 }, { x: 5500, z: 1500 }, { x: 6000, z: 1500 }] },
   { name: "Adenta community connector", width: 11, points: [{ x: 6550, z: 950 }, { x: 6600, z: 1300 }, { x: 6250, z: 1600 }, { x: 5700, z: 1700 }] },

@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "file": "preview 2.glb",
+    "sha256": "399d987131adb5b406e044a5bc90a1d3131dc6fa73fdd6f275bd6112be439f97",
+    "bytes": 54246176
+  },
+  "grid": {
+    "cellSize": 250,
+    "occupiedCells": 70,
+    "meshNodes": 4098,
+    "meshCount": 3996,
+    "oversizedNodes": 0,
+    "skippedNodes": 0,
+    "maxNodeReferencesPerCell": 561
+  },
+  "bounds": {
+    "min": [
+      -1270,
+      -15,
+      -940
+    ],
+    "max": [
+      1009.250000258003,
+      119,
+      623.2000000476837
+    ]
+  },
+  "semanticGroups": {
+    "university-of-ghana-campus": {
+      "nodeCount": 467,
+      "bounds": {
+        "min": [
+          -500,
+          -0.125,
+          -530
+        ],
+        "max": [
+          -241,
+          26,
+          -307.6000123024
+        ]
+      }
+    },
+    "airport-campus": {
+      "nodeCount": 107,
+      "bounds": {
+        "min": [
+          279,
+          -0.175,
+          -610
+        ],
+        "max": [
+          750,
+          62,
+          -359
+        ]
+      }
+    },
+    "stadium-complex": {
+      "nodeCount": 79,
+      "bounds": {
+        "min": [
+          79,
+          0,
+          -574
+        ],
+        "max": [
+          301,
+          54.6,
+          -388.9721
+        ]
+      }
+    },
+    "makola-market-complex": {
+      "nodeCount": 129,
+      "bounds": {
+        "min": [
+          -201,
+          0.4,
+          -275
+        ],
+        "max": [
+          -129,
+          13.525,
+          -209.5
+        ]
+      }
+    },
+    "residential-gardens-precinct": {
+      "nodeCount": 9,
+      "bounds": {
+        "min": [
+          -485,
+          0,
+          -10
+        ],
+        "max": [
+          -215,
+          8,
+          240
+        ]
+      }
+    },
+    "automotive-mile-precinct": {
+      "nodeCount": 9,
+      "bounds": {
+        "min": [
+          45,
+          0,
+          -290
+        ],
+        "max": [
+          265,
+          8,
+          -140
+        ]
+      }
+    },
+    "hospitality-and-nightlife-precinct": {
+      "nodeCount": 9,
+      "bounds": {
+        "min": [
+          65,
+          0,
+          -10
+        ],
+        "max": [
+          275,
+          8,
+          140
+        ]
+      }
+    },
+    "island-resort-zone": {
+      "nodeCount": 8,
+      "bounds": {
+        "min": [
+          567.5,
+          -3.5,
+          -190
+        ],
+        "max": [
+          857.5,
+          14.25,
+          -26
+        ]
+      }
+    },
+    "beach-facilities": {
+      "nodeCount": 4,
+      "bounds": {
+        "min": [
+          564,
+          1,
+          8
+        ],
+        "max": [
+          651.5,
+          10,
+          40
+        ]
+      }
+    },
+    "marina-facilities": {
+      "nodeCount": 6,
+      "bounds": {
+        "min": [
+          592.5,
+          0,
+          -25
+        ],
+        "max": [
+          707.5,
+          2.7,
+          9
+        ]
+      }
+    },
+    "jet-ski-facilities": {
+      "nodeCount": 2,
+      "bounds": {
+        "min": [
+          575.0836,
+          0.675,
+          -38.01
+        ],
+        "max": [
+          619,
+          7.7601,
+          39
+        ]
+      }
+    },
+    "heritage-fort-museum": {
+      "nodeCount": 72,
+      "bounds": {
+        "min": [
+          673.1,
+          4.275,
+          -167.9
+        ],
+        "max": [
+          726.9,
+          22.85,
+          -123
+        ]
+      }
+    },
+    "shopping-mall-complex": {
+      "nodeCount": 210,
+      "bounds": {
+        "min": [
+          -210,
+          0.325,
+          -146.5
+        ],
+        "max": [
+          -100,
+          25.5,
+          -101
+        ]
+      }
+    },
+    "resort-complex": {
+      "nodeCount": 119,
+      "bounds": {
+        "min": [
+          378,
+          0.8,
+          319
+        ],
+        "max": [
+          480.75,
+          25.5,
+          386.6
+        ]
+      }
+    },
+    "motora-dealership": {
+      "nodeCount": 78,
+      "bounds": {
+        "min": [
+          69,
+          0.8,
+          -236
+        ],
+        "max": [
+          141,
+          20.8,
+          -178
+        ]
+      }
+    },
+    "nightlife-club": {
+      "nodeCount": 6,
+      "bounds": {
+        "min": [
+          141,
+          1,
+          48
+        ],
+        "max": [
+          199,
+          21.7,
+          85.5
+        ]
+      }
+    }
+  },
+  "previewPlacement": {
+    "targetCenter": {
+      "x": 2500,
+      "z": 1750
+    },
+    "uniformScale": 1,
+    "universityOfGhanaCampusCenterInPreview": {
+      "x": 2259.875,
+      "z": 1489.6
+    },
+    "legacyLegonAnchor": {
+      "x": 3300,
+      "z": 3400
+    },
+    "alignmentStatus": "not aligned; preview placement only; reconcile before activating against legacy roads or minimap"
+  },
+  "notes": [
+    "250m cells are spatial candidates, not district boundaries or finished streaming chunks.",
+    "Node bounds are rest-pose POSITION AABBs; animated, skinned and morphing content needs conservative runtime envelopes.",
+    "Cell density is too high for naive one-cell-one-draw-batch activation; build subchunks and LOD/merge groups.",
+    "The GLB is not hosted or active in PlayCanvas."
+  ],
+  "animationAudit": {
+    "animationChannels": 334,
+    "uniqueAnimatedTargetNodes": 194,
+    "meshNodesClassified": {
+      "static": 3893,
+      "animated": 205,
+      "skinned": 0,
+      "morph": 0
+    },
+    "skinDefinitions": 4,
+    "skinReferencedNodes": 0,
+    "unreferencedSkinDefinitions": 4,
+    "totalSkinJoints": 68
+  },
+  "cellDensity": {
+    "totalNodeCellReferences": 4921,
+    "maximumNodeReferencesPerCell": 561,
+    "cellsOver300Nodes": 6,
+    "cellsOver200Nodes": 10,
+    "cellsOver100Nodes": 13,
+    "cellsAtMost100Nodes": 57,
+    "policy": "Use static candidates for cell/material subchunking; keep animated candidates separate until their rigs and conservative bounds are verified."
+  },
+  "rigHierarchyAudit": {
+    "skinDefinitions": 4,
+    "skinDefinitionsReferencedByNodes": 0,
+    "skinJointNodes": 68,
+    "meshNodesParentedToJointNodes": 68,
+    "rigRoots": {
+      "RIG_AKWANTUO_HERO": 15,
+      "RIG_NPC_ADWOA": 15,
+      "RIG_NPC_KWAME": 15,
+      "RIG_NPC_YAA": 23
+    },
+    "interpretation": "Character parts appear to be rigid meshes parented under animated joint nodes; this is not conventional GPU skin binding. Verify pivots, seams and deformations visually before runtime use."
+  },
+  "staticChunkPlan": {
+    "chunkSize": 150,
+    "maxStaticNodesPerChunk": 96,
+    "staticMeshNodes": 3749,
+    "initialSpatialSemanticGroups": 94,
+    "boundedChunkCandidates": 111,
+    "largestInitialGroup": 309,
+    "largestFinalCandidate": 96,
+    "animatedMeshNodesExcluded": 205,
+    "grouping": "Centroid X/Z cell + explicit semantic group; material IDs retained as submesh guidance; road/access infrastructure excluded.",
+    "limitations": "Candidates are not merged geometry, runtime streaming assets, or collision objects.",
+    "protectedInfrastructureCount": 144,
+    "protectedInfrastructureCategories": {
+      "curbs": 47,
+      "road-network-feature": 41,
+      "road-surface": 19,
+      "road-markings": 15,
+      "access-road-feature": 14,
+      "roadside-detail": 6,
+      "streetlights": 2
+    }
+  },
+  "coordinateReconciliation": {
+    "sourceHorizontalBounds": {
+      "x": [
+        -1270,
+        1009.25
+      ],
+      "z": [
+        -940,
+        623.2
+      ],
+      "width": 2279.25,
+      "depth": 1563.2
+    },
+    "legacyMapBounds": {
+      "x": [
+        -8000,
+        13000
+      ],
+      "z": [
+        -5000,
+        8500
+      ],
+      "width": 21000,
+      "depth": 13500
+    },
+    "sourceLandmarkCenters": {
+      "university-of-ghana-campus": [
+        -370.5,
+        -418.8
+      ],
+      "airport-campus": [
+        514.5,
+        -484.5
+      ],
+      "airport-city": [
+        210,
+        -343.2
+      ],
+      "makola-market": [
+        -165,
+        -242.2
+      ],
+      "mall-complex": [
+        -155,
+        -123.8
+      ],
+      "resort-complex": [
+        429.4,
+        352.8
+      ]
+    },
+    "gulfCoastWaterBounds": {
+      "x": [
+        510,
+        930
+      ],
+      "z": [
+        -560,
+        560
+      ]
+    },
+    "coastalBoulevardBounds": {
+      "x": [
+        293.5,
+        517.6
+      ],
+      "z": [
+        125.3,
+        472.5
+      ]
+    },
+    "geographicAxisMapping": "unverified",
+    "transformDecision": "retain uniform 1:1 preview placement; no geographic rotation, reflection or single-anchor translation",
+    "reason": "The source coast/water geometry and relative landmark positions do not yet prove a single geographic transform compatible with the legacy map.",
+    "pairwiseAnchorDistanceRatios": {
+      "university-of-ghana-to-makola": 17.983,
+      "makola-to-airport-city": 4.12,
+      "university-of-ghana-to-airport-city": 6.424
+    },
+    "bestFit2DSimilarity": {
+      "uniformScale": 4.639,
+      "rotationDegrees": 147.9,
+      "translation": [
+        1699.35,
+        -215.93
+      ],
+      "rmsAnchorErrorLegacyUnits": 1771.59,
+      "interpretation": "Tentative anchor fit only; high residual shows no single similarity transform aligns the three stylised legacy anchors."
+    }
+  }
+}

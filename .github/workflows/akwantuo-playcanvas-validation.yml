@@ -1,0 +1,32 @@
+name: AKWANTUO PlayCanvas validation
+
+on:
+  push:
+    branches:
+      - test/vehicle-footprint-collision
+  pull_request:
+    branches:
+      - test/akwantuo-minimap-build-fix
+
+permissions:
+  contents: read
+
+jobs:
+  playcanvas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Test GLB spatial manifest and runtime streaming
+        run: node --experimental-strip-types --test scripts/tests/build-master-world-spatial-manifest.test.mjs scripts/tests/export-master-world-static-chunks.test.mjs scripts/tests/validate-master-world-static-chunks.test.mjs scripts/tests/master-world-chunk-streamer.test.mjs scripts/tests/greater-accra-navigation.test.mjs
+      - name: Type-check shared package and game
+        run: npm run typecheck
+      - name: Build PlayCanvas bundle
+        run: npm exec --workspace @akwantuo/game -- vite build

@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { addGreaterAccraLocalStreets, GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
 import { createStudioScene } from "./studioScene";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -127,6 +128,8 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  // Render the same authored neighbourhood streets used by navigation and building clearance.
+  addGreaterAccraLocalStreets(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   const studioScene = createStudioScene(app);
   window.addEventListener("pagehide", () => {
@@ -504,16 +507,35 @@ async function boot() {
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
 
   let cameraYaw = 0, cameraPitch = 13, dragPointer: number | null = null, lastX = 0, lastY = 0;
+  // While driving, the chase camera follows the car's heading. Mouse-drag
+  // changes only its orbit offset, so W/A/S/D remain intuitive on screen.
+  let vehicleCameraOffset = 0;
   canvas.addEventListener("pointerdown", (event) => { dragPointer = event.pointerId; lastX = event.clientX; lastY = event.clientY; });
-  window.addEventListener("pointermove", (event) => { if (dragPointer !== event.pointerId) return; cameraYaw -= (event.clientX - lastX) * 0.22; cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30); lastX = event.clientX; lastY = event.clientY; });
+  window.addEventListener("pointermove", (event) => {
+    if (dragPointer !== event.pointerId) return;
+    const deltaX = (event.clientX - lastX) * 0.22;
+    if (inVehicle) vehicleCameraOffset -= deltaX;
+    else cameraYaw -= deltaX;
+    cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30);
+    lastX = event.clientX; lastY = event.clientY;
+  });
   window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
   let firstJourneyComplete = false;
+  const navigationRoads = [
+    ...GREATER_ACCRA_ROAD_PATHS,
+    ...GREATER_ACCRA_LOCAL_STREETS.map((street, index) => ({
+      roadSegmentId: `local-street-${index}`,
+      points: street.points,
+      playableInFirstRelease: true,
+      designNote: street.name
+    }))
+  ];
   const worldMapHud = attachGreaterAccraWorldMap({
-    roads: GREATER_ACCRA_ROAD_PATHS,
+    roads: navigationRoads,
     coastline: GREATER_ACCRA_COASTLINE,
     regions: GREATER_ACCRA_REGION_ANCHORS,
     landmarks: GREATER_ACCRA_LANDMARK_FOOTPRINTS,
@@ -534,6 +556,47 @@ async function boot() {
     const vehiclePosition = vehicle.getPosition();
     const vehicleCollision = !inVehicle && Math.abs(x - vehiclePosition.x) < 1.55 && Math.abs(z - vehiclePosition.z) < 2.45;
     return buildingCollision || vehicleCollision;
+  };
+
+  // Test the full rotated car footprint, not only its centre point. Sampling
+  // the nose, tail, sides and corners prevents the body from clipping building
+  // blockers while turning through tight Accra streets.
+  const vehicleOverlaps = (x: number, z: number, yaw: number) => {
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const halfLength = 2.2, halfWidth = 1.02;
+    const samples = [
+      [0, 0], [0, halfLength], [0, -halfLength],
+      [halfWidth, 0], [-halfWidth, 0],
+      [halfWidth, halfLength], [-halfWidth, halfLength],
+      [halfWidth, -halfLength], [-halfWidth, -halfLength]
+    ];
+    return samples.some(([lateral, longitudinal]) => {
+      const sx = x + rightX * lateral + forwardX * longitudinal;
+      const sz = z + rightZ * lateral + forwardZ * longitudinal;
+      return overlaps(sx, sz);
+    });
+  };
+  // Sweep the rotated footprint between frames. Endpoint-only checks can
+  // tunnel through blockers when a mobile frame stalls or the car turns fast.
+  const vehicleSweepOverlaps = (
+    fromX: number, fromZ: number, toX: number, toZ: number,
+    fromYaw: number, toYaw: number
+  ) => {
+    const dx = toX - fromX, dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dz);
+    const angleDelta = Math.atan2(Math.sin(toYaw - fromYaw), Math.cos(toYaw - fromYaw));
+    const cornerRadius = Math.hypot(2.2, 1.02);
+    const sweptDistance = distance + Math.abs(angleDelta) * cornerRadius;
+    const steps = Math.max(1, Math.ceil(sweptDistance / 0.55));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = fromX + dx * t;
+      const z = fromZ + dz * t;
+      const yaw = fromYaw + angleDelta * t;
+      if (vehicleOverlaps(x, z, yaw)) return true;
+    }
+    return false;
   };
   const canEnter = () => Math.hypot(player.getPosition().x - vehicle.getPosition().x, player.getPosition().z - vehicle.getPosition().z) < 4.3;
   const findNearbyInteraction = () => {
@@ -569,7 +632,7 @@ async function boot() {
   };
   const enter = () => {
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    else if (canEnter()) { inVehicle = true; vehicleCameraOffset = 0; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Driving: W accelerate · S reverse · A/D steer · mouse drag look"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
@@ -693,10 +756,24 @@ async function boot() {
       }
       const steeringGrip = 0.3 + Math.min(Math.abs(vehicleSpeed) / 8, 1) * 0.7;
       // Proportional analog steering: small thumb movements make gentle turns.
+      const previousYaw = vehicleYaw;
       vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
-      const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
-      const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
-      if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
+      const currentVehiclePosition = vehicle.getPosition();
+      const nextX = currentVehiclePosition.x + Math.sin(vehicleYaw) * vehicleSpeed * step;
+      const nextZ = currentVehiclePosition.z + Math.cos(vehicleYaw) * vehicleSpeed * step;
+      const insideWorldBounds = nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500;
+      const blockedByWorldGeometry = insideWorldBounds && vehicleSweepOverlaps(
+        currentVehiclePosition.x, currentVehiclePosition.z, nextX, nextZ, previousYaw, vehicleYaw
+      );
+      if (insideWorldBounds && !blockedByWorldGeometry) {
+        vehicle.setPosition(nextX, 0, nextZ);
+        document.documentElement.dataset.akwantuoVehicleCollision = "clear";
+      } else if (blockedByWorldGeometry) {
+        // Resolve impacts by removing forward momentum. The player can steer
+        // away or reverse rather than pushing through the obstacle.
+        vehicleSpeed = 0;
+        document.documentElement.dataset.akwantuoVehicleCollision = "blocked";
+      }
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
       const vehiclePosition = vehicle.getPosition();
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
@@ -755,7 +832,8 @@ async function boot() {
       playerCharacter.setEulerAngles(player.getEulerAngles());
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
-    const yaw = cameraYaw * Math.PI / 180;
+    const activeCameraYaw = inVehicle ? vehicleYaw + vehicleCameraOffset : cameraYaw;
+    const yaw = activeCameraYaw * Math.PI / 180;
     const distance = inVehicle ? 10 : 7.5;
     const height = inVehicle ? 4.4 : 3.6;
     camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);

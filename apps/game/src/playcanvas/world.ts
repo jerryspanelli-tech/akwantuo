@@ -3,6 +3,7 @@ import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_R
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import { GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
 export type DistrictVisualDescriptor = {
@@ -222,27 +223,35 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Precompute the same smoothed road segments used by the renderer. This
   // keeps building clearance aligned with the visible carriageways and avoids
   // repeatedly resampling every road while searching for safe building sites.
-  const roadCorridors = GREATER_ACCRA_ROAD_PATHS
-    .filter((path) => path.playableInFirstRelease)
-    .flatMap((path) => {
-      const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-      const width = path.roadSegmentId.startsWith("n1-tema") ? 23 :
-        path.roadSegmentId.startsWith("n1") ? 19 :
-        path.roadSegmentId.startsWith("n6") ? 19 :
-        path.roadSegmentId.startsWith("n4") ? 17 :
-        path.roadSegmentId.includes("spintex") ? 14 :
-        path.roadSegmentId.includes("ring-road") ? 13 :
-        path.roadSegmentId === "la-beach-road" ? 10 : 12;
-      const points = smoothRoadCentreline(path.points);
+  const roadCorridors = [
+    ...GREATER_ACCRA_ROAD_PATHS
+      .filter((path) => path.playableInFirstRelease)
+      .flatMap((path) => {
+        const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
+        const width = path.roadSegmentId.startsWith("n1-tema") ? 23 :
+          path.roadSegmentId.startsWith("n1") ? 19 :
+          path.roadSegmentId.startsWith("n6") ? 19 :
+          path.roadSegmentId.startsWith("n4") ? 17 :
+          path.roadSegmentId.includes("spintex") ? 14 :
+          path.roadSegmentId.includes("ring-road") ? 13 :
+          path.roadSegmentId === "la-beach-road" ? 10 : 12;
+        const points = smoothRoadCentreline(path.points);
+        return points.slice(0, -1).map((a, index) => ({
+          a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
+        }));
+      }),
+    ...GREATER_ACCRA_LOCAL_STREETS.flatMap((street) => {
+      const points = smoothRoadCentreline(street.points);
       return points.slice(0, -1).map((a, index) => ({
-        a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
+        a, b: points[index + 1], halfRoad: street.width / 2
       }));
-    });
+    })
+  ];
   // Road-clearance queries run repeatedly while placing procedural district
   // buildings. Index the corridor segments spatially so each candidate only
   // tests nearby roads instead of rescanning the complete Greater Accra network.
-  // The padding covers the largest generated building radius, the widest road
-  // half-width and the existing nine-metre frontage margin.
+  // The padding covers the largest generated building radius, both arterial
+  // and neighbourhood street widths, and the existing nine-metre frontage margin.
   const roadCellSize = 300;
   const largestDistrictBuildingRadius = Math.hypot(44 / 2, 32 / 2);
   const widestRoadHalfWidth = Math.max(0, ...roadCorridors.map((segment) => segment.halfRoad));
