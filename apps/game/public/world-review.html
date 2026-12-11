@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a20">
+  <title>AKWANTUO — World Review</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101a20;color:#edf4ef}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;width:100%;overflow:hidden}
+    main{height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 45%,#233b37 0,#14231f 45%,#101a20 100%)}
+    header{position:absolute;z-index:2;top:0;left:0;right:0;padding:calc(18px + env(safe-area-inset-top)) 20px 16px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+    .brand{font-size:13px;font-weight:800;letter-spacing:.2em}.sub{font-size:10px;letter-spacing:.16em;color:#9bb0a7;margin-top:5px}
+    .tag{font-size:10px;letter-spacing:.1em;border:1px solid #537066;border-radius:99px;padding:7px 10px;color:#c9d9d1;background:#14251fbb}
+    model-viewer{width:100%;height:100%;min-height:0;--poster-color:transparent;background:transparent;outline:none}
+    #state{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,430px);padding:22px;border:1px solid #466458;border-radius:16px;background:#101c1beF;box-shadow:0 20px 70px #0008;text-align:center}
+    #state h1{font-size:17px;margin:0 0 9px;letter-spacing:.04em}#state p{font-size:13px;line-height:1.55;color:#b7c8c0;margin:0}
+    #state code{font-size:11px;color:#d4e8dd;overflow-wrap:anywhere}
+    #state.ready{display:none}
+    footer{position:absolute;z-index:2;bottom:0;left:0;right:0;padding:14px 18px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:12px;align-items:center;pointer-events:none;color:#a9bbb3;font-size:11px}
+    .controls{display:flex;gap:7px;pointer-events:auto}.controls button{background:#182a25;border:1px solid #49675a;color:#e6f0eb;border-radius:9px;padding:9px 12px;font-size:11px}
+    @media(max-width:520px){header{padding-left:15px;padding-right:15px}.tag{font-size:9px}footer{font-size:10px}.controls button{padding:10px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div><div class="brand">AKWANTUO</div><div class="sub">GREATER ACCRA · WORLD REVIEW</div></div><div class="tag">3D SCENE PREVIEW</div></header>
+  <model-viewer id="world" camera-controls touch-action="pan-y" interaction-prompt="auto" shadow-intensity="0.8" exposure="1.15" environment-image="neutral" loading="eager" reveal="auto" alt="Interactive 3D preview of the AKWANTUO Greater Accra world"></model-viewer>
+  <section id="state"><h1>World model not connected yet</h1><p>This review page is ready. A permanent, public GLB address is still required to display the exported world here. The temporary export address expires, so it is not embedded in this page.</p></section>
+  <footer><span id="hint">Drag to orbit · Pinch to zoom · Two-finger move to pan</span><div class="controls"><button id="home" type="button">Reset view</button><button id="fullscreen" type="button">Full screen</button></div></footer>
+</main>
+<script>
+  const viewer=document.querySelector('#world'),state=document.querySelector('#state'),params=new URLSearchParams(location.search),src=params.get('model');
+  if(src){try{const u=new URL(src);if(u.protocol==='https:'){viewer.src=u.href;viewer.addEventListener('load',()=>state.classList.add('ready'),{once:true});viewer.addEventListener('error',()=>{state.querySelector('h1').textContent='World model could not load';state.querySelector('p').textContent='Check that the model address is public and allows browser access (CORS).';},{once:true});}else{state.querySelector('p').textContent='For security, the model address must use HTTPS.';}}catch{state.querySelector('p').textContent='The model address is not valid.';}}
+  document.querySelector('#home').addEventListener('click',()=>{viewer.cameraOrbit='auto auto auto';viewer.cameraTarget='auto auto auto';});
+  document.querySelector('#fullscreen').addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen?.();else document.querySelector('main').requestFullscreen?.();});
+</script>
+</body></html>
