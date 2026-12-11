@@ -250,8 +250,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Road-clearance queries run repeatedly while placing procedural district
   // buildings. Index the corridor segments spatially so each candidate only
   // tests nearby roads instead of rescanning the complete Greater Accra network.
-  // The padding covers the largest generated building radius, the widest road
-  // half-width and the existing nine-metre frontage margin.
+  // The padding covers the largest generated building radius, both arterial
+  // and neighbourhood street widths, and the existing nine-metre frontage margin.
   const roadCellSize = 300;
   const largestDistrictBuildingRadius = Math.hypot(44 / 2, 32 / 2);
   const widestRoadHalfWidth = Math.max(0, ...roadCorridors.map((segment) => segment.halfRoad));
