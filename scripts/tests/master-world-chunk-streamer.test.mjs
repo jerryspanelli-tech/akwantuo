@@ -286,4 +286,3 @@ test("streamer keeps a loaded chunk through the unload hysteresis band", () => {
   streamer.destroy();
 });
 
-import "./greater-accra-navigation.test.mjs";
