@@ -69,3 +69,17 @@ test("authored local neighbourhood streets are instantiated in the PlayCanvas wo
   assert.ok(worldCreation >= 0, "PlayCanvas world creation must exist");
   assert.ok(localStreetRender > worldCreation, "local streets must be rendered after the world is created");
 });
+
+
+test("both ends of every local street connect to the first-release road graph", () => {
+  const disconnected = GREATER_ACCRA_LOCAL_STREETS
+    .filter((street) => {
+      const first = street.points[0];
+      const last = street.points[street.points.length - 1];
+      return !findGreaterAccraRoadRoute(playerSpawn, first, roads) ||
+        !findGreaterAccraRoadRoute(playerSpawn, last, roads);
+    })
+    .map((street) => street.name);
+
+  assert.deepEqual(disconnected, [], `Local streets disconnected from the road graph: ${disconnected.join(", ")}`);
+});
