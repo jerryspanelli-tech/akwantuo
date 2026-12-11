@@ -12,7 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
-import { GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
+import { addGreaterAccraLocalStreets, GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
 import { createStudioScene } from "./studioScene";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -128,6 +128,8 @@ async function boot() {
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   const world = createGreaterAccraWorld(app);
+  // Render the same authored neighbourhood streets used by navigation and building clearance.
+  addGreaterAccraLocalStreets(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   const studioScene = createStudioScene(app);
   window.addEventListener("pagehide", () => {
