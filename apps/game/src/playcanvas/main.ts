@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { GREATER_ACCRA_LOCAL_STREETS } from "./localStreets";
 import { createStudioScene } from "./studioScene";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -522,8 +523,17 @@ async function boot() {
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
   let firstJourneyComplete = false;
+  const navigationRoads = [
+    ...GREATER_ACCRA_ROAD_PATHS,
+    ...GREATER_ACCRA_LOCAL_STREETS.map((street, index) => ({
+      roadSegmentId: `local-street-${index}`,
+      points: street.points,
+      playableInFirstRelease: true,
+      designNote: street.name
+    }))
+  ];
   const worldMapHud = attachGreaterAccraWorldMap({
-    roads: GREATER_ACCRA_ROAD_PATHS,
+    roads: navigationRoads,
     coastline: GREATER_ACCRA_COASTLINE,
     regions: GREATER_ACCRA_REGION_ANCHORS,
     landmarks: GREATER_ACCRA_LANDMARK_FOOTPRINTS,
