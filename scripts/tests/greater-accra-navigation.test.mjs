@@ -1,13 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 
-import {
-  GREATER_ACCRA_REGION_ANCHORS,
-  GREATER_ACCRA_ROAD_PATHS
-} from "../../apps/game/src/world/greaterAccraLayout.ts";
-import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../../apps/game/src/world/greaterAccraLandmarkData.ts";
-import { GREATER_ACCRA_LOCAL_STREETS } from "../../apps/game/src/playcanvas/localStreets.ts";
-import { findGreaterAccraRoadRoute } from "../../apps/game/src/world/greaterAccraNavigation.ts";
+// Node's built-in TypeScript stripping needs explicit extensions. This
+// test-only resolver keeps the production source imports bundler-friendly.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && !/\\.(?:js|mjs|cjs|ts|json|node)$/i.test(specifier)) {
+      try {
+        return nextResolve(`${specifier}.ts`, context);
+      } catch {
+        // Keep Node's normal directory/package resolution as the fallback.
+      }
+    }
+    return nextResolve(specifier, context);
+  }
+});
+
+const [
+  { GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS },
+  { GREATER_ACCRA_LANDMARK_FOOTPRINTS },
+  { GREATER_ACCRA_LOCAL_STREETS },
+  { findGreaterAccraRoadRoute }
+] = await Promise.all([
+  import("../../apps/game/src/world/greaterAccraLayout.ts"),
+  import("../../apps/game/src/world/greaterAccraLandmarkData.ts"),
+  import("../../apps/game/src/playcanvas/localStreets.ts"),
+  import("../../apps/game/src/world/greaterAccraNavigation.ts")
+]);
 
 const roads = [
   ...GREATER_ACCRA_ROAD_PATHS,
