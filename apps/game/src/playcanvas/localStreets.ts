@@ -29,6 +29,7 @@ export const GREATER_ACCRA_LOCAL_STREETS: readonly GreaterAccraLocalStreet[] = [
   { name: "Tema community street", width: 12, points: [{ x: 9000, z: -750 }, { x: 9000, z: -1100 }, { x: 9500, z: -1100 }] },
   { name: "Tema community inner road", width: 10, points: [{ x: 9000, z: -750 }, { x: 9200, z: -350 }, { x: 9600, z: -100 }, { x: 10000, z: -250 }] },
   { name: "Achimota residential street", width: 11, points: [{ x: -1750, z: 2100 }, { x: -2000, z: 1900 }, { x: -1600, z: 1900 }, { x: -1200, z: 1900 }] },
+  { name: "Achimota Nima connector", width: 11, points: [{ x: -1750, z: 2100 }, { x: -1550, z: 1750 }, { x: -1250, z: 1350 }] },
   { name: "Achimota Taifa connector", width: 10, points: [{ x: -1750, z: 2100 }, { x: -1450, z: 2450 }, { x: -1000, z: 2700 }, { x: -500, z: 2850 }] },
   { name: "Madina commercial street", width: 12, points: [{ x: 5000, z: 1750 }, { x: 5000, z: 1500 }, { x: 5500, z: 1500 }, { x: 6000, z: 1500 }] },
   { name: "Adenta community connector", width: 11, points: [{ x: 6550, z: 950 }, { x: 6600, z: 1300 }, { x: 6250, z: 1600 }, { x: 5700, z: 1700 }] },
