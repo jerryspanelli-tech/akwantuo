@@ -17,7 +17,8 @@ export default defineConfig({
         circlePreview: "circle-preview.html",
         stationPreview: "station-preview.html",
         transportPreview: "transport-preview.html",
-        greaterAccraTransportPreview: "greater-accra-transport-preview.html"
+        greaterAccraTransportPreview: "greater-accra-transport-preview.html",
+        worldReview: "world-review.html"
       }
     }
   }
