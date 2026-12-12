@@ -2,7 +2,7 @@ name: AKWANTUO PlayCanvas validation
 
 on:
   push:
-    branches: ["main", "engine/playcanvas-world-foundation"]
+    branches: ["main", "engine/playcanvas-world-foundation", "audit/greater-accra-world-3d"]
   pull_request:
     branches: [main]
 

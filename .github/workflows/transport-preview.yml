@@ -3,9 +3,9 @@ name: AKWANTUO Transport Preview
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, feat/compact-follow-minimap]
   push:
-    branches: [main]
+    branches: [main, audit/greater-accra-world-3d]
     paths:
       - "apps/game/src/world/railStationGeometry.ts"
       - "apps/game/src/world/railTrainGeometry.ts"
@@ -38,6 +38,11 @@ on:
       - "supabase/migrations/**"
       - "apps/game/src/vehicles/publicTransportVehicle.ts"
       - "apps/game/src/main.ts"
+      - "apps/game/src/playcanvas/**"
+      - "apps/game/scripts/verify-minimap-browser.mjs"
+      - "apps/game/scripts/verify-vehicle-browser.mjs"
+      - "apps/game/scripts/verify-playcanvas-browser.mjs"
+      - "apps/game/playcanvas.html"
       - "apps/game/src/world/greaterAccraPlayableWorld.ts"
       - "apps/game/src/world/config.ts"
       - "apps/game/src/world/previewWorld.ts"
@@ -76,6 +81,8 @@ on:
       - "apps/game/scripts/verify-greater-accra-map.mjs"
       - "apps/game/transport-preview.html"
       - "apps/game/vite.config.ts"
+      - "apps/game/vite.legacy.config.ts"
+      - "apps/game/scripts/verify-playcanvas-production-build.mjs"
       - "apps/game/package.json"
       - "package.json"
       - "package-lock.json"
@@ -99,15 +106,17 @@ jobs:
         run: npm install
       - name: Typecheck
         run: npm run typecheck
-      - name: Build
+      - name: Build PlayCanvas production game
         run: npm run build
+      - name: Build isolated legacy developer previews
+        run: npm exec --workspace @akwantuo/game -- vite build --config vite.legacy.config.ts
       - name: Install Playwright for browser verification
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium for screenshot capture
         run: npx playwright install --with-deps --only-shell chromium
       - name: Start production preview server
         run: |
-          npm exec --workspace @akwantuo/game -- vite preview --host 127.0.0.1 --port 4173 > /tmp/akwantuo-preview.log 2>&1 &
+          npm exec --workspace @akwantuo/game -- vite preview --config vite.legacy.config.ts --host 127.0.0.1 --port 4173 > /tmp/akwantuo-preview.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4173/transport-preview.html > /dev/null; then
               exit 0

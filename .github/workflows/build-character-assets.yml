@@ -45,7 +45,7 @@ jobs:
         working-directory: character-build/generator
         run: npm run setup-assets
 
-      - name: Export both Ghanaian characters with embedded Idle and Walk clips
+      - name: Export both Ghanaian characters with embedded Idle, Walk and Run clips
         working-directory: character-build/generator
         run: npx tsx ../export-characters.ts
 
@@ -68,8 +68,13 @@ jobs:
             if (b.readUInt32LE(8) !== b.length) throw new Error(label + ': GLB length header mismatch');
             const jsonLength = b.readUInt32LE(12);
             const doc = JSON.parse(b.subarray(20, 20 + jsonLength).toString('utf8').trim());
-            if (!doc.meshes?.length || !doc.skins?.length || !doc.animations?.length) {
-              throw new Error(label + ': expected mesh, skinned rig and embedded animation clips');
+            const clipNames = (doc.animations ?? []).map(clip => clip.name ?? '');
+            const missingClips = ['idle', 'walk', 'run'].filter(name =>
+              !clipNames.some(clip => new RegExp(name, 'i').test(clip))
+            );
+            if (!doc.meshes?.length || !doc.skins?.length || missingClips.length) {
+              throw new Error(label + ': expected mesh, skinned rig and Idle/Walk/Run clips; missing ' +
+                missingClips.join(', ') + '; found ' + clipNames.join(', '));
             }
             if (!doc.nodes?.length || !doc.buffers?.length) throw new Error(label + ': incomplete GLB scene/buffer');
             console.log(label + ': ' + (b.length / 1024 / 1024).toFixed(2) + ' MB; meshes=' + doc.meshes.length + '; skins=' + doc.skins.length + '; clips=' + doc.animations.length);

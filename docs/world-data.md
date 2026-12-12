@@ -664,3 +664,66 @@ Added `apps/game/src/vehicles/roadVehicleGeometry.ts` and `roadVehicleRig.ts`. T
 The standalone transport preview now includes a keyboard-driven demonstration car: W/S or arrow up/down for throttle/reverse, A/D or arrow left/right for steering, and Space for braking. The preview uses the existing bounded kinematic bicycle model and clears held controls when the browser window loses focus.
 
 This is a **developer-preview vehicle**, not yet a playable-world vehicle. It has no road collision, tyre grip, suspension, wheel animation, damage, fuel, entry/exit, interior, traffic AI, multiplayer authority or mobile touch-driving controls. The saloon model is a temporary generic visual and does not represent a specific licensed manufacturer or final Ghanaian vehicle asset.
+
+
+## Greater Accra unresolved motorway crossings
+
+The PlayCanvas road streamer now reads the explicit unresolved-crossing register in `apps/game/src/world/greaterAccraLayout.ts`. The current schematic map contains two known N1 centreline crossings that must not be rendered as flat circular junction pads:
+
+- N1 / Liberation Road: the game-layout crossing is approximately `(1169.8, 292)`. The road relationship and grade-separated details still need to be reconciled against reviewed map data.
+- N1 / Spintex / Flowerpot: the game-layout crossing is approximately `(4897.1, -116.3)`. The Department of Urban Roads describes the Flowerpot project as an 800 m-class dual-carriageway viaduct with motorway ramps, slip roads, auxiliary roads and redesigned roundabout approaches. The current game paths do not yet model that complete interchange.
+
+Sources for the Flowerpot structure: [Department of Urban Roads — Greater Accra projects](https://dur.gov.gh/greater-accra-region/), [Ghana News Agency — Flowerpot Interchange inauguration](https://gna.org.gh/2024/11/president-akufo-addo-inaugurates-flower-pot-interchange-14-others-in-progress/), and [Graphic Online — Flowerpot flyover opens to traffic](https://www.graphic.com.gh/news/general-news/flowerpot-flyover-opens-to-traffic-in-accra.html).
+
+The register is checked by `isGreaterAccraMapLayoutValid()`, including a geometric check that each approximate crossing point lies within 8 game-layout units of both named road centrelines and that crossing IDs are unique. The shared proximity helper is used by the PlayCanvas road streamer to suppress flat junction pads and is covered by transport smoke checks. These coordinates remain stylised game coordinates, not surveyed GPS positions. No bridge bearings, ramp geometry, deck heights or road connections are inferred from the source descriptions alone.
+
+## Local-street junction intent audit
+
+The first-release PlayCanvas street catalogue now also records seven intended local-road junctions in `GREATER_ACCRA_PLANNED_LOCAL_JUNCTIONS` in `apps/game/src/playcanvas/localStreets.ts`. These include the schematic joins around Achimota, the Arts Centre / central approach, Madina, Makola and Osu. They are explicitly marked as planned at-grade joins in the game layout; they are not claims about surveyed junction positions.
+
+The local-street validator now checks intersections across all playable primary-road paths and local-street paths. A non-shared geometric crossing must match either the unresolved motorway-crossing register or a planned local-junction entry, and each planned entry must resolve to both named paths within an 8-unit tolerance. This prevents a new road edit from silently creating an unreviewed crossing or an orphaned junction declaration. The checks run as part of PlayCanvas road-stream startup validation. The validator also rejects collinear road-path overlaps longer than 2 game-layout units, which would otherwise stream duplicate asphalt over the same stretch. The Osu residential connector now terminates at its Oxford Street junction instead of duplicating the first 100 units of Oxford Street. It also rejects self-crossings within a single authored road path, excluding ordinary adjacent segment joins.
+
+The current register contains two unresolved motorway crossings and twelve planned local-road junctions. Some planned joins are shared endpoints; others are interior geometric intersections. Junction geometry remains stylised; the audit establishes consistency of authored game data, not real-world engineering correctness.
+
+The local-street catalogue also records intentional unconnected road termini in `GREATER_ACCRA_INTENTIONAL_ROAD_TERMINI`. The current entries cover the Kaneshie market street, Arts Centre entrance spur, Jamestown and Osu Castle landmark approaches, Spintex commercial and warehouse access stubs, Tema community streets, the Achimota Taifa connector, the Nima–Mamobi connector and both ends of the Legon campus avenue. Each entry must match an actual first/last point of its named street, have a unique ID and include a reason. Startup validation also checks that a registered terminal is more than eight game-layout units from every other playable road centreline, so a supposedly intentional dead end cannot silently overlap another road. It also requires every local-street endpoint to be accounted for either by this terminus register or by a connection within the same eight-unit centreline tolerance. This is an explicit guard against automatically joining every visually isolated endpoint: some are access stubs or neighbourhood/campus termini, and uncertain motorway or local continuations must remain unresolved until better map evidence is available. The register is not a claim that every real-world street has been mapped.
+
+
+
+Landmark footprint safety: world creation validates the 12-entry footprint registry before building collision blockers. IDs must be unique, bounds finite and ordered, and each landmark centre must lie inside its registered bounds.
+
+
+## Landmark model bounds and Arts Centre access audit
+
+The PlayCanvas landmark builder now measures the horizontal bounds of every generated box, cylinder and sphere as each of the 12 landmark models is assembled. Rotated boxes use their yaw-adjusted axis-aligned extents. Before accepting the scene, the builder compares the measured geometry bounds against the registered site footprint and fails with the landmark ID and measured bounds if a model escapes its site. The collision blockers use the registered footprint half-width and half-depth directly, so visual geometry and collision no longer receive different extra padding.
+
+The Accra Arts Centre market link has been rerouted north of the registered market footprint. A short, separately named entrance spur now branches from the through-road near the site's northern edge. The local-street validator checks that the through-road and spur remain outside the footprint, that the spur joins the market link, and that its endpoint clears the site's northern boundary. This is an intentional schematic game-space access route, not a surveyed driveway or a claim about the exact real entrance alignment.
+
+
+## Landmark approach-road clearance audit
+
+The first-release primary and local road paths have been checked against all 12 registered landmark footprints using each road's half-width as a clearance margin. This exposed approaches that crossed the Black Star Square, Jamestown Lighthouse, Osu Castle, Kwame Nkrumah Memorial and Accra Arts Centre sites. The central N1 approach now uses the corridor south of the Arts Centre and west/south of the memorial; the Arts Centre link joins that revised alignment. The Independence Square approach stops outside the east edge of the square, while the Jamestown connector skirts its southern boundary and stops outside the lighthouse site. The Osu Castle approach now terminates outside the northern footprint edge.
+
+The local-street network validator now applies a segment-versus-expanded-footprint test to every playable primary and local road, using the same authored widths as the road streamer. A road edit that intrudes into any registered landmark footprint therefore fails startup validation. These are still schematic game-space clearances, not surveyed access-road alignments or verified real-world driveways.
+
+
+The Adenta community connector now terminates at the east end of Madina commercial street, creating an explicit local-street junction rather than leaving the connector's final segment isolated. The junction is registered as `madina-adenta-community-link` so the crossing audit and streamed junction-pad generation both recognise the connection.
+
+
+### Osu Oxford Street connection
+
+The Osu Oxford Street local segment now terminates at its schematic intersection with the La Beach Road alignment (approximately `1783.3, -1600` in game-space coordinates). This is registered as a planned local-to-urban-road junction so the streamed road surface can close the join. It is a gameplay layout connection, not a surveyed street centreline or confirmed real-world junction location.
+
+
+### Labadi beach-road connection
+
+The Labadi local beach-road segment extends to its geometric intersection with the Teshie–Nungua connector at approximately `(3387.5, -2250)` in game-space coordinates. The join is registered as a planned local junction so the streamed road surfaces can meet. This is a schematic gameplay connection only; it does not represent a surveyed alignment or confirm a specific real-world access junction.
+
+
+### Makola market street termination
+
+The Makola market street now terminates at its calculated intersection with Ring Road Central, approximately (438, 80) in game-space coordinates. This removes the former 212-unit continuation beyond the arterial crossing, which had no authored onward connection. The existing makola-market-ring-road junction declaration remains the explicit at-grade join. This is a schematic gameplay connection, not a surveyed street alignment.
+
+
+### Labone neighbourhood connection
+
+The Labone neighbourhood street begins at the authored La Beach Road alignment vertex `(1850, -1650)` and now continues south-east to meet the same arterial at its `(2750, -2100)` endpoint. This creates a connected local loop back to La Beach Road rather than leaving the Labone street as a dead end. The northern shared endpoint is explicitly registered as `labone-la-beach-road`; the southern shared endpoint is recognised by the shared-endpoint crossing check. These are schematic game-space connections, not surveyed junctions or verified driveway locations.

@@ -10,15 +10,12 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
-    rollupOptions: {
+    chunkSizeWarningLimit: 1400,
+    rolldownOptions: {
       input: {
         main: "index.html",
-        playcanvas: "playcanvas.html",
-        circlePreview: "circle-preview.html",
-        stationPreview: "station-preview.html",
-        transportPreview: "transport-preview.html",
-        greaterAccraTransportPreview: "greater-accra-transport-preview.html"
-      }
+        playcanvas: "playcanvas.html"
+      },
     }
   }
 });

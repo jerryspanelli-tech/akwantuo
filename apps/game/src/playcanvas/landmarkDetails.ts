@@ -5,6 +5,20 @@ type Point = { x: number; z: number };
 
 export function addGhanaLandmarkDetails(app: AppBase): void {
   const footprint = new Map<string, (typeof GREATER_ACCRA_LANDMARK_FOOTPRINTS)[number]>(GREATER_ACCRA_LANDMARK_FOOTPRINTS.map((item) => [item.id, item] as const));
+  let activeLandmarkId: string | null = null;
+  const modelBounds = new Map<string, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+  const includeModelBounds = (x: number, z: number, halfX: number, halfZ: number, yaw = 0): void => {
+    if (!activeLandmarkId) throw new Error("Landmark geometry was created without an active registered landmark.");
+    const angle = yaw * Math.PI / 180;
+    const extentX = Math.abs(Math.cos(angle)) * halfX + Math.abs(Math.sin(angle)) * halfZ;
+    const extentZ = Math.abs(Math.sin(angle)) * halfX + Math.abs(Math.cos(angle)) * halfZ;
+    const bounds = modelBounds.get(activeLandmarkId) ?? { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    bounds.minX = Math.min(bounds.minX, x - extentX);
+    bounds.maxX = Math.max(bounds.maxX, x + extentX);
+    bounds.minZ = Math.min(bounds.minZ, z - extentZ);
+    bounds.maxZ = Math.max(bounds.maxZ, z + extentZ);
+    modelBounds.set(activeLandmarkId, bounds);
+  };
   const mats = {
     glass: makeMaterial(0.13, 0.31, 0.36),
     blueGlass: makeMaterial(0.17, 0.38, 0.45),
@@ -45,6 +59,7 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.setPosition(x, y, z);
     entity.setLocalScale(w, h, d);
     if (yaw) entity.setEulerAngles(0, yaw, 0);
+    includeModelBounds(x, z, w / 2, d / 2, yaw);
     app.root.addChild(entity);
     return entity;
   }
@@ -53,6 +68,7 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.addComponent("render", { type: "cylinder", material, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(diameter, height, diameter);
+    includeModelBounds(x, z, diameter / 2, diameter / 2);
     app.root.addChild(entity);
     return entity;
   }
@@ -61,12 +77,14 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     entity.addComponent("render", { type: "sphere", material, castShadows: false, receiveShadows: true });
     entity.setPosition(x, y, z);
     entity.setLocalScale(sx, sy, sz);
+    includeModelBounds(x, z, sx / 2, sz / 2);
     app.root.addChild(entity);
     return entity;
   }
   const at = (id: string): Point => {
     const item = footprint.get(id);
     if (!item) throw new Error("Missing registered landmark footprint: " + id);
+    activeLandmarkId = id;
     return { x: item.x, z: item.z };
   };
 
@@ -139,6 +157,19 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
   // departure canopy, air-traffic control tower and apron-side service wing.
   {
     const p = at("kotoka-airport");
+    // Compact runway and apron-side taxi strip. These are stylised gameplay
+    // surfaces contained by the registered airport footprint, not surveyed
+    // runway bearings, dimensions or operational airport data.
+    box("Kotoka runway asphalt", p.x, 0.035, p.z - 55, 390, 0.07, 26, mats.dark);
+    box("Kotoka runway centreline", p.x, 0.078, p.z - 55, 350, 0.018, 0.28, mats.white);
+    for (const side of [-1, 1]) {
+      box("Kotoka runway threshold bar " + side, p.x + side * 177, 0.08, p.z - 55, 1.2, 0.02, 18, mats.white);
+      for (let mark = 0; mark < 6; mark++) {
+        box("Kotoka runway threshold marking " + side + " " + mark, p.x + side * (148 + mark * 4.2), 0.082, p.z - 55, 2.4, 0.02, 0.65, mats.white);
+      }
+    }
+    box("Kotoka runway designation west", p.x - 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
+    box("Kotoka runway designation east", p.x + 158, 0.085, p.z - 55, 9, 0.02, 3.2, mats.white);
     box("Kotoka terminal main building", p.x, 8, p.z + 8, 390, 16, 96, mats.concrete);
     box("Kotoka terminal main concourse", p.x, 13, p.z + 18, 370, 10, 38, mats.pale);
     box("Kotoka terminal glass curtain wall", p.x, 10.5, p.z + 38, 350, 7, 0.5, mats.blueGlass);
@@ -174,20 +205,71 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     }
   }
 
-  // University of Ghana Main Hall: warm stone frontage, clock tower,
-  // red hipped roof and the formal campus entrance axis.
+  // University of Ghana, Legon: a compact but recognisable campus core.
+  // The Main Hall remains the visual anchor; the surrounding library, lecture
+  // hall, academic block, residences, student centre and formal gate make this
+  // read as a university campus rather than a single isolated monument.
   {
     const p = at("university-of-ghana");
-    box("University of Ghana Main Hall main block", p.x, 11, p.z, 100, 22, 62, mats.stone);
-    box("University of Ghana Main Hall frontage", p.x, 12, p.z + 35, 100, 24, 2.2, mats.stone);
-    box("University of Ghana Main Hall red roof", p.x, 25, p.z, 108, 2.2, 62, mats.red);
-    box("University of Ghana Main Hall clock tower", p.x, 37, p.z - 26, 17, 27, 17, mats.pale);
-    box("University of Ghana Main Hall clock face", p.x, 46, p.z - 35, 6.4, 6.4, 0.35, mats.dark);
-    sphere("University of Ghana Main Hall clock dial", p.x, 46, p.z - 35.25, 5.1, 5.1, 0.18, mats.white);
-    box("University of Ghana Main Hall clock hand vertical", p.x, 46, p.z - 35.42, 0.22, 3.6, 0.08, mats.dark);
-    box("University of Ghana Main Hall clock hand horizontal", p.x + 0.9, 46, p.z - 35.44, 2, 0.2, 0.08, mats.dark);
+    // Main Hall: warm masonry, red roof and the distinctive clock tower.
+    box("University of Ghana Main Hall main block", p.x, 10, p.z, 68, 20, 40, mats.stone);
+    box("University of Ghana Main Hall front portico", p.x, 11, p.z + 21, 72, 22, 2.2, mats.stone);
+    box("University of Ghana Main Hall red hipped roof", p.x, 21, p.z, 75, 2.2, 44, mats.red);
+    box("University of Ghana Main Hall clock tower", p.x, 34, p.z - 15, 14, 24, 14, mats.pale);
+    box("University of Ghana Main Hall clock face", p.x, 42, p.z - 22.3, 5.4, 5.4, 0.35, mats.dark);
+    sphere("University of Ghana Main Hall clock dial", p.x, 42, p.z - 22.55, 4.4, 4.4, 0.18, mats.white);
+    box("University of Ghana Main Hall clock hand vertical", p.x, 42, p.z - 22.72, 0.18, 3.1, 0.08, mats.dark);
+    box("University of Ghana Main Hall clock hand horizontal", p.x + 0.75, 42, p.z - 22.74, 1.6, 0.18, 0.08, mats.dark);
     for (const side of [-1, 1]) {
-      box("University of Ghana Main Hall entrance wing", p.x + side * 72, 7, p.z + 10, 42, 14, 34, mats.stone);
+      box("University of Ghana Main Hall entrance wing", p.x + side * 49, 6.5, p.z + 5, 29, 13, 27, mats.stone);
+      box("University of Ghana Main Hall entrance wing roof", p.x + side * 49, 13.2, p.z + 5, 31, 0.8, 29, mats.red);
+    }
+
+    // Campus academic buildings are deliberately varied in massing and roofline.
+    const libraryX = p.x - 68, lectureX = p.x + 68, northZ = p.z - 30;
+    box("University of Ghana Balme Library academic wing", libraryX, 7, northZ, 42, 14, 36, mats.pale);
+    box("University of Ghana Balme Library roof", libraryX, 14.4, northZ, 45, 1.1, 39, mats.roof);
+    box("University of Ghana Balme Library entrance canopy", libraryX, 8.5, northZ + 19, 20, 0.7, 5, mats.gold);
+    for (let bay = 0; bay < 4; bay++) {
+      box("University of Ghana Balme Library window bay " + bay, libraryX - 14 + bay * 9.2, 7.5, northZ + 18.4, 5.2, 7.2, 0.25, mats.glass);
+    }
+    box("University of Ghana lecture theatre", lectureX, 6.5, northZ, 42, 13, 36, mats.stone);
+    box("University of Ghana lecture theatre roof", lectureX, 13.3, northZ, 45, 0.9, 39, mats.red);
+    box("University of Ghana lecture theatre glazed frontage", lectureX, 6.2, northZ + 18.3, 30, 7.2, 0.25, mats.blueGlass);
+    box("University of Ghana north academic block", p.x, 5.5, p.z - 59, 72, 11, 16, mats.pale);
+    box("University of Ghana north academic block roof", p.x, 11.3, p.z - 59, 75, 0.8, 18, mats.roof);
+    for (let bay = 0; bay < 5; bay++) {
+      box("University of Ghana academic block window " + bay, p.x - 28 + bay * 14, 6.2, p.z - 50.7, 7, 5.5, 0.22, mats.glass);
+    }
+
+    // Student centre and two compact residence blocks complete the campus core.
+    box("University of Ghana student centre", p.x, 5.5, p.z + 50, 62, 11, 22, mats.green);
+    box("University of Ghana student centre roof", p.x, 11.3, p.z + 50, 65, 0.8, 25, mats.gold);
+    for (const side of [-1, 1]) {
+      const residenceX = p.x + side * 72;
+      box("University of Ghana student residence " + side, residenceX, 7.5, p.z + 42, 30, 15, 34, mats.pale);
+      box("University of Ghana student residence roof " + side, residenceX, 15.3, p.z + 42, 32, 0.9, 36, mats.red);
+      for (let floor = 0; floor < 3; floor++) for (let bay = 0; bay < 2; bay++) {
+        box("University of Ghana residence window " + side + " " + floor + " " + bay,
+          residenceX - 7 + bay * 14, 4.2 + floor * 4.2, p.z + 59.2, 5.4, 2.1, 0.22, mats.glass);
+      }
+    }
+
+    // Formal approach, campus sign and pedestrian forecourt.
+    box("University of Ghana central campus forecourt", p.x, 0.06, p.z + 31, 42, 0.12, 18, mats.concrete);
+    box("University of Ghana campus approach walkway", p.x, 0.07, p.z + 48, 7, 0.14, 22, mats.pale);
+    for (const side of [-1, 1]) {
+      box("University of Ghana main gate pier " + side, p.x + side * 39, 4.2, p.z + 65, 3.2, 8.4, 3.2, mats.stone);
+      box("University of Ghana main gate cap " + side, p.x + side * 39, 8.7, p.z + 65, 4.2, 0.8, 4.2, mats.gold);
+      cylinder("University of Ghana campus flagpole " + side, p.x + side * 28, 5.5, p.z + 59, 0.22, 11, mats.pale);
+    }
+    box("University of Ghana campus identity sign", p.x, 6.3, p.z + 65, 27, 3.2, 0.7, mats.green);
+    box("University of Ghana campus sign gold header", p.x, 8.1, p.z + 65, 27, 0.35, 0.8, mats.gold);
+    // Small landscaped beds and shade trees keep the central walkways human-scaled.
+    for (const side of [-1, 1]) {
+      box("University of Ghana courtyard garden bed " + side, p.x + side * 22, 0.16, p.z + 30, 8, 0.32, 5, mats.grass);
+      cylinder("University of Ghana courtyard tree trunk " + side, p.x + side * 22, 2.3, p.z + 30, 0.9, 4.6, mats.roof);
+      sphere("University of Ghana courtyard tree canopy " + side, p.x + side * 22, 5.2, p.z + 30, 5.5, 5.5, 5.5, mats.green);
     }
   }
 
@@ -322,4 +404,17 @@ export function addGhanaLandmarkDetails(app: AppBase): void {
     box("Accra Arts Centre entrance sign gold trim", p.x, 5.75, p.z + 62, 36, 0.14, 0.72, mats.gold);
   }
 
+  // Audit the actual primitive bounds generated above, including rotated boxes,
+  // against the single-source world footprints before the scene is accepted.
+  if (modelBounds.size !== GREATER_ACCRA_LANDMARK_FOOTPRINTS.length) {
+    throw new Error("Landmark model audit did not build geometry for every registered footprint.");
+  }
+  for (const [id, bounds] of modelBounds) {
+    const registered = footprint.get(id);
+    if (!registered ||
+      bounds.minX < registered.minX - 0.5 || bounds.maxX > registered.maxX + 0.5 ||
+      bounds.minZ < registered.minZ - 0.5 || bounds.maxZ > registered.maxZ + 0.5) {
+      throw new Error("Landmark model exceeds its registered footprint: " + id + " " + JSON.stringify(bounds));
+    }
+  }
 }

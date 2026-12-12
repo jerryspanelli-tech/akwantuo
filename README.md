@@ -21,7 +21,7 @@ AKWANTUO is a browser-first 3D game for phones and computers. The current focus 
 - **Persistent services:** Supabase modules and database functions exist in the repository; their integration into the active PlayCanvas runtime is a separate migration task.
 - **Multiplayer:** Colyseus is a planned server direction, not a currently running game service.
 
-The default `apps/game/index.html` route redirects to `/playcanvas.html`, which loads `apps/game/src/playcanvas/main.ts`. The older Babylon.js client and its preview pages remain in the repository for reference and feature migration. Babylon dependencies must not be removed until those remaining imports and preview entry points have been deliberately migrated or retired.
+The default `apps/game/index.html` route redirects to `/playcanvas.html`, which loads `apps/game/src/playcanvas/main.ts`. The production Vite build includes only the PlayCanvas runtime; Babylon packages are development-only and the older client/preview pages are isolated behind `vite.legacy.config.ts` for reference and feature migration. They are not shipped in the production game bundle.
 
 ## Current PlayCanvas work
 
@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Vite opens the default route, which redirects to the PlayCanvas game. Additional authored preview routes include `/circle-preview.html`, `/station-preview.html`, `/transport-preview.html` and `/greater-accra-transport-preview.html`.
+Vite opens the default route, which redirects to the PlayCanvas game. Legacy Babylon developer previews (`/circle-preview.html`, `/station-preview.html`, `/transport-preview.html` and `/greater-accra-transport-preview.html`) are built separately with `npm exec --workspace @akwantuo/game -- vite build --config vite.legacy.config.ts`; they are not part of the normal production build.
 
 ## Repository map
 
