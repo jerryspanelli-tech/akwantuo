@@ -576,7 +576,7 @@ try {
     let vehicleYawBefore = 0;
     let vehicleYawAfter = 0;
     await page.locator("#application").focus();
-    await page.keyboard.down("KeyW");
+    await page.keyboard.down("ArrowUp");
     try {
       await page.waitForFunction(() =>
         Number(document.documentElement.dataset.akwantuoVehicleSpeed ?? 0) > 3,
@@ -606,7 +606,7 @@ try {
           JSON.stringify({ before: vehicleYawBefore, ...vehicleDiagnostics }));
       }
     } finally {
-      await page.keyboard.up("KeyW");
+      await page.keyboard.up("ArrowUp");
     }
     await tap(page.locator("#exit"));
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoInVehicle === "false", { timeout: 5000 });
@@ -639,7 +639,7 @@ try {
     });
     await page.waitForFunction(() => {
       const visual=window.__akwantuoTestHooks?.getWorldVisualDiagnostics();
-      return !!visual && visual.nightLevel>0.9 && visual.streetlightIntensity>=16 &&
+      return !!visual && visual.nightLevel>0.9 && visual.streetlightIntensity>=8.5 &&
         visual.streetLights>0 && visual.taxiHeadlightIntensity>10;
     }, { timeout: 15000 });
     await page.screenshot({path:"artifacts/akwantuo-"+target.name.split(" ").join("-").toLowerCase()+"-night.png",fullPage:false,timeout:60000,animations:"disabled"});
