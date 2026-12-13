@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1206" viewBox="0 0 850 603" role="img" aria-labelledby="title desc">
   <title id="title">AKWANTUO — approved Accra map layout build</title>
-  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with very modest spatial breathing room to reduce crowding. Illustrative, not geographically calibrated.</desc>
+  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with expanded district spacing to improve readability while preserving the approved area arrangement. Illustrative, not geographically calibrated.</desc>
   <defs>
     <style>
       .land { stroke:#b8c6ad; stroke-width:1.5; stroke-linejoin:round; }
@@ -36,8 +36,8 @@
     </style>
   </defs>
   <rect width="850" height="603" fill="#f7f6ef"/>
-  <!-- Modest 4.5% footprint expansion for spacing; district order and labels remain unchanged. -->
-  <g id="map-footprint-expanded" transform="translate(-14.535 -12.6) scale(1.045)">
+  <!-- 12.5% footprint expansion, centered to open district spacing without adding locations. -->
+  <g id="map-footprint-expanded" transform="translate(-53.125 -37.5) scale(1.125)">
   <!-- Coastline and sea -->
   <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
   <!-- Existing mapped area footprints; subtly opened up while preserving their order -->
@@ -178,11 +178,11 @@
     <path d="M108 43 H133" class="stream-boundary"/><text class="legend" x="140" y="46">Streaming zone</text>
   </g>
   <!-- Landmark index panel: selected high-recognition public places and facilities. -->
-  <g transform="translate(654 84)">
-    <rect x="0" y="0" width="188" height="462" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
-    <text class="landmark-heading" x="12" y="20">LANDMARKS &amp; PUBLIC PLACES</text>
-    <text class="landmark-sub" x="12" y="32">Selected named sites • schematic placement</text>
-    <g class="landmark-index">
+  <g transform="translate(684 84)">
+    <rect x="0" y="0" width="158" height="462" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text class="landmark-heading" x="8" y="20">MAP LANDMARK KEY</text>
+    <text class="landmark-sub" x="8" y="32">Numbered pins match these names</text>
+    <g class="landmark-index" style="font-size:6px">
       <text x="12" y="53">1  Achimota Forest</text>
       <text x="12" y="71">2  Legon Botanical Gardens</text>
       <text x="12" y="89">3  National Museum of Ghana</text>
@@ -207,7 +207,8 @@
       <text x="12" y="431">22 Tema Port terminals &amp; harbour</text>
     </g>
     <path d="M12 442 H176" stroke="#dedbd0"/>
-    <text class="landmark-sub" x="12" y="454">Plus original reference landmarks.</text>
+    <text class="landmark-sub" x="8" y="454">Original reference sites are labelled</text>
+    <text class="landmark-sub" x="8" y="461">directly beside their map markers.</text>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
