@@ -14,7 +14,8 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         main: "index.html",
-        playcanvas: "playcanvas.html"
+        playcanvas: "playcanvas.html",
+        accraRevision41Preview: "accra-revision41-preview.html"
       },
     }
   }
