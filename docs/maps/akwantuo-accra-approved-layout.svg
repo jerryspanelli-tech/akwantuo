@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1206" viewBox="0 0 850 603" role="img" aria-labelledby="title desc">
   <title id="title">AKWANTUO — approved Accra map layout build</title>
-  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with expanded district spacing to improve readability while preserving the approved area arrangement. Illustrative, not geographically calibrated.</desc>
+  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with expanded district spacing to improve readability while preserving the approved area arrangement. Illustrative district footprints are not official or geographically calibrated.</desc>
   <defs>
     <style>
       .land { stroke:#b8c6ad; stroke-width:1.5; stroke-linejoin:round; }
@@ -41,18 +41,23 @@
   <!-- Coastline and sea -->
   <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
   <!-- Existing mapped area footprints; subtly opened up while preserving their order -->
-  <g class="land">
-    <path class="north" d="M30 119 L53 65 L177 35 L253 68 L263 142 L211 193 L88 176 Z"/>
-    <path class="north" d="M253 68 L335 35 L441 47 L590 120 L557 197 L480 216 L378 173 L263 142 Z"/>
-    <path class="south" d="M30 119 L88 176 L211 193 L228 252 L173 328 L118 349 L19 355 L19 211 Z"/>
-    <path class="south" d="M211 193 L263 142 L378 173 L397 235 L331 298 L273 342 L228 252 Z"/>
-    <path class="south" d="M378 173 L480 216 L557 197 L596 286 L629 369 L612 449 L564 476 L511 425 L451 398 L434 352 L480 308 L397 235 Z"/>
-    <path class="south" d="M19 355 L118 349 L173 328 L228 342 L286 432 L181 417 L91 437 L48 475 L35 364 Z"/>
-    <path class="south" d="M173 328 L228 252 L273 342 L286 432 L181 417 L118 349 Z"/>
-    <path class="south" d="M273 342 L331 298 L397 235 L480 308 L434 352 L451 398 L412 433 L286 432 Z"/>
-    <path class="south" d="M480 308 L557 197 L596 286 L629 369 L612 449 L564 476 L451 398 L434 352 Z"/>
-    <path class="north" d="M35 364 L91 437 L181 417 L146 492 L48 475 Z"/>
-    <path class="north" d="M181 417 L286 432 L412 468 L511 425 L564 476 L588 488 L480 497 L412 468 L275 486 L146 492 Z"/>
+  <g id="district-footprints" class="land">
+    <!-- Individually named illustrative footprints; not official GIS boundaries. Central is roomier than Osu; Labadi remains distinct. -->
+    <path id="district-achimota" class="north" d="M30 119 L53 65 L177 35 L210 110 L170 180 L88 176 Z"/>
+    <path id="district-legon" class="north" d="M177 35 L335 35 L378 173 L263 142 L210 110 Z"/>
+    <path id="district-madina-adenta" class="north" d="M335 35 L441 47 L590 120 L557 197 L480 216 L378 173 Z"/>
+    <path id="district-kaneshie" class="south" d="M30 119 L88 176 L170 180 L211 193 L190 260 L118 280 L19 250 L19 211 Z"/>
+    <path id="district-airport-city" class="south" d="M211 193 L263 142 L378 173 L397 235 L331 298 L273 310 L190 260 Z"/>
+    <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L510 320 L430 300 Z"/>
+    <path id="district-dansoman" class="south" d="M19 250 L118 280 L173 328 L160 390 L91 437 L35 364 L19 355 Z"/>
+    <path id="district-accra-central" class="south" d="M173 328 L190 260 L273 310 L331 298 L350 360 L330 430 L286 432 L181 417 L160 390 Z"/>
+    <path id="district-osu" class="south" d="M350 360 L331 298 L397 235 L430 300 L451 398 L412 433 L360 420 Z"/>
+    <path id="district-spintex" class="south" d="M510 320 L596 286 L629 369 L612 449 L564 476 L511 425 L451 398 L430 300 Z"/>
+    <path id="district-tema" class="south" d="M564 476 L612 449 L629 369 L645 420 L645 488 L588 488 L511 497 Z"/>
+    <path id="district-labadi" class="south" d="M360 420 L412 433 L451 398 L511 425 L480 497 L412 468 L350 455 Z"/>
+    <path id="district-west-coast" class="north" d="M35 364 L91 437 L146 492 L48 475 L19 420 Z"/>
+    <path id="district-nima-mamobi" class="north" d="M160 390 L181 417 L286 432 L275 486 L146 492 L91 437 Z"/>
+    <path id="district-nungua-sakumono" class="north" d="M412 468 L480 497 L588 488 L564 476 L511 425 Z"/>
   </g>
   <!-- Main road network -->
   <g>
@@ -79,8 +84,8 @@
     <text x="220" y="220">AIRPORT CITY</text>
     <text x="427" y="252">EAST LEGON</text>
     <text x="53" y="333">DANSOMAN</text>
-    <text x="191" y="376">ACCRA CENTRAL</text>
-    <text x="343" y="354">OSU</text>
+    <text x="205" y="366">ACCRA CENTRAL</text>
+    <text x="365" y="354">OSU</text>
     <text x="509" y="345">SPINTEX</text>
     <text x="563" y="427">TEMA</text>
     <text x="377" y="436">LABADI</text>
