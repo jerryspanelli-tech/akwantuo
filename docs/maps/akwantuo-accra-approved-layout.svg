@@ -51,9 +51,9 @@
     <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L520 335 L430 320 Z"/>
     <path id="district-dansoman" class="south" d="M19 300 L118 330 L173 370 L160 430 L91 465 L35 420 L19 355 Z"/>
     <path id="district-accra-central" class="south" d="M150 350 L180 330 L285 335 L350 330 L365 390 L350 455 L286 470 L181 455 L145 410 Z"/>
-    <path id="district-osu-west-oxford" class="south" d="M365 390 L385 388 L392 415 L385 440 L365 440 Z"/>
-    <path id="district-osu-oxford-environs" class="south" d="M385 388 L410 386 L418 415 L410 440 L385 440 L392 415 Z"/>
-    <path id="district-osu-colonial-township" class="south" d="M410 386 L425 390 L435 405 L418 440 L410 440 L418 415 Z"/>
+    <path id="district-osu-west-oxford" class="south" d="M350 390 L365 365 L390 365 L395 415 L385 455 L350 455 Z"/>
+    <path id="district-osu-oxford-environs" class="south" d="M365 365 L415 355 L430 390 L415 420 L425 455 L385 455 L395 415 L390 365 Z"/>
+    <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z"/>
     <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z"/>
     <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z"/>
     <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z"/>
@@ -135,9 +135,9 @@
 
   <!-- Three compact Osu subdistricts, following the Oxford Street / colonial township structure. -->
   <g id="osu-subdistrict-labels" class="area-extra">
-    <text x="361" y="426">WEST OF</text><text x="361" y="433">OXFORD ST</text>
-    <text x="386" y="426">OXFORD ST</text><text x="386" y="433">&amp; ENVIRONS</text>
-    <text x="411" y="426">OSU</text><text x="411" y="433">COLONIAL</text>
+    <text x="352" y="425">WEST OF</text><text x="352" y="433">OXFORD ST</text>
+    <text x="388" y="414">OXFORD ST</text><text x="388" y="422">&amp; ENVIRONS</text>
+    <text x="419" y="425">OSU</text><text x="419" y="433">COLONIAL</text>
   </g>
   <!-- Direct landmark labels: all names are printed beside their corresponding map pins. -->
   <g id="landmark-map-labels" class="landmark" style="font-size:5.7px">
