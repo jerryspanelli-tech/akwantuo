@@ -71,3 +71,24 @@
 - Restored a continuous Osu outline and partitioned it into West of Oxford Street, Oxford Street and environs, and Osu Colonial Township.
 - Kept Osu's combined illustrative footprint below Accra Central's footprint; the geometry check confirms the combined Osu area remains substantially smaller.
 - No additional district or destination was added. No game code, GIS layer, PlayCanvas world coordinates, merge or deployment was changed.
+
+
+## Five fictional AKWANTUO game districts (approved)
+The user approved five original district names for the Greater Accra game-world structure. These are fictional in-game district identities, not official Ghanaian administrative districts.
+
+1. **Westhaven District** — West Coast, Dansoman and Kaneshie neighbourhood areas.
+2. **Northridge District** — Achimota, Legon, Madina/Adenta and Nima/Mamobi neighbourhood areas.
+3. **Crown City District** — Accra Central and the three Osu subareas: West of Oxford Street, Oxford Street and environs, and Osu Colonial Township.
+4. **Golden Heights District** — Airport City and East Legon neighbourhood areas.
+5. **Azure Coast District** — Labadi, Spintex, Nungua/Sakumono and Tema neighbourhood areas.
+
+The 17 mapped area polygons remain neighbourhood/zone footprints. Their `data-district` attributes record the approved parent-district assignment. The five parent districts are not yet fully designed or geographically calibrated as continuous playable territories. In particular, the current schematic map has some grouped neighbourhoods that are not contiguous; this must be resolved during the boundary/layout design rather than hidden by drawing arbitrary connecting borders.
+
+### District creation rules
+- Keep the five approved district names and the existing approved city/neighbourhood/landmark inventory. Do not invent additional cities or named destinations.
+- Design five legible parent-district territories, then place the existing neighbourhoods inside them. Where the approved neighbourhood grouping conflicts with geographic continuity, flag the issue for review instead of stretching or connecting land unrealistically.
+- Give every district adequate room for its roads, buildings, landmark clusters, green/open space and transitions to neighbouring districts. Do not pack all landmarks tightly together.
+- Maintain the approved overall map footprint and 12.5% expansion. Do not expand further without user approval.
+- Preserve the user's approved reference screenshot as the baseline. No boundary, neighbourhood reassignment, landmark relocation, road redesign or playable-world integration is authorized merely by approving district names.
+- First prepare and review the five-district master layout. Only after explicit user approval should its calibrated geometry be translated into PlayCanvas world coordinates.
+- This remains a map/design planning task. It does not change the playable world, GIS routing data, or game coordinates and is not merged or deployed.
