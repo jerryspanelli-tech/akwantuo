@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1292" height="1206" viewBox="0 0 646 603" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1206" viewBox="0 0 850 603" role="img" aria-labelledby="title desc">
   <title id="title">AKWANTUO — approved Accra map layout build</title>
   <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with very modest spatial breathing room to reduce crowding. Illustrative, not geographically calibrated.</desc>
   <defs>
@@ -24,6 +24,12 @@
       .flyover-num { fill:#fffdf8; stroke:#315f70; stroke-width:2; }
       .flyover-number { font:700 8px Arial,sans-serif; fill:#244b5a; text-anchor:middle; dominant-baseline:middle; }
       .flyover-label { font:700 7.2px Arial,sans-serif; fill:#244b5a; }
+      .area-extra { font:700 7.1px Arial,sans-serif; letter-spacing:.2px; fill:#52665b; }
+      .landmark-index { font:7.2px Arial,sans-serif; fill:#33463d; }
+      .landmark-heading { font:700 10px Arial,sans-serif; fill:#263d33; }
+      .landmark-sub { font:6.8px Arial,sans-serif; fill:#65746b; }
+      .number-dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.1; }
+      .number-text { font:700 6.2px Arial,sans-serif; fill:#fff; text-anchor:middle; dominant-baseline:middle; }
     </style>
   </defs>
   <rect width="646" height="603" fill="#f7f6ef"/>
@@ -77,6 +83,20 @@
     <text x="166" y="480">NIMA / MAMOBI</text>
     <text x="437" y="478">NUNGUA / SAKUMONO</text>
   </g>
+  <!-- Additional reviewed area labels; these are selected map sectors, not full neighbourhood coverage. -->
+  <g class="area-extra">
+    <text x="150" y="145">ABELEMKPE / ABEKA</text>
+    <text x="49" y="238">NORTH KANESHIE</text>
+    <text x="32" y="402">WEIJA / GBAWE / MALLAM</text>
+    <text x="203" y="302">ADABRAKA / RIDGE</text>
+    <text x="192" y="393">TUDU / MAKOLA</text>
+    <text x="176" y="174">NEW TOWN / KANDA</text>
+    <text x="245" y="185">AIRPORT RESIDENTIAL / DZORWULU</text>
+    <text x="347" y="390">CANTONMENTS / LABONE</text>
+    <text x="415" y="411">LA</text>
+    <text x="455" y="452">TESHIE</text>
+    <text x="588" y="458">ASHaiman</text>
+  </g>
   <!-- Existing landmarks -->
   <g>
     <circle class="dot" cx="348" cy="115" r="4.5"/><text class="landmark" x="353" y="105">University of Ghana</text>
@@ -85,6 +105,28 @@
     <circle class="dot" cx="331" cy="355" r="4.5"/><text class="landmark" x="340" y="369">Osu Castle</text>
     <circle class="dot" cx="398" cy="423" r="4.5"/><text class="landmark" x="407" y="419">Labadi Beach</text>
     <circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="520" y="391">Tema Port area</text>
+  </g>
+  <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
+       Locations are schematic placements for review, not surveyed coordinates. -->
+  <g id="additional-landmarks">
+    <g><circle class="number-dot" cx="111" cy="105" r="6"/><text class="number-text" x="111" y="105">1</text></g>
+    <g><circle class="number-dot" cx="367" cy="132" r="6"/><text class="number-text" x="367" y="132">2</text></g>
+    <g><circle class="number-dot" cx="221" cy="344" r="6"/><text class="number-text" x="221" y="344">3</text></g>
+    <g><circle class="number-dot" cx="246" cy="374" r="6"/><text class="number-text" x="246" y="374">4</text></g>
+    <g><circle class="number-dot" cx="283" cy="380" r="6"/><text class="number-text" x="283" y="380">5</text></g>
+    <g><circle class="number-dot" cx="313" cy="397" r="6"/><text class="number-text" x="313" y="397">6</text></g>
+    <g><circle class="number-dot" cx="263" cy="397" r="6"/><text class="number-text" x="263" y="397">7</text></g>
+    <g><circle class="number-dot" cx="190" cy="406" r="6"/><text class="number-text" x="190" y="406">8</text></g>
+    <g><circle class="number-dot" cx="207" cy="385" r="6"/><text class="number-text" x="207" y="385">9</text></g>
+    <g><circle class="number-dot" cx="228" cy="290" r="6"/><text class="number-text" x="228" y="290">10</text></g>
+    <g><circle class="number-dot" cx="169" cy="368" r="6"/><text class="number-text" x="169" y="368">11</text></g>
+    <g><circle class="number-dot" cx="466" cy="273" r="6"/><text class="number-text" x="466" y="273">12</text></g>
+    <g><circle class="number-dot" cx="405" cy="447" r="6"/><text class="number-text" x="405" y="447">13</text></g>
+    <g><circle class="number-dot" cx="472" cy="463" r="6"/><text class="number-text" x="472" y="463">14</text></g>
+    <g><circle class="number-dot" cx="501" cy="469" r="6"/><text class="number-text" x="501" y="469">15</text></g>
+    <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">16</text></g>
+    <g><circle class="number-dot" cx="420" cy="187" r="6"/><text class="number-text" x="420" y="187">17</text></g>
+    <g><circle class="number-dot" cx="292" cy="278" r="6"/><text class="number-text" x="292" y="278">18</text></g>
   </g>
   <!-- Proposed grade-separated crossings: design overlay only; existing road geometry is retained. -->
   <g id="proposed-overpasses">
@@ -122,6 +164,35 @@
     <path d="M12 40 H37" class="local"/><text class="legend" x="45" y="43">Local connections</text>
     <circle class="dot" cx="24" cy="54" r="3.5"/><text class="legend" x="45" y="57">Landmark</text>
     <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
+  </g>
+  <!-- Landmark index panel: selected high-recognition public places and facilities. -->
+  <g transform="translate(654 84)">
+    <rect x="0" y="0" width="188" height="405" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text class="landmark-heading" x="12" y="20">LANDMARKS &amp; PUBLIC PLACES</text>
+    <text class="landmark-sub" x="12" y="32">Selected named sites • schematic placement</text>
+    <g class="landmark-index">
+      <text x="12" y="53">1  Achimota Forest</text>
+      <text x="12" y="71">2  Legon Botanical Gardens</text>
+      <text x="12" y="89">3  National Museum of Ghana</text>
+      <text x="12" y="107">4  Kwame Nkrumah Memorial Park</text>
+      <text x="12" y="125">5  National Theatre</text>
+      <text x="12" y="143">6  Independence / Black Star Square</text>
+      <text x="12" y="161">7  Accra Arts Centre</text>
+      <text x="12" y="179">8  Jamestown Lighthouse</text>
+      <text x="12" y="197">9  Ussher Fort</text>
+      <text x="12" y="215">10 Greater Accra Regional Hospital</text>
+      <text x="12" y="233">11 Korle Bu Teaching Hospital</text>
+      <text x="12" y="251">12 Nubuke Foundation</text>
+      <text x="12" y="269">13 Artists Alliance Gallery</text>
+      <text x="12" y="287">14 Kane Kwei Carpentry Workshop</text>
+      <text x="12" y="305">15 Sakumono Ramsar Site</text>
+      <text x="12" y="323">16 Accra Zoo</text>
+      <text x="12" y="341">17 Accra Mall</text>
+      <text x="12" y="359">18 37 Military Hospital</text>
+    </g>
+    <path d="M12 374 H176" stroke="#dedbd0"/>
+    <text class="landmark-sub" x="12" y="388">Plus the six original reference landmarks</text>
+    <text class="landmark-sub" x="12" y="398">shown with red landmark dots on the map.</text>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
