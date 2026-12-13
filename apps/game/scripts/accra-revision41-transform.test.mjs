@@ -58,3 +58,38 @@ test('Revision 41 district anchors and all four signalized crossings are inside 
     assert.ok(nearest <= 8, crossing.id + ' is not near a road centreline: ' + nearest);
   }
 });
+
+import { ACCRA_REVISION_41_WORLD_BLOCKERS } from '../src/world/accraRevision41Blockers.ts';
+import { ACCRA_REVISION_41_SIGNAL_POLES } from '../src/world/accraRevision41Signals.ts';
+import { ACCRA_REVISION_41_PLAYER_SPAWN, ACCRA_REVISION_41_TAXI_SPAWN } from '../src/playcanvas/accraRevision41Config.ts';
+
+test('Revision 41 collision footprints are unique, valid and contained in the map', () => {
+  assert.equal(ACCRA_REVISION_41_WORLD_BLOCKERS.length, 97);
+  const ids = new Set(ACCRA_REVISION_41_WORLD_BLOCKERS.map(item => item.id));
+  assert.equal(ids.size, ACCRA_REVISION_41_WORLD_BLOCKERS.length);
+  for (const item of ACCRA_REVISION_41_WORLD_BLOCKERS) {
+    assert.ok(item.hx > 0 && item.hz > 0, item.id + ' has invalid footprint');
+    assert.ok(item.x - item.hx >= ACCRA_REVISION_41_MAP_EXTENT.minX, item.id + ' extends beyond west map edge');
+    assert.ok(item.x + item.hx <= ACCRA_REVISION_41_MAP_EXTENT.maxX, item.id + ' extends beyond east map edge');
+    assert.ok(item.z - item.hz >= ACCRA_REVISION_41_MAP_EXTENT.minZ, item.id + ' extends beyond south map edge');
+    assert.ok(item.z + item.hz <= ACCRA_REVISION_41_MAP_EXTENT.maxZ, item.id + ' extends beyond north map edge');
+  }
+});
+
+test('Revision 41 player and taxi spawn positions are clear of building footprints', () => {
+  for (const spawn of [ACCRA_REVISION_41_PLAYER_SPAWN, ACCRA_REVISION_41_TAXI_SPAWN]) {
+    assert.ok(isAccraRevision41PointInBounds(spawn));
+    const blocked = ACCRA_REVISION_41_WORLD_BLOCKERS.some(item => Math.abs(spawn.x - item.x) < item.hx && Math.abs(spawn.z - item.z) < item.hz);
+    assert.equal(blocked, false, 'spawn overlaps a building footprint: ' + JSON.stringify(spawn));
+  }
+});
+
+test('Revision 41 has eight signal poles paired to the four extracted crossings', () => {
+  assert.equal(ACCRA_REVISION_41_SIGNAL_POLES.length, 8);
+  for (const pole of ACCRA_REVISION_41_SIGNAL_POLES) {
+    assert.ok(isAccraRevision41PointInBounds(pole));
+    const crossing = ACCRA_REVISION_41_SIGNALIZED_CROSSINGS.find(item => item.id === pole.crossingId);
+    assert.ok(crossing, 'missing crossing for signal pole ' + pole.id);
+    assert.ok(Math.hypot(pole.x - crossing.x, pole.z - crossing.z) < 20, 'signal pole too far from crossing ' + pole.id);
+  }
+});
