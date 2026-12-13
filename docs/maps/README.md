@@ -47,3 +47,12 @@
 - Kept the 22-item landmark index, all 15 area labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
 - Geographic cross-check references: Ghana Statistical Service Greater Accra map (https://census2020.statsghana.gov.gh/gssmain/fileUpload/pressrelease/2021%20PHC%20Media%20Kit%20May.pdf), Local Government Service Greater Accra MMDA listing (https://lgs.gov.gh/greater-accra/), and Ministry of Food and Agriculture Greater Accra regional profile (https://mofa.gov.gh/site/directorates/48-regional-directorates/greater-accra-region).
 - This remains a schematic map review draft, not an official boundary map, surveyed GIS layer, navigable road graph or approved PlayCanvas world geometry. No playable game files were changed and nothing was merged or deployed.
+
+
+## Osu and western-coast correction (review draft)
+- Split the compact Osu footprint into three editable subdistricts: West of Oxford Street, Oxford Street and environs, and Osu Colonial Township. The subdivision is a planning interpretation of the documented three-part Osu study-area structure; it is not an official boundary dataset.
+- Shifted the Labadi district footprint and Labadi Beach marker to the western coastal side of this illustrative map, clearly separated from the Nungua/Sakumono footprint farther east, following the user's latest map-direction correction.
+- Added direct text labels beside every distinct landmark marker on the map, while retaining the numbered landmark index as a secondary reference. Tema Port is shown once as one distinct named site.
+- Added schematic road-corridor labels to clarify the primary connections. Road names and alignments remain illustrative and require geographic verification before routing or PlayCanvas implementation.
+- No additional cities or destinations were added. The 12.5% expansion and approved overall Greater Accra map scope remain unchanged.
+- This is still a documentation-only draft on the review branch. It has not changed the playable world, GIS data, or PlayCanvas game coordinates; it has not been merged or deployed.
