@@ -64,3 +64,10 @@
 - Kept Accra Central as the larger central civic/historic core, with the dense landmark cluster accommodated inside it.
 - This is a schematic spacing correction, not a surveyed boundary adjustment. The neighborhood relationship is supported by published Accra neighborhood mapping, which places Nima north of Asylum Down/central areas and Osu in the southern coastal part of the city. See the peer-reviewed Accra neighborhood maps and research: https://pmc.ncbi.nlm.nih.gov/articles/PMC7615188/ and https://link.springer.com/content/pdf/10.1007/s12132-019-09364-6.pdf.
 - No playable game code or world coordinates were changed; the draft remains unmerged and undeployed.
+
+
+## Osu unassigned-space correction (review draft)
+- Reassigned the previously unfilled space inside the Osu area to the three Osu subdistrict footprints instead of leaving it as an unassigned gap.
+- Restored a continuous Osu outline and partitioned it into West of Oxford Street, Oxford Street and environs, and Osu Colonial Township.
+- Kept Osu's combined illustrative footprint below Accra Central's footprint; the geometry check confirms the combined Osu area remains substantially smaller.
+- No additional district or destination was added. No game code, GIS layer, PlayCanvas world coordinates, merge or deployment was changed.
