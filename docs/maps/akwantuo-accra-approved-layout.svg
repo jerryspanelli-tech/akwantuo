@@ -32,7 +32,7 @@
       .number-text { font:700 6.2px Arial,sans-serif; fill:#fff; text-anchor:middle; dominant-baseline:middle; }
     </style>
   </defs>
-  <rect width="646" height="603" fill="#f7f6ef"/>
+  <rect width="850" height="603" fill="#f7f6ef"/>
   <!-- Coastline and sea -->
   <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
   <!-- Existing mapped area footprints; subtly opened up while preserving their order -->
@@ -82,20 +82,6 @@
     <text x="66" y="466">WEST COAST</text>
     <text x="166" y="480">NIMA / MAMOBI</text>
     <text x="437" y="478">NUNGUA / SAKUMONO</text>
-  </g>
-  <!-- Additional reviewed area labels; these are selected map sectors, not full neighbourhood coverage. -->
-  <g class="area-extra">
-    <text x="150" y="145">ABELEMKPE / ABEKA</text>
-    <text x="49" y="238">NORTH KANESHIE</text>
-    <text x="32" y="402">WEIJA / GBAWE / MALLAM</text>
-    <text x="203" y="302">ADABRAKA / RIDGE</text>
-    <text x="192" y="393">TUDU / MAKOLA</text>
-    <text x="176" y="174">NEW TOWN / KANDA</text>
-    <text x="245" y="185">AIRPORT RESIDENTIAL / DZORWULU</text>
-    <text x="347" y="390">CANTONMENTS / LABONE</text>
-    <text x="415" y="411">LA</text>
-    <text x="455" y="452">TESHIE</text>
-    <text x="588" y="458">ASHAIMAN</text>
   </g>
   <!-- Existing landmarks -->
   <g>
