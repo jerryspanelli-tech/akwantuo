@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1206" viewBox="0 0 850 603" role="img" aria-labelledby="title desc">
-  <title id="title">AKWANTUO — approved Accra map layout build</title>
-  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with expanded district spacing to improve readability while preserving the approved area arrangement. Illustrative district footprints are not official or geographically calibrated.</desc>
+  <title id="title">AKWANTUO — five named Accra game districts</title>
+  <desc id="desc">Editable vector redraw of the approved reference. The 17 neighbourhood areas are organized into five named game districts. Illustrative boundaries are not official or geographically calibrated.</desc>
   <defs>
     <style>
       .land { stroke:#b8c6ad; stroke-width:1.5; stroke-linejoin:round; }
@@ -43,23 +43,23 @@
   <!-- Rebalanced geographic footprints: north inland, central urban core, then coastal districts to the south. Illustrative, not surveyed GIS boundaries. -->
   <g id="district-footprints" class="land">
     <!-- Individual named game districts. Central has room for its historic landmark cluster; Osu is compact; Labadi follows the shoreline. -->
-    <path id="district-achimota" class="north" d="M30 119 L53 65 L177 35 L210 110 L170 180 L88 176 Z"/>
-    <path id="district-legon" class="north" d="M177 35 L335 35 L378 173 L263 142 L210 110 Z"/>
-    <path id="district-madina-adenta" class="north" d="M335 35 L441 47 L590 120 L557 197 L480 216 L378 173 Z"/>
-    <path id="district-kaneshie" class="south" d="M30 119 L88 176 L170 180 L190 235 L175 310 L118 330 L19 300 L19 211 Z"/>
-    <path id="district-airport-city" class="south" d="M190 235 L263 142 L378 173 L397 235 L350 310 L285 330 L175 310 Z"/>
-    <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L520 335 L430 320 Z"/>
-    <path id="district-dansoman" class="south" d="M19 300 L118 330 L173 370 L160 430 L91 465 L35 420 L19 355 Z"/>
-    <path id="district-accra-central" class="south" d="M150 350 L180 330 L285 335 L350 330 L365 390 L350 455 L286 470 L181 455 L145 410 Z"/>
-    <path id="district-osu-west-oxford" class="south" d="M350 390 L365 365 L390 365 L395 415 L385 455 L350 455 Z"/>
-    <path id="district-osu-oxford-environs" class="south" d="M365 365 L415 355 L430 390 L415 420 L425 455 L385 455 L395 415 L390 365 Z"/>
-    <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z"/>
-    <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z"/>
-    <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z"/>
-    <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z"/>
-    <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z"/>
-    <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z"/>
-    <path id="district-nungua-sakumono" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z"/>
+    <path id="district-achimota" class="north" d="M30 119 L53 65 L177 35 L210 110 L170 180 L88 176 Z" data-district="Northern Accra District"/>
+    <path id="district-legon" class="north" d="M177 35 L335 35 L378 173 L263 142 L210 110 Z" data-district="Northern Accra District"/>
+    <path id="district-madina-adenta" class="north" d="M335 35 L441 47 L590 120 L557 197 L480 216 L378 173 Z" data-district="Northern Accra District"/>
+    <path id="district-kaneshie" class="south" d="M30 119 L88 176 L170 180 L190 235 L175 310 L118 330 L19 300 L19 211 Z" data-district="Western Accra District"/>
+    <path id="district-airport-city" class="south" d="M190 235 L263 142 L378 173 L397 235 L350 310 L285 330 L175 310 Z" data-district="Airport–East Legon District"/>
+    <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L520 335 L430 320 Z" data-district="Airport–East Legon District"/>
+    <path id="district-dansoman" class="south" d="M19 300 L118 330 L173 370 L160 430 L91 465 L35 420 L19 355 Z" data-district="Western Accra District"/>
+    <path id="district-accra-central" class="south" d="M150 350 L180 330 L285 335 L350 330 L365 390 L350 455 L286 470 L181 455 L145 410 Z" data-district="Accra Metropolitan District"/>
+    <path id="district-osu-west-oxford" class="south" d="M350 390 L365 365 L390 365 L395 415 L385 455 L350 455 Z" data-district="Accra Metropolitan District"/>
+    <path id="district-osu-oxford-environs" class="south" d="M365 365 L415 355 L430 390 L415 420 L425 455 L385 455 L395 415 L390 365 Z" data-district="Accra Metropolitan District"/>
+    <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z" data-district="Accra Metropolitan District"/>
+    <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z" data-district="Coastal–Tema District"/>
+    <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z" data-district="Coastal–Tema District"/>
+    <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z" data-district="Coastal–Tema District"/>
+    <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z" data-district="Western Accra District"/>
+    <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z" data-district="Northern Accra District"/>
+    <path id="district-nungua-sakumono" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z" data-district="Coastal–Tema District"/>
   </g>
   <!-- Main road network -->
   <g>
@@ -237,6 +237,18 @@
     <path d="M12 437 H146" stroke="#dedbd0"/>
     <text class="landmark-sub" x="8" y="450">All names listed once for clarity.</text>
     <text class="landmark-sub" x="8" y="459">District names remain on the map.</text>
+  </g>
+  <!-- Five official game districts. The existing 17 named areas remain neighbourhoods within these larger districts. -->
+  <g id="five-game-district-key">
+    <rect x="18" y="545" width="642" height="47" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text x="28" y="558" style="font:700 8px Arial,sans-serif;fill:#263d33;letter-spacing:.4px">FIVE GAME DISTRICTS</text>
+    <g style="font:700 7px Arial,sans-serif;fill:#34483e">
+      <text x="28" y="573">1. WESTERN ACCRA</text>
+      <text x="153" y="573">2. NORTHERN ACCRA</text>
+      <text x="285" y="573">3. ACCRA METROPOLITAN</text>
+      <text x="433" y="573">4. AIRPORT–EAST LEGON</text>
+      <text x="28" y="585" style="font-weight:400;fill:#65746b">5. COASTAL–TEMA DISTRICT</text>
+    </g>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
