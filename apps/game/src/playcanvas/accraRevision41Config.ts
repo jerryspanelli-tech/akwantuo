@@ -19,3 +19,6 @@ export function getAccraRevision41CenteringOffset() {
     z: -Number(((ACCRA_REVISION_41_MAP_BOUNDS.minZ + ACCRA_REVISION_41_MAP_BOUNDS.maxZ) / 2).toFixed(2))
   };
 }
+
+export const ACCRA_REVISION_41_PLAYER_SPAWN = { x: -300, z: 665 } as const;
+export const ACCRA_REVISION_41_TAXI_SPAWN = { x: -275, z: 640 } as const;
