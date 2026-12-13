@@ -50,15 +50,15 @@
     <path id="district-airport-city" class="south" d="M190 235 L263 142 L378 173 L397 235 L350 310 L285 330 L175 310 Z"/>
     <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L520 335 L430 320 Z"/>
     <path id="district-dansoman" class="south" d="M19 300 L118 330 L173 370 L160 430 L91 465 L35 420 L19 355 Z"/>
-    <path id="district-accra-central" class="south" d="M160 340 L175 310 L285 330 L350 310 L365 390 L350 455 L286 470 L181 455 L145 410 Z"/>
-    <path id="district-osu-west-oxford" class="south" d="M350 390 L380 382 L392 420 L380 455 L350 455 Z"/>
-    <path id="district-osu-oxford-environs" class="south" d="M380 382 L415 380 L427 420 L415 455 L380 455 L392 420 Z"/>
-    <path id="district-osu-colonial-township" class="south" d="M415 380 L430 390 L455 400 L430 455 L415 455 L427 420 Z"/>
+    <path id="district-accra-central" class="south" d="M150 350 L180 330 L285 335 L350 330 L365 390 L350 455 L286 470 L181 455 L145 410 Z"/>
+    <path id="district-osu-west-oxford" class="south" d="M365 390 L385 388 L392 415 L385 440 L365 440 Z"/>
+    <path id="district-osu-oxford-environs" class="south" d="M385 388 L410 386 L418 415 L410 440 L385 440 L392 415 Z"/>
+    <path id="district-osu-colonial-township" class="south" d="M410 386 L425 390 L435 405 L418 440 L410 440 L418 415 Z"/>
     <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z"/>
     <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z"/>
     <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z"/>
     <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z"/>
-    <path id="district-nima-mamobi" class="north" d="M175 270 L285 270 L315 330 L285 370 L175 370 L145 330 Z"/>
+    <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z"/>
     <path id="district-nungua-sakumono" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z"/>
   </g>
   <!-- Main road network -->
@@ -86,13 +86,13 @@
     <text x="220" y="220">AIRPORT CITY</text>
     <text x="427" y="252">EAST LEGON</text>
     <text x="53" y="333">DANSOMAN</text>
-    <text x="205" y="405">ACCRA CENTRAL</text>
+    <text x="205" y="410">ACCRA CENTRAL</text>
     
     <text x="509" y="345">SPINTEX</text>
     <text x="584" y="415">TEMA</text>
     <text x="76" y="478">LABADI</text>
     <text x="12" y="466">WEST COAST</text>
-    <text x="205" y="320">NIMA / MAMOBI</text>
+    <text x="184" y="290">NIMA / MAMOBI</text>
     <text x="525" y="483">NUNGUA / SAKUMONO</text>
   </g>
   <!-- Existing landmarks -->
@@ -135,9 +135,9 @@
 
   <!-- Three compact Osu subdistricts, following the Oxford Street / colonial township structure. -->
   <g id="osu-subdistrict-labels" class="area-extra">
-    <text x="353" y="438">WEST OF</text><text x="353" y="446">OXFORD ST</text>
-    <text x="383" y="438">OXFORD ST</text><text x="383" y="446">&amp; ENVIRONS</text>
-    <text x="416" y="438">OSU COLONIAL</text><text x="416" y="446">TOWNSHIP</text>
+    <text x="361" y="426">WEST OF</text><text x="361" y="433">OXFORD ST</text>
+    <text x="386" y="426">OXFORD ST</text><text x="386" y="433">&amp; ENVIRONS</text>
+    <text x="411" y="426">OSU</text><text x="411" y="433">COLONIAL</text>
   </g>
   <!-- Direct landmark labels: all names are printed beside their corresponding map pins. -->
   <g id="landmark-map-labels" class="landmark" style="font-size:5.7px">
@@ -161,7 +161,7 @@
     <text x="105" y="365">Korle Bu Teaching Hospital</text>
     <text x="249" y="410">Accra Arts Centre</text>
     <text x="319" y="411">Independence / Black Star Square</text>
-    <text x="401" y="412">Osu Castle</text>
+    <text x="400" y="412">Osu Castle</text>
     <text x="147" y="477">Jamestown Lighthouse</text>
     <text x="73" y="490">Labadi Beach</text>
     <text x="420" y="448">Artists Alliance Gallery</text>
