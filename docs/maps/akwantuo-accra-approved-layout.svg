@@ -36,6 +36,8 @@
     </style>
   </defs>
   <rect width="850" height="603" fill="#f7f6ef"/>
+  <!-- Modest 4.5% footprint expansion for spacing; district order and labels remain unchanged. -->
+  <g id="map-footprint-expanded" transform="translate(-14.535 -12.6) scale(1.045)">
   <!-- Coastline and sea -->
   <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
   <!-- Existing mapped area footprints; subtly opened up while preserving their order -->
@@ -159,6 +161,7 @@
     <path class="pier" d="M555 400 L552 407 M574 408 L571 415"/>
     <circle class="flyover-num" cx="555" cy="378" r="9"/>
     <text class="flyover-number" x="555" y="378">3</text>
+  </g>
   </g>
   <!-- North arrow -->
   <g transform="translate(23 18)">
