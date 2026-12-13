@@ -30,6 +30,9 @@
       .landmark-sub { font:6.8px Arial,sans-serif; fill:#65746b; }
       .number-dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.1; }
       .number-text { font:700 6.2px Arial,sans-serif; fill:#fff; text-anchor:middle; dominant-baseline:middle; }
+      .stream-boundary { fill:none; stroke:#647b8a; stroke-width:1.5; stroke-dasharray:5 4; opacity:.8; }
+      .stream-tag { fill:#fffdf8; stroke:#647b8a; stroke-width:1; }
+      .stream-tag-text { font:700 6px Arial,sans-serif; fill:#385363; text-anchor:middle; dominant-baseline:middle; }
     </style>
   </defs>
   <rect width="850" height="603" fill="#f7f6ef"/>
@@ -90,7 +93,7 @@
     <circle class="dot" cx="244" cy="355" r="4.5"/><text class="landmark" x="200" y="369">Makola</text>
     <circle class="dot" cx="331" cy="355" r="4.5"/><text class="landmark" x="340" y="369">Osu Castle</text>
     <circle class="dot" cx="398" cy="423" r="4.5"/><text class="landmark" x="407" y="419">Labadi Beach</text>
-    <circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="520" y="391">Tema Port area</text>
+    <path d="M557 390 L605 400 L620 429 L591 441 L558 424 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M566 397 L602 405 M563 406 L599 414 M570 416 L590 423" stroke="#4e8991" stroke-width="1.2"/><circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="515" y="387">Tema Port terminals</text>
   </g>
   <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
        Locations are schematic placements for review, not surveyed coordinates. -->
@@ -113,6 +116,25 @@
     <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">16</text></g>
     <g><circle class="number-dot" cx="420" cy="187" r="6"/><text class="number-text" x="420" y="187">17</text></g>
     <g><circle class="number-dot" cx="292" cy="278" r="6"/><text class="number-text" x="292" y="278">18</text></g>
+  </g>
+  <!-- New requested landmarks: separate, labelled markers; positions remain schematic pending geographic calibration. -->
+  <g id="requested-landmarks">
+    <g><circle class="number-dot" cx="321" cy="242" r="6"/><text class="number-text" x="321" y="242">19</text></g>
+    <g><circle class="number-dot" cx="438" cy="202" r="6"/><text class="number-text" x="438" y="202">20</text></g>
+    <g><circle class="number-dot" cx="265" cy="316" r="6"/><text class="number-text" x="265" y="316">21</text></g>
+  </g>
+  <!-- Proposed streaming-zone boundaries: planning overlay only, not new districts or hard gameplay borders. -->
+  <g id="streaming-zones">
+    <path class="stream-boundary" d="M25 185 Q150 170 252 190 L270 270 Q190 290 110 300 L25 285 Z"/>
+    <path class="stream-boundary" d="M255 45 Q390 28 585 105 L580 210 Q455 220 380 180 L265 145 Z"/>
+    <path class="stream-boundary" d="M25 300 Q135 285 225 315 L285 435 Q190 455 35 470 Z"/>
+    <path class="stream-boundary" d="M235 190 Q390 170 505 245 L535 390 Q430 420 300 405 L225 315 Z"/>
+    <path class="stream-boundary" d="M390 390 Q485 360 625 380 L635 470 Q520 500 410 480 Z"/>
+    <g><rect class="stream-tag" x="65" y="178" width="22" height="12" rx="3"/><text class="stream-tag-text" x="76" y="184">Z1</text></g>
+    <g><rect class="stream-tag" x="510" y="112" width="22" height="12" rx="3"/><text class="stream-tag-text" x="521" y="118">Z2</text></g>
+    <g><rect class="stream-tag" x="62" y="435" width="22" height="12" rx="3"/><text class="stream-tag-text" x="73" y="441">Z3</text></g>
+    <g><rect class="stream-tag" x="360" y="389" width="22" height="12" rx="3"/><text class="stream-tag-text" x="371" y="395">Z4</text></g>
+    <g><rect class="stream-tag" x="590" y="450" width="22" height="12" rx="3"/><text class="stream-tag-text" x="601" y="456">Z5</text></g>
   </g>
   <!-- Proposed grade-separated crossings: design overlay only; existing road geometry is retained. -->
   <g id="proposed-overpasses">
@@ -145,15 +167,16 @@
   </g>
   <!-- Legend -->
   <g transform="translate(441 8)">
-    <rect x="0" y="0" width="188" height="62" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
+    <rect x="0" y="0" width="188" height="74" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
     <path d="M12 25 H37" class="primary"/><text class="legend" x="45" y="28">Primary roads</text>
     <path d="M12 40 H37" class="local"/><text class="legend" x="45" y="43">Local connections</text>
     <circle class="dot" cx="24" cy="54" r="3.5"/><text class="legend" x="45" y="57">Landmark</text>
     <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
+    <path d="M108 43 H133" class="stream-boundary"/><text class="legend" x="140" y="46">Streaming zone</text>
   </g>
   <!-- Landmark index panel: selected high-recognition public places and facilities. -->
   <g transform="translate(654 84)">
-    <rect x="0" y="0" width="188" height="405" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
+    <rect x="0" y="0" width="188" height="462" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
     <text class="landmark-heading" x="12" y="20">LANDMARKS &amp; PUBLIC PLACES</text>
     <text class="landmark-sub" x="12" y="32">Selected named sites • schematic placement</text>
     <g class="landmark-index">
@@ -175,10 +198,13 @@
       <text x="12" y="323">16 Accra Zoo</text>
       <text x="12" y="341">17 Accra Mall</text>
       <text x="12" y="359">18 37 Military Hospital</text>
+      <text x="12" y="377">19 Villaggio Vista</text>
+      <text x="12" y="395">20 The Signature</text>
+      <text x="12" y="413">21 Flagstaff House / Jubilee House</text>
+      <text x="12" y="431">22 Tema Port terminals &amp; harbour</text>
     </g>
-    <path d="M12 374 H176" stroke="#dedbd0"/>
-    <text class="landmark-sub" x="12" y="388">Plus the six original reference landmarks</text>
-    <text class="landmark-sub" x="12" y="398">shown with red landmark dots on the map.</text>
+    <path d="M12 442 H176" stroke="#dedbd0"/>
+    <text class="landmark-sub" x="12" y="454">Plus original reference landmarks.</text>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
