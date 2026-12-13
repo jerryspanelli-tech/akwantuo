@@ -7,7 +7,7 @@
 
 ## Scope of this first build
 - Redraw the reference as editable SVG paths, labels, road strokes and landmark markers.
-- Give the existing area footprints and connecting corridors only a very modest amount of breathing room to reduce crowding.
+- Apply a centered 12.5% footprint expansion to open district spacing while keeping the same overall arrangement and coastline.
 - Keep the same named areas and landmarks visible in the reference. Do not add cities, districts, neighbourhoods or named destinations.
 - Preserve the broad north/south/east/west arrangement and coastline.
 
@@ -26,7 +26,7 @@
 
 ## Expanded landmark and area pass (draft)
 - The SVG now carries the full reviewed area-name inventory from the user's prior map review, including Weija/Gbawe/Mallam, Abelemkpe/Abeka, North Kaneshie, New Town/Kanda, Adabraka/Ridge, Tudu/Makola, Airport Residential/Dzorwulu, Cantonments/Labone, La, Teshie, Ashaiman and the other approved areas.
-- The map now includes a numbered landmark index for selected public places and facilities: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall and 37 Military Hospital.
+- The map includes a numbered landmark key with all 22 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
 - The six original reference landmarks remain represented: University of Ghana, Kotoka Airport, Makola, Osu Castle, Labadi Beach and Tema Port area.
 - The expanded area labels and numbered landmark dots are schematic planning annotations. Their precise coordinates, current public access, facility status and game-world footprint must be checked before production placement. Do not interpret their positions as surveyed.
 - Landmark research references: Visit Ghana's Greater Accra guide (https://visitghana.com/greater-accra/), Accra Metropolitan Assembly (https://www.ama.gov.gh/), Ghana Museums and Monuments Board (https://gmmb.gov.gh/the-national-museum-accra-1957/), and Ghana Health Service Greater Accra regional overview (https://ghs.gov.gh/regions/greater-accra-region).
