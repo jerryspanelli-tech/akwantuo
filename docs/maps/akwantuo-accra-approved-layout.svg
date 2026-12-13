@@ -57,7 +57,7 @@
     <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z"/>
     <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z"/>
     <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z"/>
-    <path id="district-west-coast" class="north" d="M19 420 L65 455 L48 497 L0 485 L0 460 Z"/>
+    <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z"/>
     <path id="district-nima-mamobi" class="north" d="M175 270 L285 270 L315 330 L285 370 L175 370 L145 330 Z"/>
     <path id="district-nungua-sakumono" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z"/>
   </g>
@@ -91,7 +91,7 @@
     <text x="509" y="345">SPINTEX</text>
     <text x="584" y="415">TEMA</text>
     <text x="76" y="478">LABADI</text>
-    <text x="66" y="466">WEST COAST</text>
+    <text x="12" y="466">WEST COAST</text>
     <text x="205" y="320">NIMA / MAMOBI</text>
     <text x="525" y="483">NUNGUA / SAKUMONO</text>
   </g>
