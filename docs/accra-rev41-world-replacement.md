@@ -63,3 +63,12 @@ Never remove the active old map before the revision-41 asset is stably available
 - Verification completed locally: the GLB responds successfully, parses as glTF 2.0, contains at most 150 meshes and 100 materials, and the PlayCanvas preview reports `MAP LOADED`. Game TypeScript typecheck passes.
 - Preview inspection shows the scene is a broad schematic city layout with substantial open ground and sparse 3D clusters at the current full-map camera scale. This must be evaluated against the intended playable-world quality before cutover.
 - The active PlayCanvas game still uses the old map. No map cutover or deletion has occurred. Coordinate alignment remains unresolved: Revision 41 spans approximately 2,825 × 2,171 metres, while the old game world uses 21,000 × 13,500 units. Spawn, road graph, traffic, pedestrian routes, collisions, missions and minimap must be reconciled before replacing the old map.
+
+## Revision 41 navigation extraction — 2026-12-13
+
+- Extracted 60 sampled road centreline paths (772 points) from the Blender collections `03_ROADS`, `14_REGIONAL_ROAD_NETWORK`, `15_DISTRICT_ACCESS_NETWORK`, `21_ROAD_NETWORK_CONNECTORS` and `24_LANDMARK_ACCESS_ROADS`.
+- Coordinates are converted from Blender XY ground-plane coordinates to centered PlayCanvas X/Z coordinates using the measured Revision 41 bounds.
+- Added ten district anchors derived from the actual building clusters and four signalized crossing anchors (Dzorwulu/Airport Link, Nima Commercial Loop, Osu Commercial Loop and East Legon West–East Spine).
+- Added `apps/game/src/world/accraRevision41Layout.ts` with the extracted road paths, widths, district anchors, map bounds and crossing locations.
+- Expanded `npm run test:accra-revision41`: five checks now pass, including unique road IDs, valid path lengths and widths, all points/anchors inside map bounds, and every signalized crossing within 8 metres of an extracted road centreline.
+- The new road data is not yet wired into traffic, pedestrian, collision, mission or minimap systems. The old map remains active until those systems are migrated and verified.
