@@ -2,9 +2,7 @@ import { AppBase } from "playcanvas";
 import { ACCRA_REVISION_41_WORLD_BLOCKERS } from "../world/accraRevision41Blockers";
 import type { GreaterAccraWorld, WorldBlocker } from "./world";
 import { loadAccraRevision41Map } from "./accraRevision41Asset";
-
-export const ACCRA_REVISION_41_PLAYER_SPAWN = { x: -300, z: 665 } as const;
-export const ACCRA_REVISION_41_TAXI_SPAWN = { x: -275, z: 640 } as const;
+import { ACCRA_REVISION_41_PLAYER_SPAWN, ACCRA_REVISION_41_TAXI_SPAWN } from "./accraRevision41Config";
 
 /** Builds the separate Revision 41 world without creating any legacy map geometry. */
 export async function createAccraRevision41World(app: AppBase): Promise<GreaterAccraWorld> {
