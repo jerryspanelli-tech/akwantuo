@@ -37,3 +37,13 @@
 - Accra Central is intentionally roomier than Osu to make its cluster of civic and historic sites legible; Osu has a tighter footprint, and Labadi is separated as its own coastal district.
 - All 15 original district/area labels remain; no new city or named district has been introduced. The road network and landmark inventory remain in place.
 - This revision remains an illustrative SVG draft on the review branch. It has not changed the playable game world, GIS data, or game coordinates.
+
+
+## Geographic correction pass (review draft)
+- Rebalanced the 15 named area footprints into a clearer north/inland-to-south/coast arrangement while retaining the existing approved area list and centered 12.5% expansion.
+- Moved Nima/Mamobi inland, north of Accra Central; expanded the Accra Central footprint around its historic/civic landmark cluster; reduced Osu's footprint; and separated Labadi as a distinct coastal area.
+- Moved the Labadi Beach marker to the southern shoreline and Jamestown Lighthouse to the western shoreline. Shifted the Tema Port graphic to the eastern coastal/harbour edge.
+- Reworked the principal east-west, north-south and coastal road strokes to better connect the western, central, Airport City/East Legon, Labadi/Nungua and Tema areas.
+- Kept the 22-item landmark index, all 15 area labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
+- Geographic cross-check references: Ghana Statistical Service Greater Accra map (https://census2020.statsghana.gov.gh/gssmain/fileUpload/pressrelease/2021%20PHC%20Media%20Kit%20May.pdf), Local Government Service Greater Accra MMDA listing (https://lgs.gov.gh/greater-accra/), and Ministry of Food and Agriculture Greater Accra regional profile (https://mofa.gov.gh/site/directorates/48-regional-directorates/greater-accra-region).
+- This remains a schematic map review draft, not an official boundary map, surveyed GIS layer, navigable road graph or approved PlayCanvas world geometry. No playable game files were changed and nothing was merged or deployed.
