@@ -72,3 +72,16 @@ Never remove the active old map before the revision-41 asset is stably available
 - Added `apps/game/src/world/accraRevision41Layout.ts` with the extracted road paths, widths, district anchors, map bounds and crossing locations.
 - Expanded `npm run test:accra-revision41`: five checks now pass, including unique road IDs, valid path lengths and widths, all points/anchors inside map bounds, and every signalized crossing within 8 metres of an extracted road centreline.
 - The new road data is not yet wired into traffic, pedestrian, collision, mission or minimap systems. The old map remains active until those systems are migrated and verified.
+
+
+## Runtime cutover wiring audit — 2026-12-13
+
+A fresh source inspection confirms the migration is still a preparation branch, not an active map replacement:
+
+- `apps/game/src/playcanvas/accraRevision41Asset.ts` exists and defines a PlayCanvas container loader for the optimized GLB.
+- `apps/game/src/playcanvas/accraRevision41Config.ts` exists and defines the stable CloudFront asset URL, measured GLB bounds, centering offset and initial spawn coordinates.
+- `apps/game/src/world/accraRevision41Layout.ts` exists and contains the extracted Revision 41 road paths, district anchors and signalized crossings.
+- **The active boot path has not been switched:** `apps/game/src/playcanvas/main.ts` still imports `createGreaterAccraWorld` from `./world` and calls `createGreaterAccraWorld(app)`. It does not import or call `loadAccraRevision41Map`, and does not yet use the Revision 41 road layout.
+- Therefore the current playable game still creates the legacy procedural map. The loader/config/layout files are preparatory only; they do not prove the replacement map is visible in the live game.
+
+Next implementation gate: wire Revision 41 into a separate test boot path first, verify the model's rendered orientation, elevation, scale and actual road alignment, then connect gameplay systems. Keep the existing production boot path untouched until the new path passes desktop and iPhone checks. Only then perform the already-approved full map cutover and remove old map generation.
