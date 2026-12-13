@@ -97,11 +97,11 @@
   </g>
   <!-- Existing landmarks -->
   <g>
-    <circle class="dot" cx="348" cy="115" r="4.5"/><text class="landmark" x="353" y="105">University of Ghana</text>
-    <circle class="dot" cx="300" cy="261" r="5"/><text class="landmark" x="307" y="253">Kotoka Airport</text>
-    <circle class="dot" cx="244" cy="355" r="4.5"/><text class="landmark" x="200" y="369">Makola</text>
-    <circle class="dot" cx="400" cy="420" r="4.5"/>
-    <circle class="dot" cx="105" cy="493" r="4.5"/>
+    <circle class="number-dot" cx="348" cy="115" r="6"/><text class="number-text" x="348" y="115">23</text>
+    <circle class="number-dot" cx="300" cy="261" r="6"/><text class="number-text" x="300" y="261">24</text>
+    <circle class="number-dot" cx="244" cy="355" r="6"/><text class="number-text" x="244" y="355">25</text>
+    <circle class="number-dot" cx="400" cy="420" r="6"/><text class="number-text" x="400" y="420">26</text>
+    <circle class="number-dot" cx="105" cy="493" r="6"/><text class="number-text" x="105" y="493">27</text>
     <path d="M585 440 L635 445 L646 478 L605 490 L580 470 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M592 448 L628 455 M588 458 L633 466 M597 471 L620 478" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="612" cy="463" r="6"/><text class="number-text" x="612" y="463">22</text>
   </g>
   <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
@@ -139,36 +139,7 @@
     <text x="388" y="414">OXFORD ST</text><text x="388" y="422">&amp; ENVIRONS</text>
     <text x="419" y="425">OSU</text><text x="419" y="433">COLONIAL</text>
   </g>
-  <!-- Direct landmark labels: all names are printed beside their corresponding map pins. -->
-  <g id="landmark-map-labels" class="landmark" style="font-size:5.7px">
-    <text x="74" y="96">Achimota Forest</text>
-    <text x="135" y="128">Accra Zoo</text>
-    <text x="352" y="107">University of Ghana</text>
-    <text x="372" y="122">Legon Botanical Gardens</text>
-    <text x="420" y="177">Accra Mall</text>
-    <text x="442" y="194">The Signature</text>
-    <text x="255" y="236">Villaggio Vista</text>
-    <text x="304" y="250">Kotoka Airport</text>
-    <text x="435" y="262">Nubuke Foundation</text>
-    <text x="215" y="275">37 Military Hospital</text>
-    <text x="165" y="284">Greater Accra Regional Hospital</text>
-    <text x="239" y="305">Flagstaff House / Jubilee House</text>
-    <text x="174" y="337">National Museum of Ghana</text>
-    <text x="249" y="347">Makola Market</text>
-    <text x="235" y="365">Kwame Nkrumah Memorial Park</text>
-    <text x="283" y="373">National Theatre</text>
-    <text x="188" y="393">Ussher Fort</text>
-    <text x="105" y="365">Korle Bu Teaching Hospital</text>
-    <text x="249" y="410">Accra Arts Centre</text>
-    <text x="319" y="411">Independence / Black Star Square</text>
-    <text x="400" y="412">Osu Castle</text>
-    <text x="147" y="477">Jamestown Lighthouse</text>
-    <text x="73" y="490">Labadi Beach</text>
-    <text x="420" y="448">Artists Alliance Gallery</text>
-    <text x="490" y="458">Kane Kwei Carpentry Workshop</text>
-    <text x="535" y="471">Sakumono Ramsar Site</text>
-    <text x="585" y="435">Tema Port terminals &amp; harbour</text>
-  </g>
+  <!-- Full landmark names are kept in the numbered key to prevent label collisions on the map. -->
   <!-- Named road corridors to clarify the district connections. -->
   <g class="small" style="font-size:5.8px; font-weight:700; fill:#875e31">
     <text x="180" y="247" transform="rotate(2 180 247)">RING ROAD CORRIDOR</text>
@@ -229,38 +200,43 @@
     <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
     <path d="M108 43 H133" class="stream-boundary"/><text class="legend" x="140" y="46">Streaming zone</text>
   </g>
-  <!-- Landmark index panel: selected high-recognition public places and facilities. -->
-  <g transform="translate(684 84)">
-    <rect x="0" y="0" width="158" height="462" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
-    <text class="landmark-heading" x="8" y="20">MAP LANDMARK KEY</text>
-    <text class="landmark-sub" x="8" y="32">Numbered pins match these names</text>
+  <!-- Landmark index panel: all 27 named locations, with matching numbered pins. -->
+  <g transform="translate(684 70)">
+    <rect x="0" y="0" width="158" height="466" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text class="landmark-heading" x="8" y="20">LANDMARK KEY</text>
+    <text class="landmark-sub" x="8" y="32">Match each number to its map pin</text>
     <g class="landmark-index" style="font-size:6px">
-      <text x="12" y="53">1  Achimota Forest</text>
-      <text x="12" y="71">2  Legon Botanical Gardens</text>
-      <text x="12" y="89">3  National Museum of Ghana</text>
-      <text x="12" y="107">4  Kwame Nkrumah Memorial Park</text>
-      <text x="12" y="125">5  National Theatre</text>
-      <text x="12" y="143">6  Independence / Black Star Square</text>
-      <text x="12" y="161">7  Accra Arts Centre</text>
-      <text x="12" y="179">8  Jamestown Lighthouse</text>
-      <text x="12" y="197">9  Ussher Fort</text>
-      <text x="12" y="215">10 Greater Accra Regional Hospital</text>
-      <text x="12" y="233">11 Korle Bu Teaching Hospital</text>
-      <text x="12" y="251">12 Nubuke Foundation</text>
-      <text x="12" y="269">13 Artists Alliance Gallery</text>
-      <text x="12" y="287">14 Kane Kwei Carpentry Workshop</text>
-      <text x="12" y="305">15 Sakumono Ramsar Site</text>
-      <text x="12" y="323">16 Accra Zoo</text>
-      <text x="12" y="341">17 Accra Mall</text>
-      <text x="12" y="359">18 37 Military Hospital</text>
-      <text x="12" y="377">19 Villaggio Vista</text>
-      <text x="12" y="395">20 The Signature</text>
-      <text x="12" y="413">21 Flagstaff House / Jubilee House</text>
-      <text x="12" y="431">22 Tema Port terminals &amp; harbour</text>
+      <text x="12" y="52">1  Achimota Forest</text>
+      <text x="12" y="66.1">2  Legon Botanical Gardens</text>
+      <text x="12" y="80.2">3  National Museum of Ghana</text>
+      <text x="12" y="94.3">4  Kwame Nkrumah Memorial Park</text>
+      <text x="12" y="108.4">5  National Theatre</text>
+      <text x="12" y="122.5">6  Independence / Black Star Square</text>
+      <text x="12" y="136.6">7  Accra Arts Centre</text>
+      <text x="12" y="150.7">8  Jamestown Lighthouse</text>
+      <text x="12" y="164.8">9  Ussher Fort</text>
+      <text x="12" y="178.89999999999998">10 Greater Accra Regional Hospital</text>
+      <text x="12" y="193">11 Korle Bu Teaching Hospital</text>
+      <text x="12" y="207.1">12 Nubuke Foundation</text>
+      <text x="12" y="221.2">13 Artists Alliance Gallery</text>
+      <text x="12" y="235.29999999999998">14 Kane Kwei Carpentry Workshop</text>
+      <text x="12" y="249.4">15 Sakumono Ramsar Site</text>
+      <text x="12" y="263.5">16 Accra Zoo</text>
+      <text x="12" y="277.6">17 Accra Mall</text>
+      <text x="12" y="291.7">18 37 Military Hospital</text>
+      <text x="12" y="305.79999999999995">19 Villaggio Vista</text>
+      <text x="12" y="319.9">20 The Signature</text>
+      <text x="12" y="334">21 Flagstaff House / Jubilee House</text>
+      <text x="12" y="348.09999999999997">22 Tema Port terminals &amp; harbour</text>
+      <text x="12" y="362.2">23 University of Ghana</text>
+      <text x="12" y="376.3">24 Kotoka International Airport</text>
+      <text x="12" y="390.4">25 Makola Market</text>
+      <text x="12" y="404.5">26 Osu Castle</text>
+      <text x="12" y="418.59999999999997">27 Labadi Beach</text>
     </g>
-    <path d="M12 442 H176" stroke="#dedbd0"/>
-    <text class="landmark-sub" x="8" y="454">Every named site is also labelled</text>
-    <text class="landmark-sub" x="8" y="461">beside its marker on the map.</text>
+    <path d="M12 437 H146" stroke="#dedbd0"/>
+    <text class="landmark-sub" x="8" y="450">All names listed once for clarity.</text>
+    <text class="landmark-sub" x="8" y="459">District names remain on the map.</text>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
