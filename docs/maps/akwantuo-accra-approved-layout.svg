@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1292" height="1206" viewBox="0 0 646 603" role="img" aria-labelledby="title desc">
+  <title id="title">AKWANTUO — approved Accra map layout build</title>
+  <desc id="desc">Editable vector redraw of the user's approved reference screenshot. Existing locations only, with very modest spatial breathing room to reduce crowding. Illustrative, not geographically calibrated.</desc>
+  <defs>
+    <style>
+      .land { stroke:#b8c6ad; stroke-width:1.5; stroke-linejoin:round; }
+      .north { fill:#dfe9d8; }
+      .south { fill:#efe6d2; }
+      .coast { fill:#b8e0e5; stroke:#5caeb7; stroke-width:1.5; }
+      .primary-under { fill:none; stroke:#fffdf7; stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
+      .primary { fill:none; stroke:#c58b48; stroke-width:4.2; stroke-linecap:round; stroke-linejoin:round; }
+      .local-under { fill:none; stroke:#fffdf7; stroke-width:5.5; stroke-linecap:round; stroke-linejoin:round; }
+      .local { fill:none; stroke:#c58b48; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+      .area { font:700 10.5px Arial, sans-serif; letter-spacing:.55px; fill:#34483e; }
+      .landmark { font: 8px Arial, sans-serif; fill:#9d574a; }
+      .dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.5; }
+      .legend { font:8px Arial,sans-serif; fill:#3d4b42; }
+      .small { font:7px Arial,sans-serif; fill:#42534a; }
+    </style>
+  </defs>
+  <rect width="646" height="603" fill="#f7f6ef"/>
+  <!-- Coastline and sea -->
+  <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
+  <!-- Existing mapped area footprints; subtly opened up while preserving their order -->
+  <g class="land">
+    <path class="north" d="M30 119 L53 65 L177 35 L253 68 L263 142 L211 193 L88 176 Z"/>
+    <path class="north" d="M253 68 L335 35 L441 47 L590 120 L557 197 L480 216 L378 173 L263 142 Z"/>
+    <path class="south" d="M30 119 L88 176 L211 193 L228 252 L173 328 L118 349 L19 355 L19 211 Z"/>
+    <path class="south" d="M211 193 L263 142 L378 173 L397 235 L331 298 L273 342 L228 252 Z"/>
+    <path class="south" d="M378 173 L480 216 L557 197 L596 286 L629 369 L612 449 L564 476 L511 425 L451 398 L434 352 L480 308 L397 235 Z"/>
+    <path class="south" d="M19 355 L118 349 L173 328 L228 342 L286 432 L181 417 L91 437 L48 475 L35 364 Z"/>
+    <path class="south" d="M173 328 L228 252 L273 342 L286 432 L181 417 L118 349 Z"/>
+    <path class="south" d="M273 342 L331 298 L397 235 L480 308 L434 352 L451 398 L412 433 L286 432 Z"/>
+    <path class="south" d="M480 308 L557 197 L596 286 L629 369 L612 449 L564 476 L451 398 L434 352 Z"/>
+    <path class="north" d="M35 364 L91 437 L181 417 L146 492 L48 475 Z"/>
+    <path class="north" d="M181 417 L286 432 L412 468 L511 425 L564 476 L588 488 L480 497 L412 468 L275 486 L146 492 Z"/>
+  </g>
+  <!-- Main road network -->
+  <g>
+    <path class="primary-under" d="M51 252 L138 244 L219 253 L300 261 L387 263 L478 307 L587 377"/>
+    <path class="primary" d="M51 252 L138 244 L219 253 L300 261 L387 263 L478 307 L587 377"/>
+    <path class="primary-under" d="M119 349 L139 244 L176 176 L252 120 L348 115 L440 149 L535 184"/>
+    <path class="primary" d="M119 349 L139 244 L176 176 L252 120 L348 115 L440 149 L535 184"/>
+    <path class="primary-under" d="M119 349 L181 417 L286 432 L412 468 L564 405 L478 307"/>
+    <path class="primary" d="M119 349 L181 417 L286 432 L412 468 L564 405 L478 307"/>
+    <path class="primary-under" d="M300 261 L273 342 L286 432"/>
+    <path class="primary" d="M300 261 L273 342 L286 432"/>
+  </g>
+  <!-- Local road connections -->
+  <g>
+    <path class="local-under" d="M138 244 L111 214 M219 253 L228 308 L273 342 M387 263 L440 223 L480 307 M387 263 L440 149 M397 235 L480 308 L451 398 M331 298 L383 329 L451 398 M286 432 L349 364 L383 329 M412 468 L480 452 L564 405"/>
+    <path class="local" d="M138 244 L111 214 M219 253 L228 308 L273 342 M387 263 L440 223 L480 307 M387 263 L440 149 M397 235 L480 308 L451 398 M331 298 L383 329 L451 398 M286 432 L349 364 L383 329 M412 468 L480 452 L564 405"/>
+  </g>
+  <!-- Existing labels only -->
+  <g class="area">
+    <text x="110" y="92">ACHIMOTA</text>
+    <text x="289" y="72">LEGON</text>
+    <text x="416" y="95">MADINA / ADENTA</text>
+    <text x="69" y="210">KANESHIE</text>
+    <text x="220" y="220">AIRPORT CITY</text>
+    <text x="427" y="252">EAST LEGON</text>
+    <text x="53" y="333">DANSOMAN</text>
+    <text x="191" y="376">ACCRA CENTRAL</text>
+    <text x="343" y="354">OSU</text>
+    <text x="509" y="345">SPINTEX</text>
+    <text x="563" y="427">TEMA</text>
+    <text x="377" y="436">LABADI</text>
+    <text x="66" y="466">WEST COAST</text>
+    <text x="166" y="480">NIMA / MAMOBI</text>
+    <text x="437" y="478">NUNGUA / SAKUMONO</text>
+  </g>
+  <!-- Existing landmarks -->
+  <g>
+    <circle class="dot" cx="348" cy="115" r="4.5"/><text class="landmark" x="353" y="105">University of Ghana</text>
+    <circle class="dot" cx="300" cy="261" r="5"/><text class="landmark" x="307" y="253">Kotoka Airport</text>
+    <circle class="dot" cx="244" cy="355" r="4.5"/><text class="landmark" x="200" y="369">Makola</text>
+    <circle class="dot" cx="331" cy="355" r="4.5"/><text class="landmark" x="340" y="369">Osu Castle</text>
+    <circle class="dot" cx="398" cy="423" r="4.5"/><text class="landmark" x="407" y="419">Labadi Beach</text>
+    <circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="520" y="391">Tema Port area</text>
+  </g>
+  <!-- North arrow -->
+  <g transform="translate(23 18)">
+    <path d="M0 27 L8 0 L13 27 L8 22 Z" fill="#3f594d"/>
+    <text class="small" x="6" y="38" text-anchor="middle" font-weight="bold">N</text>
+  </g>
+  <!-- Legend -->
+  <g transform="translate(441 8)">
+    <rect x="0" y="0" width="188" height="62" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
+    <path d="M12 25 H37" class="primary"/><text class="legend" x="45" y="28">Primary roads</text>
+    <path d="M12 40 H37" class="local"/><text class="legend" x="45" y="43">Local connections</text>
+    <circle class="dot" cx="24" cy="54" r="3.5"/><text class="legend" x="45" y="57">Landmark</text>
+  </g>
+  <!-- Illustrative scale retained as uncalibrated -->
+  <g transform="translate(30 526)">
+    <text class="small" x="0" y="0" font-weight="bold">ILLUSTRATIVE SCALE</text>
+    <path d="M0 13 H130 M0 9 V17 M130 9 V17" stroke="#53675d" stroke-width="1.3" fill="none"/>
+    <text class="small" x="0" y="27">0</text>
+    <text class="small" x="24" y="27">Not calibrated pending</text>
+  </g>
+</svg>
