@@ -95,7 +95,7 @@
     <circle class="dot" cx="244" cy="355" r="4.5"/><text class="landmark" x="200" y="369">Makola</text>
     <circle class="dot" cx="331" cy="355" r="4.5"/><text class="landmark" x="340" y="369">Osu Castle</text>
     <circle class="dot" cx="398" cy="423" r="4.5"/><text class="landmark" x="407" y="419">Labadi Beach</text>
-    <path d="M557 390 L605 400 L620 429 L591 441 L558 424 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M566 397 L602 405 M563 406 L599 414 M570 416 L590 423" stroke="#4e8991" stroke-width="1.2"/><circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="515" y="387">Tema Port terminals</text>
+    <path d="M557 390 L605 400 L620 429 L591 441 L558 424 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M566 397 L602 405 M563 406 L599 414 M570 416 L590 423" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="578" cy="402" r="6"/><text class="number-text" x="578" y="402">22</text><text class="landmark" x="515" y="387">Tema Port terminals</text>
   </g>
   <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
        Locations are schematic placements for review, not surveyed coordinates. -->
