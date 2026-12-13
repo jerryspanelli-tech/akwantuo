@@ -56,3 +56,11 @@
 - Added schematic road-corridor labels to clarify the primary connections. Road names and alignments remain illustrative and require geographic verification before routing or PlayCanvas implementation.
 - No additional cities or destinations were added. The 12.5% expansion and approved overall Greater Accra map scope remain unchanged.
 - This is still a documentation-only draft on the review branch. It has not changed the playable world, GIS data, or PlayCanvas game coordinates; it has not been merged or deployed.
+
+
+## District proportion and separation correction (review draft)
+- Reduced the overall Osu footprint substantially and kept its three named subareas compact within the southeastern urban zone; it is now intentionally much smaller than Accra Central.
+- Moved the Nima/Mamobi footprint north and reduced its depth. A visible separation is now left between Nima/Mamobi and Accra Central rather than allowing their illustrative polygons to overlap.
+- Kept Accra Central as the larger central civic/historic core, with the dense landmark cluster accommodated inside it.
+- This is a schematic spacing correction, not a surveyed boundary adjustment. The neighborhood relationship is supported by published Accra neighborhood mapping, which places Nima north of Asylum Down/central areas and Osu in the southern coastal part of the city. See the peer-reviewed Accra neighborhood maps and research: https://pmc.ncbi.nlm.nih.gov/articles/PMC7615188/ and https://link.springer.com/content/pdf/10.1007/s12132-019-09364-6.pdf.
+- No playable game code or world coordinates were changed; the draft remains unmerged and undeployed.
