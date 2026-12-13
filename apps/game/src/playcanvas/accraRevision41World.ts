@@ -3,6 +3,9 @@ import { ACCRA_REVISION_41_WORLD_BLOCKERS } from "../world/accraRevision41Blocke
 import type { GreaterAccraWorld, WorldBlocker } from "./world";
 import { loadAccraRevision41Map } from "./accraRevision41Asset";
 
+export const ACCRA_REVISION_41_PLAYER_SPAWN = { x: -300, z: 665 } as const;
+export const ACCRA_REVISION_41_TAXI_SPAWN = { x: -275, z: 640 } as const;
+
 /** Builds the separate Revision 41 world without creating any legacy map geometry. */
 export async function createAccraRevision41World(app: AppBase): Promise<GreaterAccraWorld> {
   await loadAccraRevision41Map(app, { castShadows: false });
@@ -14,8 +17,8 @@ export async function createAccraRevision41World(app: AppBase): Promise<GreaterA
   return {
     blockers,
     // Osu access road: the player and taxi begin on separate, clear road-side positions.
-    spawn: { x: -300, z: 665 },
-    taxiSpawn: { x: -275, z: 640 },
+    spawn: { ...ACCRA_REVISION_41_PLAYER_SPAWN },
+    taxiSpawn: { ...ACCRA_REVISION_41_TAXI_SPAWN },
     interactables: [],
     districtVisuals: [],
     heroArchitecture: []
