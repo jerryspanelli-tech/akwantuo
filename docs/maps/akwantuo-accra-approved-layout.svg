@@ -17,6 +17,13 @@
       .dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.5; }
       .legend { font:8px Arial,sans-serif; fill:#3d4b42; }
       .small { font:7px Arial,sans-serif; fill:#42534a; }
+      .flyover-under { fill:none; stroke:#fffdf7; stroke-width:13; stroke-linecap:round; }
+      .flyover-deck { fill:none; stroke:#315f70; stroke-width:7; stroke-linecap:round; }
+      .flyover-edge { fill:none; stroke:#d7edf0; stroke-width:1.1; stroke-linecap:round; }
+      .pier { stroke:#315f70; stroke-width:2.2; stroke-linecap:round; }
+      .flyover-num { fill:#fffdf8; stroke:#315f70; stroke-width:2; }
+      .flyover-number { font:700 8px Arial,sans-serif; fill:#244b5a; text-anchor:middle; dominant-baseline:middle; }
+      .flyover-label { font:700 7.2px Arial,sans-serif; fill:#244b5a; }
     </style>
   </defs>
   <rect width="646" height="603" fill="#f7f6ef"/>
@@ -79,6 +86,30 @@
     <circle class="dot" cx="398" cy="423" r="4.5"/><text class="landmark" x="407" y="419">Labadi Beach</text>
     <circle class="dot" cx="578" cy="402" r="4.5"/><text class="landmark" x="520" y="391">Tema Port area</text>
   </g>
+  <!-- Proposed grade-separated crossings: design overlay only; existing road geometry is retained. -->
+  <g id="proposed-overpasses">
+    <!-- 1: Kotoka Airport central junction; east-west arterial elevated over the north-south route. -->
+    <path class="flyover-under" d="M276 261 L324 261"/>
+    <path class="flyover-deck" d="M276 261 L324 261"/>
+    <path class="flyover-edge" d="M279 258 L321 258"/>
+    <path class="pier" d="M286 264 L286 271 M314 264 L314 271"/>
+    <circle class="flyover-num" cx="300" cy="241" r="9"/>
+    <text class="flyover-number" x="300" y="241">1</text>
+    <!-- 2: East Legon / Spintex road junction; elevated east-west connector. -->
+    <path class="flyover-under" d="M456 294 L503 319"/>
+    <path class="flyover-deck" d="M456 294 L503 319"/>
+    <path class="flyover-edge" d="M459 291 L500 313"/>
+    <path class="pier" d="M468 300 L465 307 M491 312 L488 319"/>
+    <circle class="flyover-num" cx="481" cy="280" r="9"/>
+    <text class="flyover-number" x="481" y="280">2</text>
+    <!-- 3: Tema approach junction; elevated arterial through the existing motorway connection. -->
+    <path class="flyover-under" d="M544 396 L583 412"/>
+    <path class="flyover-deck" d="M544 396 L583 412"/>
+    <path class="flyover-edge" d="M547 393 L580 406"/>
+    <path class="pier" d="M555 400 L552 407 M574 408 L571 415"/>
+    <circle class="flyover-num" cx="555" cy="378" r="9"/>
+    <text class="flyover-number" x="555" y="378">3</text>
+  </g>
   <!-- North arrow -->
   <g transform="translate(23 18)">
     <path d="M0 27 L8 0 L13 27 L8 22 Z" fill="#3f594d"/>
@@ -90,6 +121,7 @@
     <path d="M12 25 H37" class="primary"/><text class="legend" x="45" y="28">Primary roads</text>
     <path d="M12 40 H37" class="local"/><text class="legend" x="45" y="43">Local connections</text>
     <circle class="dot" cx="24" cy="54" r="3.5"/><text class="legend" x="45" y="57">Landmark</text>
+    <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
   </g>
   <!-- Illustrative scale retained as uncalibrated -->
   <g transform="translate(30 526)">
