@@ -53,3 +53,13 @@ Coordinate-dependent modules found during audit include:
 ## Safety invariant
 
 Never remove the active old map before the revision-41 asset is stably available in the app and the replacement has passed the runtime smoke tests. Never edit the protected `AKWANTUO — Master Open World` studio project.
+
+## Asset recovery and preview harness — 2026-12-13
+
+- Recovered the exact Revision 41 GLB from the separate studio project; original size: 16,069,108 bytes.
+- Created a lossless-detail optimization pass (no geometry simplification): 1,716 meshes / 115 materials became 128 meshes / 78 materials. Meshopt-compressed GLB size: 1,920,152 bytes. No image textures are embedded.
+- Stored the optimized GLB in the existing separate map project's asset folder. The game loader references its durable CloudFront asset URL; the original export remains preserved separately.
+- Added `accraRevision41Asset.ts` and `accraRevision41Config.ts`, a standalone PlayCanvas preview page at `/accra-revision41-preview.html`, and a regression test command `npm run test:accra-revision41`.
+- Verification completed locally: the GLB responds successfully, parses as glTF 2.0, contains at most 150 meshes and 100 materials, and the PlayCanvas preview reports `MAP LOADED`. Game TypeScript typecheck passes.
+- Preview inspection shows the scene is a broad schematic city layout with substantial open ground and sparse 3D clusters at the current full-map camera scale. This must be evaluated against the intended playable-world quality before cutover.
+- The active PlayCanvas game still uses the old map. No map cutover or deletion has occurred. Coordinate alignment remains unresolved: Revision 41 spans approximately 2,825 × 2,171 metres, while the old game world uses 21,000 × 13,500 units. Spawn, road graph, traffic, pedestrian routes, collisions, missions and minimap must be reconciled before replacing the old map.
