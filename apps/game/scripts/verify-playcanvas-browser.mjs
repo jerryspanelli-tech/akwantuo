@@ -646,7 +646,7 @@ try {
     const savedWorld=await page.evaluate(()=>window.__akwantuoTestHooks?.saveWorldNow()??null);
     if(!savedWorld||savedWorld.schema_version!==1)throw new Error(target.name+": local world save snapshot missing.");
     intentionalReload = true;
-    await page.reload({waitUntil:"domcontentloaded",timeout:30000});
+    await page.reload({waitUntil:"commit",timeout:30000});
     await page.waitForFunction(()=>document.documentElement.dataset.akwantuoPlayCanvasReady==="true",{timeout:60000});
     // Let canceled lazy imports from the old document settle before checking
     // same-origin failures; the reload is intentional and persistence is verified below.
