@@ -92,3 +92,28 @@ The 17 mapped area polygons remain neighbourhood/zone footprints. Their `data-di
 - Preserve the user's approved reference screenshot as the baseline. No boundary, neighbourhood reassignment, landmark relocation, road redesign or playable-world integration is authorized merely by approving district names.
 - First prepare and review the five-district master layout. Only after explicit user approval should its calibrated geometry be translated into PlayCanvas world coordinates.
 - This remains a map/design planning task. It does not change the playable world, GIS routing data, or game coordinates and is not merged or deployed.
+
+
+## Five-district territory feasibility audit (planning pass)
+This pass checks whether the approved neighbourhood membership can be drawn as five believable parent territories without moving any existing area or landmark. It is a design audit, not permission to alter the approved map.
+
+| Parent district | Approved neighbourhood areas | Territory planning focus | Continuity assessment |
+|---|---|---|---|
+| Westhaven District | West Coast, Dansoman, Kaneshie | Western urban neighbourhoods, local-road links and clear transition space toward the central city. | The three schematic footprints appear to connect or touch; verify the boundary at larger scale before final tracing. |
+| Northridge District | Achimota, Legon, Madina/Adenta, Nima/Mamobi | Broad inland district with distinct neighbourhood centres and open/green buffers; avoid treating every named area as continuously built-up. | Nima/Mamobi is spatially detached from the northern footprints in the current drawing. A single continuous parent outline cannot be assumed. |
+| Crown City District | Accra Central, Osu West of Oxford Street, Osu Oxford Street & environs, Osu Colonial Township | Dense central civic/commercial core, with Accra Central remaining larger than the combined Osu footprint and enough room for landmark clusters. | The central and Osu footprints are adjacent in the schematic; check for clean shared edges and no accidental overlaps. |
+| Golden Heights District | Airport City, East Legon | Premium mixed-use/business and residential neighbourhoods, with legible road connections and room for larger building plots. | The two footprints appear adjacent; verify their join without compressing either neighbourhood. |
+| Azure Coast District | Labadi, Spintex, Nungua/Sakumono, Tema | Coastal district identity with separate beach/coastal, urban and port-side zones; preserve breathing room and long east-west travel transitions. | Labadi is intentionally on the western coast and is far from the eastern Spintex/Nungua/Tema cluster. The approved grouping is therefore geographically discontinuous on this schematic. |
+
+### Non-negotiable spatial findings
+- Do not draw a long, thin parent-district boundary corridor across unrelated neighbourhoods just to make Azure Coast look like one continuous polygon. Preserve Labadi's approved western-coast placement and its separation from Nungua.
+- Do not pull Nima/Mamobi toward Achimota, Legon or Madina/Adenta merely to make Northridge one continuous polygon. Preserve its separation from Accra Central.
+- Treat the five names as parent game-district identities with multiple neighbourhood zones where needed. A parent identity can contain separated sub-zones; the map must show that honestly rather than imply false land continuity.
+- Do not change the five approved memberships, move landmarks, add destinations, redraw roads or adjust the 12.5% map expansion in this pass.
+- The current SVG uses illustrative polygons and has not yet had a rendered, coordinate-by-coordinate boundary QA. These continuity observations are based on the existing footprint geometry and must be rechecked visually before any master-layout approval.
+
+### Next layout sequence
+1. Keep the existing 17 neighbourhood footprints fixed and create a clean visual hierarchy for the five parent-district identities.
+2. Show detached neighbourhood zones as separate pieces carrying the same parent-district identity, with a clear legend convention; do not connect them with invented territory.
+3. Check shared edges, gaps, overlaps, landmark containment, labels and road access at full map scale.
+4. Present the complete master SVG for review. No PlayCanvas coordinates, playable-world integration, merge or deployment until the user explicitly approves the master.
