@@ -25,8 +25,15 @@
 
 
 ## Expanded landmark and area pass (draft)
-- The SVG now carries the full reviewed area-name inventory from the user's prior map review, including Weija/Gbawe/Mallam, Abelemkpe/Abeka, North Kaneshie, New Town/Kanda, Adabraka/Ridge, Tudu/Makola, Airport Residential/Dzorwulu, Cantonments/Labone, La, Teshie, Ashaiman and the other approved areas.
+- The SVG now has 15 individually named, editable illustrative district footprints: Achimota, Legon, Madina/Adenta, Kaneshie, Airport City, East Legon, Dansoman, Accra Central, Osu, Spintex, Tema, Labadi, West Coast, Nima/Mamobi and Nungua/Sakumono.
 - The map includes a numbered landmark key with all 22 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
 - The six original reference landmarks remain represented: University of Ghana, Kotoka Airport, Makola, Osu Castle, Labadi Beach and Tema Port area.
-- The expanded area labels and numbered landmark dots are schematic planning annotations. Their precise coordinates, current public access, facility status and game-world footprint must be checked before production placement. Do not interpret their positions as surveyed.
+- The district footprints and numbered landmark dots are schematic planning annotations. Accra Central has been given a roomier footprint for its dense civic/historic landmark cluster; Osu is visually smaller; Labadi is a distinct coastal footprint. This is a visual balance pass, not a claim that district size should be determined by landmark count. Precise boundaries, coordinates, current public access, facility status and game-world footprint must be checked before production placement. Do not interpret their positions as surveyed.
 - Landmark research references: Visit Ghana's Greater Accra guide (https://visitghana.com/greater-accra/), Accra Metropolitan Assembly (https://www.ama.gov.gh/), Ghana Museums and Monuments Board (https://gmmb.gov.gh/the-national-museum-accra-1957/), and Ghana Health Service Greater Accra regional overview (https://ghs.gov.gh/regions/greater-accra-region).
+
+
+## District balance revision (approved draft)
+- Replaced 11 broad, unnamed land shapes with 15 individually identified district footprint paths so district scale and adjacency can be reviewed separately.
+- Accra Central is intentionally roomier than Osu to make its cluster of civic and historic sites legible; Osu has a tighter footprint, and Labadi is separated as its own coastal district.
+- All 15 original district/area labels remain; no new city or named district has been introduced. The road network and landmark inventory remain in place.
+- This revision remains an illustrative SVG draft on the review branch. It has not changed the playable game world, GIS data, or game coordinates.
