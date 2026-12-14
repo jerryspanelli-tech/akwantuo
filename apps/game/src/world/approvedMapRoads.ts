@@ -110,7 +110,7 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
     { x: 587, y: 377 }, { x: 600, y: 420 }
   ]),
   defineRoad("approved-local-achimota-neighbourhood", "Achimota neighbourhood street", "local", 8.5, [
-    { x: 53, y: 130 }, { x: 86, y: 112 }, { x: 125, y: 112 }, { x: 160, y: 136 }, { x: 176, y: 176 }
+    { x: 53, y: 145 }, { x: 85, y: 155 }, { x: 125, y: 160 }, { x: 160, y: 155 }, { x: 176, y: 176 }
   ]),
   defineRoad("approved-local-kaneshie-east-access", "Kaneshie east neighbourhood street", "local", 9, [
     { x: 55, y: 190 }, { x: 80, y: 170 }, { x: 115, y: 175 }, { x: 150, y: 190 }, { x: 190, y: 235 }
