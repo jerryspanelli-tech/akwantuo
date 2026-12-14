@@ -24,6 +24,8 @@ jobs:
         run: npm install
       - name: Typecheck
         run: npm run typecheck
+      - name: Test game client
+        run: npm run test --workspace @akwantuo/game
       - name: Build
         run: npm run build
 
