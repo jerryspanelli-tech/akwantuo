@@ -55,15 +55,6 @@ function subdividePolyline(points: readonly RoadPoint[], maxLength = 100): RoadP
   return result;
 }
 
-function roadWidth(roadId: string): number {
-  return roadId.startsWith("n1-tema") ? 23 :
-    roadId.startsWith("n1") ? 19 :
-    roadId.startsWith("n6") ? 19 :
-    roadId.startsWith("n4") ? 17 :
-    roadId.includes("spintex") ? 14 :
-    roadId.includes("ring-road") ? 13 :
-    roadId === "la-beach-road" ? 10 : 12;
-}
 
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
