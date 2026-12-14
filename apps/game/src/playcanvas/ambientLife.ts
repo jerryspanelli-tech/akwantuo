@@ -15,6 +15,7 @@ type Walker = {
   rightArm: Entity | null;
   phase: number;
 };
+export type AmbientLifeUpgrade = ((container: any) => void) & { setNight(night: number): void };
 type TrafficUnit = {
   root: Entity;
   route: Point[];
@@ -28,6 +29,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.008, 0.014, 0.022),
+    headlamp: makeMaterial(0.92, 0.86, 0.68),
     tyre: makeMaterial(0.025, 0.03, 0.03),
     taxi: makeMaterial(0.82, 0.68, 0.25),
     trotro: makeMaterial(0.12, 0.36, 0.24),
@@ -67,6 +69,21 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return entity;
   }
 
+  const trafficHeadlights: Entity[] = [];
+  const attachHeadlights = (root: Entity, width: number, height: number, length: number) => {
+    for (const side of [-1, 1]) {
+      part(root, root.name + " LED headlamp", "box", materials.headlamp,
+        [side * width * 0.34, height * 0.48, length * 0.5 + 0.025], [0.28, 0.14, 0.07]);
+      const beam = new Entity(root.name + " forward headlight beam");
+      beam.addComponent("light", { type: "spot", color: new Color(1, 0.9, 0.7), intensity: 0,
+        range: 38, innerConeAngle: 24, outerConeAngle: 42, falloffMode: 1, castShadows: false });
+      beam.setLocalPosition(side * width * 0.34, height * 0.5, length * 0.5);
+      beam.setLocalEulerAngles(-90, 0, 0);
+      root.addChild(beam);
+      trafficHeadlights.push(beam);
+    }
+  };
+
   function createVehicle(name: string, bodyMaterial: StandardMaterial, width: number, length: number, height: number, minibus = false): Entity {
     const root = new Entity(name);
     part(root, name + " lower body", "box", bodyMaterial, [0, height * 0.48, 0], [width, height * 0.58, length]);
@@ -77,6 +94,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         wheel.name = name + " wheel";
       }
     }
+    attachHeadlights(root, width, height, length);
     if (minibus) {
       part(root, name + " yellow route stripe", "box", materials.trotroStripe, [0, height * 0.62, -length * 0.03], [width * 1.01, 0.22, length * 0.68]);
       part(root, name + " roof rack", "box", materials.black, [0, height * 1.32, 0], [width * 0.76, 0.12, length * 0.65]);
@@ -110,6 +128,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         if (!Array.isArray(container.renders) || container.renders.length === 0) return;
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
+        attachHeadlights(model, 2, 1.6, 4.5);
         const darkenVehicleGlass = (node: any) => {
           for (const mesh of node.render?.meshInstances ?? []) {
             const material = mesh.material as any;
@@ -257,5 +276,12 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
       }
     }
   });
-  return upgradePedestrians;
+  const upgrade = upgradePedestrians as AmbientLifeUpgrade;
+  upgrade.setNight = (night: number) => {
+    const intensity = Math.max(0, Math.min(1, night)) * 1.15;
+    for (const beam of trafficHeadlights) {
+      if (beam.light) beam.light.intensity = intensity;
+    }
+  };
+  return upgrade;
 }
