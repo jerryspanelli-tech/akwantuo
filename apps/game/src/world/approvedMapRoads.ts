@@ -4,7 +4,8 @@ export type WorldRoadPoint = Readonly<{ x: number; z: number }>;
 export type ApprovedMapRoadPath = Readonly<{
   id: string;
   name: string;
-  class: "primary" | "local";
+  class: "primary" | "collector" | "local";
+  rightOfWayM: number;
   widthM: number;
   mapPoints: readonly ApprovedMapPoint[];
   points: readonly WorldRoadPoint[];
@@ -43,11 +44,13 @@ export function approvedMapPointToWorld(point: ApprovedMapPoint): WorldRoadPoint
 const defineRoad = (
   id: string,
   name: string,
-  roadClass: "primary" | "local",
+  roadClass: "primary" | "collector" | "local",
   widthM: number,
   mapPoints: readonly ApprovedMapPoint[]
 ): ApprovedMapRoadPath => ({
-  id, name, class: roadClass, widthM, mapPoints,
+  id, name, class: roadClass, widthM,
+  rightOfWayM: roadClass === "primary" ? 60 : roadClass === "collector" ? 45 : 30,
+  mapPoints,
   points: mapPoints.map(approvedMapPointToWorld)
 });
 
@@ -71,32 +74,56 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
   defineRoad("approved-primary-central-connector", "Approved central connector", "primary", 18, [
     { x: 300, y: 261 }, { x: 275, y: 315 }, { x: 255, y: 370 }, { x: 260, y: 420 }
   ]),
-  defineRoad("approved-local-west-connector", "Approved west local connector", "local", 11, [
+  defineRoad("approved-local-west-connector", "Approved west local connector", "collector", 12, [
     { x: 138, y: 244 }, { x: 111, y: 214 }
   ]),
-  defineRoad("approved-local-kaneshie-central", "Approved Kaneshie–central connector", "local", 11, [
+  defineRoad("approved-local-kaneshie-central", "Approved Kaneshie–central connector", "collector", 12, [
     { x: 219, y: 253 }, { x: 228, y: 308 }, { x: 273, y: 342 }
   ]),
-  defineRoad("approved-local-east-legon-link", "Approved East Legon link", "local", 11, [
+  defineRoad("approved-local-east-legon-link", "Approved East Legon link", "collector", 12, [
     { x: 387, y: 263 }, { x: 440, y: 223 }, { x: 480, y: 307 }
   ]),
-  defineRoad("approved-local-north-east-link", "Approved north-east link", "local", 11, [
+  defineRoad("approved-local-north-east-link", "Approved north-east link", "collector", 12, [
     { x: 387, y: 263 }, { x: 440, y: 149 }
   ]),
-  defineRoad("approved-local-spintex-osu-link", "Approved Spintex–Osu link", "local", 11, [
+  defineRoad("approved-local-spintex-osu-link", "Approved Spintex–Osu link", "collector", 12, [
     { x: 397, y: 235 }, { x: 480, y: 308 }, { x: 451, y: 398 }
   ]),
-  defineRoad("approved-local-central-coast-link", "Approved central–coast link", "local", 11, [
+  defineRoad("approved-local-central-coast-link", "Approved central–coast link", "collector", 12, [
     { x: 331, y: 298 }, { x: 350, y: 390 }, { x: 380, y: 455 }
   ]),
-  defineRoad("approved-local-dansoman-link", "Approved Dansoman link", "local", 11, [
+  defineRoad("approved-local-dansoman-link", "Approved Dansoman link", "collector", 12, [
     { x: 255, y: 370 }, { x: 220, y: 420 }
   ]),
-  defineRoad("approved-local-south-east-link", "Approved south-east local link", "local", 11, [
+  defineRoad("approved-local-south-east-link", "Approved south-east local link", "collector", 12, [
     { x: 470, y: 465 }, { x: 500, y: 445 }, { x: 560, y: 445 }
   ]),
-  defineRoad("approved-local-tema-link", "Approved Tema local link", "local", 11, [
+  defineRoad("approved-local-tema-link", "Tema collector link", "collector", 12, [
     { x: 587, y: 377 }, { x: 600, y: 420 }
+  ]),
+  defineRoad("approved-local-achimota-neighbourhood", "Achimota neighbourhood street", "local", 8.5, [
+    { x: 53, y: 130 }, { x: 86, y: 112 }, { x: 125, y: 112 }, { x: 160, y: 136 }, { x: 176, y: 176 }
+  ]),
+  defineRoad("approved-local-legon-campus-access", "Legon campus access street", "local", 9, [
+    { x: 252, y: 120 }, { x: 270, y: 88 }, { x: 310, y: 82 }, { x: 348, y: 115 }
+  ]),
+  defineRoad("approved-local-madina-neighbourhood", "Madina neighbourhood street", "local", 9, [
+    { x: 440, y: 149 }, { x: 470, y: 132 }, { x: 505, y: 145 }, { x: 535, y: 184 }
+  ]),
+  defineRoad("approved-local-nima-mamobi-grid", "Nima–Mamobi neighbourhood street", "local", 8.5, [
+    { x: 175, y: 275 }, { x: 205, y: 265 }, { x: 245, y: 275 }, { x: 275, y: 315 }
+  ]),
+  defineRoad("approved-local-kaneshie-grid", "Kaneshie neighbourhood street", "local", 8.5, [
+    { x: 55, y: 190 }, { x: 85, y: 205 }, { x: 111, y: 214 }
+  ]),
+  defineRoad("approved-local-dansoman-grid", "Dansoman neighbourhood street", "local", 8.5, [
+    { x: 70, y: 405 }, { x: 95, y: 380 }, { x: 135, y: 385 }, { x: 170, y: 405 }, { x: 220, y: 420 }
+  ]),
+  defineRoad("approved-local-spintex-grid", "Spintex neighbourhood street", "local", 9, [
+    { x: 520, y: 335 }, { x: 545, y: 355 }, { x: 560, y: 385 }, { x: 560, y: 420 }
+  ]),
+  defineRoad("approved-local-nungua-collector", "Nungua neighbourhood collector", "local", 8.5, [
+    { x: 380, y: 455 }, { x: 410, y: 470 }, { x: 430, y: 480 }
   ])
 ];
 
