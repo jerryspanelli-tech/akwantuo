@@ -246,14 +246,16 @@ export class WorldChunkManager {
         this.onChunkLoaded?.(key);
       }
     } catch (error) {
-      const attempts = (this.failures.get(key) ?? 0) + 1;
-      this.failures.set(key, attempts);
-      if (attempts < this.maxLoadAttempts) {
-        this.retryAfter.set(key, this.now() + this.retryBaseDelayMs * (2 ** (attempts - 1)));
-      } else {
-        this.retryAfter.delete(key);
+      if (!this.disposed) {
+        const attempts = (this.failures.get(key) ?? 0) + 1;
+        this.failures.set(key, attempts);
+        if (attempts < this.maxLoadAttempts) {
+          this.retryAfter.set(key, this.now() + this.retryBaseDelayMs * (2 ** (attempts - 1)));
+        } else {
+          this.retryAfter.delete(key);
+        }
+        this.onChunkError?.(key, error);
       }
-      this.onChunkError?.(key, error);
     } finally {
       this.pending.delete(key);
       this.activeLoads = Math.max(0, this.activeLoads - 1);
