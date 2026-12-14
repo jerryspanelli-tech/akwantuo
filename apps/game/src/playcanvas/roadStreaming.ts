@@ -49,7 +49,7 @@ export type RoadStreaming = {
  * on mobile instead of allowing two independent queues to spike a frame.
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
-  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const asphalt = makeMaterial(0.19, 0.20, 0.205);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
@@ -57,7 +57,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.19 * (1 - amount * 0.14), 0.20 * (1 - amount * 0.14), 0.205 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     asphalt.gloss = 8 + amount * 48;
     asphalt.update();
@@ -224,20 +224,20 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 await addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              await addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " road surface", x, 0.18, z, width, 0.22, length + 1, asphalt, yaw);
               for (let mark = 12; mark < length - 4; mark += 34) {
                 const t = mark / length;
-                await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.31, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
-                await addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                await addBox("Urban road edge marking", x + nx * offset, 0.31, z + nz * offset, 0.12, 0.025, length, white, yaw);
               }
             }
             if (!motorway && width <= 14) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
-                await addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
+                await addBox("Roadside kerb", x + nx * offset, 0.25, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
         }
