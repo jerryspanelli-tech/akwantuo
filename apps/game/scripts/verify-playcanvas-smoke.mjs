@@ -155,7 +155,8 @@ try {
       await lightingPage.waitForTimeout(700);
       await lightingPage.screenshot({
         path: "artifacts/akwantuo-" + target.name + "-" + scenario.name + "-lighting.png",
-        fullPage: false
+        fullPage: false,
+        timeout: 60000
       });
       await lightingPage.close();
     }
