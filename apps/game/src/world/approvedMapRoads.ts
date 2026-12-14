@@ -102,7 +102,7 @@ const defineOverpass = (
   id, name,
   mapCenter: { x: (mapA.x + mapB.x) / 2, y: (mapA.y + mapB.y) / 2 },
   center: approvedMapPointToWorld({ x: (mapA.x + mapB.x) / 2, y: (mapA.y + mapB.y) / 2 }),
-  headingDegrees: Math.atan2(mapB.x - mapA.x, mapB.y - mapA.y) * 180 / Math.PI,
+  headingDegrees: Math.atan2(mapB.x - mapA.x, -(mapB.y - mapA.y)) * 180 / Math.PI,
   deckLengthM, deckWidthM, deckHeightM
 });
 
