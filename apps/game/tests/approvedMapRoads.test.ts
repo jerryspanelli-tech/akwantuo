@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   APPROVED_MAP_ROAD_PATHS,
   APPROVED_MAP_OVERPASSES,
-  approvedMapPointToWorld
+  approvedMapPointToWorld,
+  getRoadMarkingPlan
 } from "../src/world/approvedMapRoads.ts";
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
 
@@ -64,4 +65,11 @@ test("neighbourhood connectors have unique IDs, usable widths and connected cent
     road.widthM <= 20 &&
     road.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
   ));
+});
+
+
+test("local access streets stay unpainted while higher-order roads receive lane guidance", () => {
+  assert.deepEqual(getRoadMarkingPlan("primary"), { centerLine: true, edgeLines: true });
+  assert.deepEqual(getRoadMarkingPlan("collector"), { centerLine: true, edgeLines: true });
+  assert.deepEqual(getRoadMarkingPlan("local"), { centerLine: false, edgeLines: false });
 });
