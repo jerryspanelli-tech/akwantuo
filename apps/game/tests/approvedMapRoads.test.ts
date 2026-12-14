@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  APPROVED_MAP_ROAD_PATHS,
+  APPROVED_MAP_OVERPASSES,
+  approvedMapPointToWorld
+} from "../src/world/approvedMapRoads.ts";
+
+test("approved map roads preserve the four primary map polylines and local connectors", () => {
+  const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
+  const local = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "local");
+  assert.equal(primary.length, 4);
+  assert.equal(local.length, 9);
+  assert.deepEqual(primary[0].mapPoints, [
+    { x: 51, y: 252 }, { x: 138, y: 244 }, { x: 219, y: 253 },
+    { x: 300, y: 261 }, { x: 387, y: 263 }, { x: 478, y: 307 }, { x: 587, y: 377 }
+  ]);
+});
+
+test("approved map coordinate transform applies the SVG footprint transform uniformly", () => {
+  const westNorth = approvedMapPointToWorld({ x: 0, y: 0 });
+  const eastSouth = approvedMapPointToWorld({ x: 646, y: 499 });
+  assert.ok(westNorth.x < eastSouth.x);
+  assert.ok(westNorth.z > eastSouth.z);
+  assert.ok(Math.abs((eastSouth.x - westNorth.x) - (eastSouth.z - westNorth.z)) < 1);
+});
+
+test("the three approved overpasses retain their exact map crossing positions", () => {
+  assert.equal(APPROVED_MAP_OVERPASSES.length, 3);
+  assert.deepEqual(APPROVED_MAP_OVERPASSES.map((item) => item.mapCenter), [
+    { x: 300, y: 261 }, { x: 479.5, y: 306.5 }, { x: 555.5, y: 356 }
+  ]);
+  assert.ok(APPROVED_MAP_OVERPASSES.every((item) => item.deckLengthM >= 50 && item.deckLengthM <= 160));
+});
