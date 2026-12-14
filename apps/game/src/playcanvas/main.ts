@@ -329,6 +329,83 @@ async function boot() {
     wheel.setLocalPosition(x, 0.36, z);
     vehiclePlaceholder.addChild(wheel);
   }
+  // Real forward-facing headlights. Their beams are switched with the Accra
+  // day/night cycle and follow the vehicle transform while driving.
+  const headlightLens = mat(0.95, 0.88, 0.62);
+  headlightLens.emissive = new Color(0.9, 0.78, 0.48);
+  headlightLens.update();
+  const headlightLights: Entity[] = [];
+  for (const side of [-1, 1]) {
+    const lens = new Entity("Vehicle warm LED headlamp lens");
+    lens.addComponent("render", { type: "box", material: headlightLens, castShadows: false, receiveShadows: false });
+    lens.setLocalScale(0.34, 0.16, 0.08);
+    lens.setLocalPosition(side * 0.72, 0.55, 2.22);
+    vehicle.addChild(lens);
+    const beam = new Entity("Vehicle forward road headlight beam");
+    beam.addComponent("light", {
+      type: "spot", color: new Color(1, 0.9, 0.68), intensity: 0,
+      range: 52, innerConeAngle: 24, outerConeAngle: 42,
+      falloffMode: 1, castShadows: false
+    });
+    beam.setLocalPosition(side * 0.72, 0.62, 2.15);
+    beam.setLocalEulerAngles(-90, 0, 0);
+    vehicle.addChild(beam);
+    headlightLights.push(beam);
+  }
+
+  // Browser-safe procedural audio: engine idle/revs and a short horn. Audio is
+  // unlocked only after the player's first touch/key press (iOS requirement).
+  let gameAudio: AudioContext | null = null;
+  let engineTone: OscillatorNode | null = null;
+  let engineHarmonic: OscillatorNode | null = null;
+  let engineVolume: GainNode | null = null;
+  let audioRefresh = 0;
+  const unlockGameAudio = () => {
+    if (!gameAudio) {
+      const AudioContextCtor = window.AudioContext;
+      if (!AudioContextCtor) return;
+      gameAudio = new AudioContextCtor();
+      const filter = gameAudio.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 520;
+      engineVolume = gameAudio.createGain();
+      engineVolume.gain.value = 0;
+      engineTone = gameAudio.createOscillator();
+      engineTone.type = "sawtooth";
+      engineTone.frequency.value = 48;
+      engineHarmonic = gameAudio.createOscillator();
+      engineHarmonic.type = "triangle";
+      engineHarmonic.frequency.value = 96;
+      const harmonicGain = gameAudio.createGain();
+      harmonicGain.gain.value = 0.22;
+      engineTone.connect(filter);
+      engineHarmonic.connect(harmonicGain);
+      harmonicGain.connect(filter);
+      filter.connect(engineVolume);
+      engineVolume.connect(gameAudio.destination);
+      engineTone.start();
+      engineHarmonic.start();
+    }
+    if (gameAudio.state === "suspended") void gameAudio.resume();
+  };
+  const playVehicleTone = (frequency: number, duration = 0.13) => {
+    unlockGameAudio();
+    if (!gameAudio) return;
+    const oscillator = gameAudio.createOscillator();
+    const gain = gameAudio.createGain();
+    oscillator.type = "square";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, gameAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.045, gameAudio.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, gameAudio.currentTime + duration);
+    oscillator.connect(gain);
+    gain.connect(gameAudio.destination);
+    oscillator.start();
+    oscillator.stop(gameAudio.currentTime + duration + 0.02);
+  };
+  window.addEventListener("pointerdown", unlockGameAudio, { once: true });
+  window.addEventListener("keydown", unlockGameAudio, { once: true });
+
   vehicle.setPosition(world.taxiSpawn.x, 0, world.taxiSpawn.z);
   app.root.addChild(vehicle);
 
@@ -375,6 +452,19 @@ async function boot() {
     let minY = Number.POSITIVE_INFINITY, maxY = Number.NEGATIVE_INFINITY;
     let minZ = Number.POSITIVE_INFINITY, maxZ = Number.NEGATIVE_INFINITY;
     const importedMaterials = [...new Set(meshInstances.map((meshInstance) => meshInstance.material).filter(Boolean))];
+    const darkenedGlassMaterials = new Set<any>();
+    for (const meshInstance of meshInstances) {
+      const material = meshInstance.material as any;
+      const glassName = String(material?.name ?? "") + " " + String(meshInstance.node?.name ?? "");
+      if (material && (isVehicleGlassMaterialName(glassName) || (material.opacity < 1 && material.diffuse?.b > material.diffuse?.r * 1.15))) {
+        material.diffuse = new Color(0.008, 0.014, 0.022);
+        material.opacity = 1;
+        material.diffuseMap = null;
+        material.update();
+        darkenedGlassMaterials.add(material);
+      }
+    }
+    document.documentElement.dataset.akwantuoDarkGlassMaterials = String(darkenedGlassMaterials.size);
     const materialAudit = importedMaterials.map((material: any) => ({
       name: material.name ?? "unnamed",
       diffuse: material.diffuse ? {
@@ -571,14 +661,15 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
-    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    if (inVehicle) { playVehicleTone(250, 0.09); if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08); inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
+    else if (canEnter()) { unlockGameAudio(); playVehicleTone(420, 0.11); inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
   interactButton?.addEventListener("click", enter);
   exitButton?.addEventListener("click", enter);
   window.addEventListener("keydown", (event) => {
+    if (event.code === "KeyH" && !event.repeat && inVehicle) playVehicleTone(660, 0.65);
     if (event.code === "KeyE" && !event.repeat) enter();
     if (event.code === "Space" && !event.repeat) requestJump();
   });
@@ -604,6 +695,12 @@ async function boot() {
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
     }
     if (moonLight.light) moonLight.light.intensity = lighting.moonIntensity;
+    for (const streetLight of world.streetLights) {
+      if (streetLight.light) streetLight.light.intensity = night * 1.65;
+    }
+    for (const headlight of headlightLights) {
+      if (headlight.light) headlight.light.intensity = night * (inVehicle ? 3.2 : 0);
+    }
     const skyFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const sunX = Math.cos(solarAngle) * 210;
     const sunY = Math.max(-35, sunElevation * 175);
@@ -685,6 +782,15 @@ async function boot() {
       const throttle = accelerating === reversing ? 0 : accelerating ? 1 : -1;
       const acceleration = throttle > 0 ? 10.5 : throttle < 0 ? 7.5 : 0;
       vehicleSpeed = clamp(vehicleSpeed + throttle * acceleration * step, -6.5, 16);
+      audioRefresh += step;
+      if (audioRefresh >= 0.12 && gameAudio && engineTone && engineHarmonic && engineVolume) {
+        audioRefresh = 0;
+        const speed = Math.abs(vehicleSpeed);
+        const throttleLoad = accelerating ? 1 : reversing ? 0.72 : 0.28;
+        engineTone.frequency.setTargetAtTime(48 + speed * 5.2 + throttleLoad * 18, gameAudio.currentTime, 0.08);
+        engineHarmonic.frequency.setTargetAtTime(96 + speed * 10.4 + throttleLoad * 36, gameAudio.currentTime, 0.08);
+        engineVolume.gain.setTargetAtTime(inVehicle ? 0.018 + throttleLoad * 0.035 + Math.min(speed / 16, 1) * 0.02 : 0, gameAudio.currentTime, 0.1);
+      }
       // Coasting drag, with stronger resistance near a standstill.
       if (throttle === 0) {
         vehicleSpeed *= Math.max(0, 1 - step * (Math.abs(vehicleSpeed) < 0.45 ? 5 : 0.68));
