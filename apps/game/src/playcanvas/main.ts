@@ -15,13 +15,13 @@ import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { isWorldBlockerActive } from "../world/worldBlocker";
 import { getLightingState } from "./lighting";
+import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
 const status = document.querySelector<HTMLElement>("#world-status");
-const objective = document.querySelector<HTMLElement>("#objective");
-const hint = document.querySelector<HTMLElement>("#hint");
+
 const interactButton = document.querySelector<HTMLButtonElement>("#interact");
 const jumpButton = document.querySelector<HTMLButtonElement>("#jump");
 const contextLabel = document.querySelector<HTMLElement>("#context-label");
@@ -31,6 +31,8 @@ const exitButton = document.querySelector<HTMLButtonElement>("#exit");
 const vehicleControls = document.querySelector<HTMLElement>("#vehicle-controls");
 const accelerateButton = document.querySelector<HTMLButtonElement>("#accelerate");
 const reverseButton = document.querySelector<HTMLButtonElement>("#reverse");
+const speedValue = document.querySelector<HTMLElement>("#speed-value");
+const gearValue = document.querySelector<HTMLElement>("#gear-value");
 const vehicleStick = document.querySelector<HTMLElement>("#vehicle-stick");
 const vehicleStickKnob = document.querySelector<HTMLElement>("#vehicle-stick-knob");
 const touchUi = document.querySelector<HTMLElement>(".touch-ui");
@@ -505,8 +507,7 @@ async function boot() {
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
-  const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
-  let firstJourneyComplete = false;
+  
   const worldMapHud = attachGreaterAccraWorldMap({
     roads: APPROVED_MAP_ROAD_PATHS.map((road) => ({
       roadSegmentId: road.id,
@@ -697,11 +698,6 @@ async function boot() {
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
       const vehiclePosition = vehicle.getPosition();
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
-      if (!firstJourneyComplete && Math.hypot(vehiclePosition.x - firstJourneyDestination.x, vehiclePosition.z - firstJourneyDestination.z) <= firstJourneyDestination.radius) {
-        firstJourneyComplete = true;
-        vehicleSpeed = 0;
-        showNotice("FIRST JOURNEY COMPLETE · Welcome to Labadi Beach!");
-      }
       if (exitButton) exitButton.hidden = false;
     } else {
       const rawMagnitude = Math.hypot(forward, strafe);
@@ -760,9 +756,10 @@ async function boot() {
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
     worldMapHud.update(step);
-    if (status) status.textContent = firstJourneyComplete ? "LABADI BEACH · ARRIVED" : inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
-    if (objective) objective.textContent = firstJourneyComplete ? "Journey complete · Welcome to Labadi Beach!" : inVehicle ? "Drive towards Labadi Beach" : "Explore Osu and find the taxi";
-    if (hint) hint.textContent = firstJourneyComplete ? "FIRST JOURNEY complete · You can explore Labadi Beach" : inVehicle ? "Steer with the joystick · Hold GAS or BRAKE / REVERSE · Reach the Labadi Beach stop · Tap the door to exit" : "Push fully to sprint · Tap ↑ to jump · Drag to look";
+    if (status) status.textContent = inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
+    if (speedValue) speedValue.textContent = formatSpeedometerKmh(vehicleSpeed);
+    if (gearValue) gearValue.textContent = vehicleSpeed < -0.2 ? "R" : Math.abs(vehicleSpeed) < 0.2 ? "N" : "D";
+    document.documentElement.classList.toggle("vehicle-driving", inVehicle);
     if (healthFill) healthFill.style.width = "100%";
     if (healthValue) healthValue.textContent = "100";
   });
