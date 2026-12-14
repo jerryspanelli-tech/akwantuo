@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
+import { getSurfaceGrainChannel } from "./surfaceTexture";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import type { WorldBlocker } from "../world/worldBlocker";
@@ -104,17 +105,17 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Lightweight procedural surface grain: subtle pixel variation gives asphalt, concrete,
   // earth and sand a material response instead of perfectly flat primitive colors.
-  const surfaceTexture = (name: string, base: [number, number, number], amplitude: number) => {
+  const surfaceTexture = (name: string, amplitude: number) => {
     const canvas = document.createElement("canvas");
     canvas.width = 256; canvas.height = 256;
     const context = canvas.getContext("2d");
     if (!context) return null;
     const pixels = context.createImageData(256, 256);
     for (let i = 0; i < pixels.data.length; i += 4) {
-      const grain = (Math.random() - 0.5) * amplitude;
-      pixels.data[i] = Math.max(0, Math.min(255, 128 + grain));
-      pixels.data[i + 1] = Math.max(0, Math.min(255, 128 + grain));
-      pixels.data[i + 2] = Math.max(0, Math.min(255, 128 + grain));
+      const grain = getSurfaceGrainChannel(amplitude, Math.random());
+      pixels.data[i] = grain;
+      pixels.data[i + 1] = grain;
+      pixels.data[i + 2] = grain;
       pixels.data[i + 3] = 255;
     }
     context.putImageData(pixels, 0, 0);
@@ -122,10 +123,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     texture.setSource(canvas);
     return texture;
   };
-  const roadGrain = surfaceTexture("Asphalt grain", [90, 94, 98], 20);
-  const concreteGrain = surfaceTexture("Concrete grain", [135, 132, 124], 14);
-  const earthGrain = surfaceTexture("Accra earth grain", [110, 94, 69], 22);
-  const sandGrain = surfaceTexture("Coastal sand grain", [194, 168, 124], 18);
+  const roadGrain = surfaceTexture("Asphalt grain", 20);
+  const concreteGrain = surfaceTexture("Concrete grain", 14);
+  const earthGrain = surfaceTexture("Accra earth grain", 22);
+  const sandGrain = surfaceTexture("Coastal sand grain", 18);
   for (const [surface, texture] of [[mats.road, roadGrain], [mats.roadFuture, roadGrain], [mats.concrete, concreteGrain], [mats.lightConcrete, concreteGrain], [mats.earth, earthGrain], [mats.sand, sandGrain]] as const) {
     if (texture) { surface.diffuseMap = texture; surface.gloss = 8; surface.update(); }
   }

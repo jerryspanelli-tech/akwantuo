@@ -13,6 +13,7 @@ import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmark
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { isWorldBlockerActive } from "../world/worldBlocker";
+import { getLightingState } from "./lighting";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -294,7 +295,12 @@ async function boot() {
     second: "2-digit", hourCycle: "h23"
   }).formatToParts(new Date());
   const timePart = (type: string) => Number(accraTimeParts.find((part) => part.type === type)?.value ?? 0);
-  let worldClock = timePart("hour") * 3600 + timePart("minute") * 60 + timePart("second");
+  const visualTime = new URLSearchParams(window.location.search).get("akwantuoTime");
+  const requestedVisualHour = visualTime === null ? null : Number(visualTime);
+  const initialHour = requestedVisualHour !== null && Number.isFinite(requestedVisualHour) && requestedVisualHour >= 0 && requestedVisualHour < 24
+    ? requestedVisualHour
+    : timePart("hour") + timePart("minute") / 60 + timePart("second") / 3600;
+  let worldClock = initialHour * 3600;
 
   // Drivable sports car. Keep a lightweight fallback until the detailed GLB
   // is ready, then replace only the visual child; the vehicle controller,
@@ -367,6 +373,21 @@ async function boot() {
     let minX = Number.POSITIVE_INFINITY, maxX = Number.NEGATIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY, maxY = Number.NEGATIVE_INFINITY;
     let minZ = Number.POSITIVE_INFINITY, maxZ = Number.NEGATIVE_INFINITY;
+    const importedMaterials = [...new Set(meshInstances.map((meshInstance) => meshInstance.material).filter(Boolean))];
+    const materialAudit = importedMaterials.map((material: any) => ({
+      name: material.name ?? "unnamed",
+      diffuse: material.diffuse ? {
+        r: Number(material.diffuse.r.toFixed(3)),
+        g: Number(material.diffuse.g.toFixed(3)),
+        b: Number(material.diffuse.b.toFixed(3))
+      } : null,
+      diffuseTexture: !!material.diffuseMap,
+      emissiveTexture: !!material.emissiveMap,
+      metalness: material.metalness ?? null
+    }));
+    document.documentElement.dataset.akwantuoVehicleMaterialCount = String(importedMaterials.length);
+    console.info("[AKWANTUO] Imported sports-car material audit", materialAudit);
+
     for (const meshInstance of meshInstances) {
       const bounds = meshInstance.aabb;
       minX = Math.min(minX, bounds.getMin().x);
@@ -569,16 +590,15 @@ async function boot() {
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
     // in-game day takes 24 real minutes.
+    const lighting = getLightingState(hourOfDay);
     const solarAngle = ((hourOfDay - 6) / 12) * Math.PI;
     const sunElevation = Math.sin(solarAngle);
-    const daylightRaw = clamp((sunElevation + 0.14) / 0.38, 0, 1);
-    const daylight = daylightRaw * daylightRaw * (3 - 2 * daylightRaw);
-    const night = 1 - daylight;
+    const { daylight, night } = lighting;
     if (sun.light) {
-      sun.light.intensity = 0.025 + daylight * 1.45;
+      sun.light.intensity = lighting.sunIntensity;
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
     }
-    if (moonLight.light) moonLight.light.intensity = 0.025 + night * 0.24;
+    if (moonLight.light) moonLight.light.intensity = lighting.moonIntensity;
     const skyFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const sunX = Math.cos(solarAngle) * 210;
     const sunY = Math.max(-35, sunElevation * 175);
@@ -597,18 +617,15 @@ async function boot() {
         star.setPosition(skyFocus.x + Math.cos(angle) * ring, skyFocus.y + y, skyFocus.z + Math.sin(angle) * ring);
       }
     }
-    app.scene.ambientLight = new Color(
-      0.035 + daylight * 0.445 + starFade * 0.025,
-      0.045 + daylight * 0.405 + starFade * 0.035,
-      0.085 + daylight * 0.305 + starFade * 0.075
-    );
+    app.scene.ambientLight = new Color(lighting.ambient.r, lighting.ambient.g, lighting.ambient.b);
     if (camera.camera) {
-      camera.camera.clearColor = new Color(
-        0.006 + daylight * 0.57 + starFade * 0.018,
-        0.012 + daylight * 0.66 + starFade * 0.025,
-        0.035 + daylight * 0.68 + starFade * 0.055
-      );
+      camera.camera.clearColor = new Color(lighting.sky.r, lighting.sky.g, lighting.sky.b);
     }
+    document.documentElement.dataset.akwantuoLightingDaylight = lighting.daylight.toFixed(3);
+    document.documentElement.dataset.akwantuoLightingAmbient = [
+      lighting.ambient.r, lighting.ambient.g, lighting.ambient.b
+    ].map(value => value.toFixed(3)).join(",");
+    document.documentElement.dataset.akwantuoLightingMoon = lighting.moonIntensity.toFixed(3);
 
     // Tropical showers cycle slowly: one 2-hour in-game weather cycle, with a
     // 20-minute shower window. Reuse 24 streaks around the active player.
