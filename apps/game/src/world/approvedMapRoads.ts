@@ -1,6 +1,9 @@
 export type ApprovedMapPoint = Readonly<{ x: number; y: number }>;
 export type WorldRoadPoint = Readonly<{ x: number; z: number }>;
 
+export const OSU_PLAYER_SPAWN: WorldRoadPoint = { x: 1450, z: -1329 };
+export const OSU_TAXI_SPAWN: WorldRoadPoint = { x: 1450, z: -1350 };
+
 export type ApprovedMapRoadPath = Readonly<{
   id: string;
   name: string;
