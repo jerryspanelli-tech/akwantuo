@@ -202,7 +202,7 @@
     <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
     <path d="M108 43 H133" class="stream-boundary"/><text class="legend" x="140" y="46">Streaming zone</text>
   </g>
-  <!-- Landmark index panel: all 27 named locations, with matching numbered pins. -->
+  <!-- Landmark index panel: all 26 named locations, with matching numbered pins. -->
   <g transform="translate(684 70)">
     <rect x="0" y="0" width="158" height="466" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
     <text class="landmark-heading" x="8" y="20">LANDMARK KEY</text>
