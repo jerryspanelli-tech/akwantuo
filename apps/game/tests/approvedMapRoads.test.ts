@@ -11,7 +11,7 @@ test("approved map roads preserve the four primary map polylines and local conne
   const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
   const local = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "local");
   assert.equal(primary.length, 4);
-  assert.equal(local.length, 9);
+  assert.equal(local.length, 17);
   assert.deepEqual(primary[0].mapPoints, [
     { x: 51, y: 252 }, { x: 138, y: 244 }, { x: 219, y: 253 },
     { x: 300, y: 261 }, { x: 387, y: 263 }, { x: 478, y: 307 }, { x: 587, y: 377 }
@@ -45,4 +45,17 @@ test("road slabs sit flush with the terrain instead of floating above it", () =>
   assert.ok(roadBottom <= ROAD_GROUND_Y + 0.02, "road slab must meet the ground plane");
   assert.ok(roadTop >= ROAD_GROUND_Y + 0.12, "road top must remain visibly above the ground plane");
   assert.ok(roadBottom >= ROAD_GROUND_Y - 0.03, "road slab must not be buried under terrain");
+});
+
+
+test("neighbourhood connectors have unique IDs, usable widths and connected centreline geometry", () => {
+  const ids = APPROVED_MAP_ROAD_PATHS.map((road) => road.id);
+  assert.equal(new Set(ids).size, ids.length, "road IDs must be unique");
+  assert.ok(APPROVED_MAP_ROAD_PATHS.every((road) =>
+    road.points.length >= 2 &&
+    Number.isFinite(road.widthM) &&
+    road.widthM >= 8 &&
+    road.widthM <= 20 &&
+    road.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
+  ));
 });
