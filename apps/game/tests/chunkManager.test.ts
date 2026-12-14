@@ -54,7 +54,7 @@ test("backs off failed loads and stops after the configured attempt limit", asyn
   let attempts = 0;
   const manager = new WorldChunkManager({
     loadRadius: 100,
-    maxLoadAttempts: 2,
+    maxLoadAttempts: 3,
     retryBaseDelayMs: 100,
     now: () => now,
     loadChunk: () => {
@@ -76,10 +76,20 @@ test("backs off failed loads and stops after the configured attempt limit", asyn
   await tick();
   assert.equal(attempts, 2);
 
-  now = 10000;
+  now = 299;
   manager.update({ x: 0, z: 0 });
   await tick();
   assert.equal(attempts, 2);
+
+  now = 300;
+  manager.update({ x: 0, z: 0 });
+  await tick();
+  assert.equal(attempts, 3);
+
+  now = 10000;
+  manager.update({ x: 0, z: 0 });
+  await tick();
+  assert.equal(attempts, 3);
   manager.dispose();
 });
 
