@@ -118,7 +118,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
     { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 0, progress: 0.32, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.32, speed: 6.1, lane: 2.2 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
