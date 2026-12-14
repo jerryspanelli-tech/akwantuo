@@ -190,6 +190,10 @@ export class WorldChunkManager {
     return [...this.loaded.keys()];
   }
 
+  isChunkLoaded(key: string): boolean {
+    return this.loaded.has(key);
+  }
+
   getPendingChunkKeys(): string[] {
     return [...this.pending];
   }
