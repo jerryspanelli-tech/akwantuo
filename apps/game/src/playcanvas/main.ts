@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { isWorldBlockerActive } from "../world/worldBlocker";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -500,7 +501,7 @@ async function boot() {
     // building as north-facing AABB can create invisible barriers across roads.
     const buildingCollision = blockerIndex.query(x, z).some((b) => {
       // A building becomes solid only after its visual chunk is ready.
-      if (b.streamed && !roadStreaming.isChunkLoadedAt(b.x, b.z)) return false;
+      if (!isWorldBlockerActive(b, roadStreaming.isChunkLoadedAt)) return false;
       const radians = b.yaw * Math.PI / 180;
       const dx = x - b.x, dz = z - b.z;
       const localX = dx * Math.cos(radians) - dz * Math.sin(radians);
@@ -761,7 +762,7 @@ async function boot() {
       // collision bounds used by gameplay, so the radar reflects the 3D city.
       map.fillStyle = "#34483d";
       for (const building of blockerIndex.query(center.x, center.z, radius / scale + 120)) {
-        if (building.streamed && !roadStreaming.isChunkLoadedAt(building.x, building.z)) continue;
+        if (!isWorldBlockerActive(building, roadStreaming.isChunkLoadedAt)) continue;
         const p = plot(building.x - center.x, building.z - center.z);
         const footprintWidth = building.hx * 2 * scale;
         const footprintDepth = building.hz * 2 * scale;
