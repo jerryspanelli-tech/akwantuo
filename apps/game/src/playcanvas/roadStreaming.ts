@@ -1,6 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
@@ -116,7 +116,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   // the geometry it owns. This avoids rescanning the full arterial network on
   // every chunk load while preserving the same half-open midpoint ownership.
   type ArterialSegment = {
-    roadSegmentId: string; motorway: boolean; width: number;
+    roadSegmentId: string; motorway: boolean; roadClass: "primary" | "collector" | "local"; width: number;
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
@@ -131,7 +131,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = chunkKey(x, z);
-      const segment = { roadSegmentId: path.id, motorway, width, a, b };
+      const segment = { roadSegmentId: path.id, motorway, roadClass: path.class, width, a, b };
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
@@ -213,7 +213,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
         for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
-            const { roadSegmentId, motorway, width, a, b } = segment;
+            const { roadSegmentId, motorway, roadClass, width, a, b } = segment;
             const dx = b.x - a.x, dz = b.z - a.z;
             const length = Math.hypot(dx, dz);
             if (length < 1) continue;
@@ -233,13 +233,18 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               await addBox(roadSegmentId + " road surface", x, ROAD_SURFACE_CENTER_Y, z, width, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
-              for (let mark = 12; mark < length - 4; mark += 34) {
-                const t = mark / length;
-                await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, ROAD_MARKING_Y, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+              const markingPlan = getRoadMarkingPlan(roadClass);
+              if (markingPlan.centerLine) {
+                for (let mark = 12; mark < length - 4; mark += 34) {
+                  const t = mark / length;
+                  await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, ROAD_MARKING_Y, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                }
               }
-              for (const side of [-1, 1]) {
-                const offset = side * (width / 2 - 0.28);
-                await addBox("Urban road edge marking", x + nx * offset, ROAD_MARKING_Y, z + nz * offset, 0.12, 0.025, length, white, yaw);
+              if (markingPlan.edgeLines) {
+                for (const side of [-1, 1]) {
+                  const offset = side * (width / 2 - 0.28);
+                  await addBox("Urban road edge marking", x + nx * offset, ROAD_MARKING_Y, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                }
               }
             }
             if (!motorway && width <= 14) {
