@@ -61,9 +61,10 @@ const defineRoad = (
   points: mapPoints.map(approvedMapPointToWorld)
 });
 
-/** Primary and local centreline polylines transcribed from the approved SVG.
- * Added neighbourhood collectors stay inside the existing district footprints;
- * they are gameplay layout extensions, not surveyed real-world street alignments. */
+/** Road hierarchy follows Ghana Road Design Guide right-of-way classes:
+ * urban major arterial 60m, urban collector 45m, local/access 30m.
+ * widthM is the playable asphalt surface width, not the right-of-way width.
+ * Added neighbourhood streets are gameplay extensions, not surveyed alignments. */
 export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
   defineRoad("approved-primary-west-east", "Approved west–east arterial", "primary", 20, [
     { x: 51, y: 252 }, { x: 138, y: 244 }, { x: 219, y: 253 },
