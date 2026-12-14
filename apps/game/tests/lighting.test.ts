@@ -5,10 +5,10 @@ import { getLightingState } from "../src/playcanvas/lighting.ts";
 test("night lighting keeps the world readable without turning night into daylight", () => {
   const state = getLightingState(0);
   assert.equal(state.daylight, 0);
-  assert.ok(state.ambient.r >= 0.12);
-  assert.ok(state.ambient.g >= 0.14);
-  assert.ok(state.ambient.b >= 0.2);
-  assert.ok(state.moonIntensity >= 0.4);
+  assert.ok(state.ambient.r >= 0.24);
+  assert.ok(state.ambient.g >= 0.28);
+  assert.ok(state.ambient.b >= 0.36);
+  assert.ok(state.moonIntensity >= 0.7);
   assert.ok(state.sunIntensity <= 0.03);
 });
 
