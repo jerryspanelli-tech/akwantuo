@@ -11,7 +11,7 @@ test("loads nearby chunks and retains them until the unload radius is crossed", 
   const unloaded: string[] = [];
   const manager = new WorldChunkManager({
     chunkSize: 600,
-    loadRadius: 850,
+    loadRadius: 0,
     unloadRadius: 1250,
     loadChunk: () => ({ dispose() {} }),
     onChunkUnloaded: (key) => unloaded.push(key)
@@ -35,7 +35,7 @@ test("disposes a chunk that finishes after the player has moved away", async () 
   let resolveLoad!: (value: { dispose(): void }) => void;
   let disposed = 0;
   const manager = new WorldChunkManager({
-    loadRadius: 100,
+    loadRadius: 0,
     loadChunk: () => new Promise((resolve) => { resolveLoad = resolve; })
   });
 
