@@ -147,8 +147,8 @@ try {
         moon: Number(document.documentElement.dataset.akwantuoLightingMoon)
       }));
       if (scenario.name === "night" && (
-        lighting.daylight !== 0 || lighting.ambient[0] < 0.24 ||
-        lighting.ambient[1] < 0.28 || lighting.ambient[2] < 0.36 || lighting.moon < 0.7
+        lighting.daylight !== 0 || lighting.ambient[0] < 0.52 ||
+        lighting.ambient[1] < 0.56 || lighting.ambient[2] < 0.68 || lighting.moon < 0.8
       )) {
         throw new Error(target.name + ": night lighting is below readability thresholds: " + JSON.stringify(lighting));
       }
