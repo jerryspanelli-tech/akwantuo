@@ -1,6 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
@@ -177,7 +177,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const addBox = async (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
-        material: StandardMaterial, yaw: number, castShadows = false
+        material: StandardMaterial, yaw: number, castShadows = false, pitch = 0
       ) => {
         const entity = new Entity(name);
         entity.addComponent("render", {
@@ -185,7 +185,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         });
         entity.setPosition(x, y, z);
         entity.setLocalScale(sx, sy, sz);
-        entity.setEulerAngles(0, yaw, 0);
+        entity.setEulerAngles(pitch, yaw, 0);
         root.addChild(entity);
         await yieldAfterEntity();
       };
@@ -288,6 +288,28 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const deckY = bridge.deckHeightM;
           await addBox(bridge.name + " elevated deck", bridge.center.x, deckY, bridge.center.z,
             bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, true);
+          // Four-lane style approach ramps connect the elevated deck to the
+          // carriageway. The paired slopes use the same heading but reverse
+          // orientation at the far end so both rise toward the deck.
+          const ramp = getOverpassRampPlan(deckY, ROAD_GROUND_Y, 45);
+          const headingRadians = bridge.headingDegrees * Math.PI / 180;
+          const directionX = Math.sin(headingRadians);
+          const directionZ = Math.cos(headingRadians);
+          for (const end of [-1, 1]) {
+            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
+            const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
+            const rampYaw = bridge.headingDegrees + (end > 0 ? 180 : 0);
+            await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
+              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampYaw, true, -ramp.pitchDegrees);
+            for (const side of [-1, 1]) {
+              const offset = side * (bridge.deckWidthM / 2 - 0.35);
+              const radians = rampYaw * Math.PI / 180;
+              await addBox(bridge.name + " ramp safety barrier",
+                rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
+                rampCenterZ - Math.sin(radians) * offset,
+                0.4, 1.35, ramp.lengthM, median, rampYaw, true, -ramp.pitchDegrees);
+            }
+          }
           for (const side of [-1, 1]) {
             const offset = side * (bridge.deckWidthM / 2 - 0.35);
             const radians = bridge.headingDegrees * Math.PI / 180;
