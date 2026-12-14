@@ -1,10 +1,11 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
+import type { WorldBlocker } from "../world/worldBlocker";
+export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
-export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number; streamed?: boolean };
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
   name: string; x: number; y: number; z: number;
