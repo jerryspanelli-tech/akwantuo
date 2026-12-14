@@ -8,7 +8,8 @@ import {
 import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
@@ -787,16 +788,15 @@ async function boot() {
         map.fillRect(p.x - footprintWidth / 2, p.y - footprintDepth / 2, footprintWidth, footprintDepth);
       }
       // Major Greater Accra routes.
-      for (const road of GREATER_ACCRA_ROAD_PATHS) {
-        if (!road.playableInFirstRelease) continue;
+      for (const road of APPROVED_MAP_ROAD_PATHS) {
         map.beginPath();
         road.points.forEach((point, index) => {
           const p = plot(point.x - center.x, point.z - center.z);
           if (index === 0) map.moveTo(p.x, p.y); else map.lineTo(p.x, p.y);
         });
-        const highway = /^(n1|n4|n6)-/.test(road.roadSegmentId);
-        map.strokeStyle = highway ? "#c6a66c" : "#87958b";
-        map.lineWidth = highway ? 3.2 : 2;
+        const primary = road.class === "primary";
+        map.strokeStyle = primary ? "#c6a66c" : "#87958b";
+        map.lineWidth = primary ? 3.2 : 2;
         map.lineCap = "round"; map.lineJoin = "round"; map.stroke();
       }
       const poi = [
