@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -25,7 +26,7 @@ type TrafficUnit = {
 export function createAmbientLife(app: AppBase): (container: any) => void {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
-    glass: makeMaterial(0.12, 0.27, 0.31),
+    glass: makeMaterial(0.008, 0.014, 0.022),
     tyre: makeMaterial(0.025, 0.03, 0.03),
     taxi: makeMaterial(0.82, 0.68, 0.25),
     trotro: makeMaterial(0.12, 0.36, 0.24),
@@ -117,6 +118,19 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         if (!Array.isArray(container.renders) || container.renders.length === 0) return;
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
+        const darkenVehicleGlass = (node: any) => {
+          for (const mesh of node.render?.meshInstances ?? []) {
+            const material = mesh.material as any;
+            if (material && isVehicleGlassMaterialName(String(material.name ?? ""))) {
+              material.diffuse = new Color(0.008, 0.014, 0.022);
+              material.opacity = 1;
+              material.diffuseMap = null;
+              material.update();
+            }
+          }
+          for (const child of node.children ?? []) darkenVehicleGlass(child);
+        };
+        darkenVehicleGlass(model);
         model.setLocalScale(scale[0], scale[1], scale[2]);
         app.root.addChild(model);
         unit.root.destroy();
