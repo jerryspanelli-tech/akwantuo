@@ -25,7 +25,7 @@ type TrafficUnit = {
   lane: number;
 };
 
-export function createAmbientLife(app: AppBase): (container: any) => void {
+export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.008, 0.014, 0.022),
