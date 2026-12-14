@@ -189,6 +189,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         createdEntities += 1;
         if (createdEntities % 24 === 0) {
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          if (disposed) throw new Error("World chunk construction cancelled during disposal.");
         }
       };
       const addBox = async (
