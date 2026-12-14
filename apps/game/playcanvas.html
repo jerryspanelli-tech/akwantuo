@@ -22,7 +22,6 @@
       <div class="health-label"><span>♥</span><strong>HEALTH</strong><b id="health-value">100</b></div>
       <div class="health-track"><span id="health-fill"></span></div>
     </section>
-    <div class="mission"><small>FIRST JOURNEY</small><strong id="objective">Explore the streets of Osu</strong><span id="hint">Move with the joystick · Drag to look</span></div>
     <div class="touch-ui" id="on-foot-hud">
       <div class="stick" id="stick" role="application" aria-label="Movement joystick"><div class="stick-ring"></div><div class="stick-knob" id="stick-knob"></div></div>
       <div class="action-cluster">
@@ -41,17 +40,16 @@
           </div>
         </div>
         <div class="vehicle-pedals">
+          <button class="vehicle-control reverse-control" id="reverse" type="button" aria-label="Brake and reverse">BRAKE</button>
           <button class="vehicle-control accelerate-control" id="accelerate" type="button" aria-label="Gas, accelerate">GAS</button>
-          <div class="vehicle-brake-stack">
-            <button class="vehicle-exit" id="exit" type="button" aria-label="Exit car">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3l2-5h11l3 5v3H3Z"/><path d="M5 15v2m12-2v2M6 12h10M11 7v5"/><path d="M14 10l3 2-3 2m3-2h5"/></svg>
-              <span>EXIT CAR</span>
-            </button>
-            <button class="vehicle-control reverse-control" id="reverse" type="button" aria-label="Brake and reverse">BRAKE / REVERSE</button>
-          </div>
+          <button class="vehicle-exit" id="exit" type="button" aria-label="Exit car">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3l2-5h11l3 5v3H3Z"/><path d="M5 15v2m12-2v2M6 12h10M11 7v5"/><path d="M14 10l3 2-3 2m3-2h5"/></svg>
+            <span>EXIT</span>
+          </button>
         </div>
       </div>
     </div>
+    <div class="speedometer" id="speedometer" aria-live="off"><strong id="speed-value">0</strong><span>KM/H</span><small id="gear-value">P</small></div>
     <div class="crosshair" aria-hidden="true"></div>
     <div class="loading" id="loading"><div class="loader-mark">A</div><strong>AKWANTUO</strong><span id="loading-message">Building your world…</span></div>
     <div class="notice" id="notice" role="status"></div>
