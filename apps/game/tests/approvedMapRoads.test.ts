@@ -82,7 +82,7 @@ test("new neighbourhood streets keep clear space around named landmark pins", ()
     { x: 244, y: 355 }, { x: 400, y: 420 }, { x: 612, y: 463 },
     { x: 265, y: 316 }
   ];
-  const newStreets = APPROVED_MAP_ROAD_PATHS.filter((road) => road.id.startsWith("approved-local-"));
+  const newStreets = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "local");
   const distanceToSegment = (point: {x:number;y:number}, a: {x:number;y:number}, b: {x:number;y:number}) => {
     const dx = b.x - a.x, dy = b.y - a.y;
     const lengthSquared = dx * dx + dy * dy || 1;
