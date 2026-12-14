@@ -56,6 +56,7 @@ export type GreaterAccraWorld = {
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
   districtVisuals: DistrictVisualDescriptor[];
+  streetLights: Entity[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -69,6 +70,7 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
 export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
+  const streetLights: Entity[] = [];
   let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
@@ -78,7 +80,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     sand: material(0.76, 0.66, 0.48), sea: material(0.035, 0.20, 0.29),
     deepSea: material(0.018, 0.12, 0.21), green: material(0.07, 0.27, 0.18),
     gold: material(0.76, 0.52, 0.20), red: material(0.50, 0.14, 0.12),
-    glass: material(0.12, 0.25, 0.28), concrete: material(0.54, 0.52, 0.46),
+    glass: material(0.12, 0.25, 0.28), darkGlass: material(0.008, 0.014, 0.022), concrete: material(0.54, 0.52, 0.46),
     lightConcrete: material(0.69, 0.66, 0.58), roof: material(0.29, 0.21, 0.16),
     market: material(0.63, 0.35, 0.19), industrial: material(0.38, 0.42, 0.39),
     modern: material(0.35, 0.43, 0.45), residential: material(0.68, 0.55, 0.39),
@@ -459,8 +461,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Parked Ghanaian trotro minibus prop near the Osu district.
   box("Accra trotro minibus body", 1460, 1.35, -1560, 2.35, 2.7, 5.4, mats.green, 0, true);
-  box("Accra trotro windscreen", 1460, 2.35, -1557.2, 1.95, 0.9, 0.12, mats.glass);
-  box("Accra trotro side windows", 1460, 2.15, -1560, 2.4, 0.78, 4.0, mats.glass);
+  box("Accra trotro windscreen", 1460, 2.35, -1557.2, 1.95, 0.9, 0.12, mats.darkGlass);
+  box("Accra trotro side windows", 1460, 2.15, -1560, 2.4, 0.78, 4.0, mats.darkGlass);
   box("Accra trotro roof rack", 1460, 2.85, -1560, 1.8, 0.16, 4.0, mats.roof);
   for (const x of [1458.85, 1462.15]) for (const z of [-1561.8, -1558.2]) {
     const wheel = cylinder("Accra trotro rubber wheel", x, 0.55, z, 0.42, 0.24, mats.roof);
@@ -487,17 +489,30 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box("Fuel dispenser", x, 1.25, -1040, 1.25, 2.5, 1.2, mats.white, 0, true);
     box("Fuel dispenser display", x, 1.7, -1039.35, 0.7, 0.48, 0.08, mats.glass);
   }
-  for (let i = 0; i < 12; i++) {
-    const x = 950 + i * 34;
-    box("Osu streetlight pole", x, 4.5, -1320, 0.18, 9, 0.18, mats.roof);
-    box("Osu streetlight arm", x + 1.8, 8.8, -1320, 3.6, 0.12, 0.12, mats.roof);
-    box("Osu streetlight lamp", x + 3.4, 8.65, -1320, 0.8, 0.22, 0.5, mats.gold);
+  // Paired roadside luminaires: staggered along both verges, with real point
+  // lights aimed down at the carriageway instead of decorative poles only.
+  for (let i = 0; i < 10; i++) {
+    const x = 900 + i * 46;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -1350 + side * 24;
+    const armX = x - side * 2.0;
+    box("Osu streetlight pole", x, 4.5, z, 0.2, 9, 0.2, mats.roof);
+    box("Osu streetlight arm", armX, 8.8, z, 4.0, 0.14, 0.14, mats.roof);
+    const lamp = box("Osu streetlight LED head", x - side * 3.7, 8.62, z, 0.9, 0.2, 0.55, mats.gold);
+    const light = new Entity("Osu road surface light");
+    light.addComponent("light", {
+      type: "point", color: new Color(1, 0.78, 0.52),
+      intensity: 0, range: 46, falloffMode: 1, castShadows: false
+    });
+    light.setPosition(x - side * 3.7, 8.35, z);
+    app.root.addChild(light);
+    streetLights.push(light);
   }
 
   // Labadi marina watercraft props: a speedboat and a personal watercraft.
   box("Labadi speedboat hull", 2820, 0.65, -3960, 3.2, 0.85, 9.5, mats.white);
   box("Labadi speedboat deck", 2820, 1.15, -3960, 2.7, 0.22, 7.2, mats.red);
-  box("Labadi speedboat windscreen", 2820, 1.75, -3958.5, 1.9, 0.85, 0.18, mats.glass);
+  box("Labadi speedboat windscreen", 2820, 1.75, -3958.5, 1.9, 0.85, 0.18, mats.darkGlass);
   box("Labadi speedboat outboard motor", 2820, 0.95, -3965, 0.8, 1.2, 0.8, mats.roof);
   box("Labadi jet ski hull", 2840, 0.48, -3925, 1.1, 0.75, 2.8, mats.gold);
   box("Labadi jet ski seat", 2840, 0.95, -3924.8, 0.55, 0.55, 1.35, mats.roof);
@@ -671,6 +686,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
+    streetLights,
     spawn: { x: 1180, z: -1500 },
     taxiSpawn: { x: 1185, z: -1504 },
     interactables: [
