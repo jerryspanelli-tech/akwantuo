@@ -30,9 +30,13 @@ export type ApprovedMapOverpass = Readonly<{
 export function approvedMapPointToWorld(point: ApprovedMapPoint): WorldRoadPoint {
   const expandedX = point.x * 1.125 - 53.125;
   const expandedY = point.y * 1.125 - 37.5;
+  // Anchor the approved map's central junction to the existing Osu playable
+  // world so streamed roads load around the player instead of kilometres away.
+  const anchorX = 300 * 1.125 - 53.125;
+  const anchorY = 261 * 1.125 - 37.5;
   return {
-    x: -8000 + expandedX * 26,
-    z: 8500 - expandedY * 26
+    x: 1450 + (expandedX - anchorX) * 26,
+    z: -1350 - (expandedY - anchorY) * 26
   };
 }
 
