@@ -56,10 +56,10 @@
     <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z" data-district="Crown City District"/>
     <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z" data-district="Azure Coast District"/>
     <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z" data-district="Azure Coast District"/>
-    <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
+    <path id="district-labadi" class="south" d="M65 455 L110 452 L245 452 L260 475 L245 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
     <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z" data-district="Westhaven District"/>
     <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z" data-district="Northridge District"/>
-    <path id="district-nungua" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z" data-district="Azure Coast District"/>
+    <path id="district-nungua" class="north" d="M245 452 L430 452 L430 465 L420 497 L245 497 L260 475 Z" data-district="Azure Coast District"/>
   </g>
   <!-- Main road network -->
   <g>
@@ -90,10 +90,10 @@
     
     <text x="509" y="345">SPINTEX</text>
     <text x="584" y="415">TEMA</text>
-    <text x="76" y="478">LABADI</text>
+    <text x="135" y="478">LABADI</text>
     <text x="12" y="466">WEST COAST</text>
     <text x="184" y="290">NIMA / MAMOBI</text>
-    <text x="515" y="474">NUNGUA</text>
+    <text x="330" y="478">NUNGUA</text>
   </g>
   <!-- Existing landmarks -->
   <g>
@@ -101,7 +101,7 @@
     <circle class="number-dot" cx="300" cy="261" r="6"/><text class="number-text" x="300" y="261">24</text>
     <circle class="number-dot" cx="244" cy="355" r="6"/><text class="number-text" x="244" y="355">25</text>
     <circle class="number-dot" cx="400" cy="420" r="6"/><text class="number-text" x="400" y="420">26</text>
-    <circle class="number-dot" cx="105" cy="493" r="6"/><text class="number-text" x="105" y="493">27</text>
+    <circle class="number-dot" cx="190" cy="485" r="6"/><text class="number-text" x="190" y="485">27</text>
     <path d="M585 440 L635 445 L646 478 L605 490 L580 470 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M592 448 L628 455 M588 458 L633 466 M597 471 L620 478" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="612" cy="463" r="6"/><text class="number-text" x="612" y="463">22</text>
   </g>
   <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
