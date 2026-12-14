@@ -106,8 +106,14 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   // Ambient vehicles use the same approved road centrelines as the rendered network.
   // These Osu slices keep the starter traffic on the visible playable arterial.
   const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
-  const spawnRoad: Point[] = osuRoad.slice(2, 6);
-  const beachRoad: Point[] = osuRoad.slice(3, 7);
+  const interpolateRoadPoint = (a: Point, b: Point, t: number): Point => ({
+    x: a.x + (b.x - a.x) * t,
+    z: a.z + (b.z - a.z) * t
+  });
+  const osuWestApproach = interpolateRoadPoint(osuRoad[2], osuRoad[3], 0.85);
+  const osuEastApproach = interpolateRoadPoint(osuRoad[3], osuRoad[4], 0.15);
+  const spawnRoad: Point[] = [osuWestApproach, osuRoad[3], osuEastApproach];
+  const beachRoad: Point[] = [osuRoad[3], osuEastApproach, osuRoad[4]];
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
