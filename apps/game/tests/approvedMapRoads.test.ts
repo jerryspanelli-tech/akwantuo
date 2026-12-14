@@ -22,7 +22,10 @@ test("approved map coordinate transform applies the SVG footprint transform unif
   const eastSouth = approvedMapPointToWorld({ x: 646, y: 499 });
   assert.ok(westNorth.x < eastSouth.x);
   assert.ok(westNorth.z > eastSouth.z);
-  assert.ok(Math.abs((eastSouth.x - westNorth.x) - (eastSouth.z - westNorth.z)) < 1);
+  const xStep = approvedMapPointToWorld({ x: 1, y: 0 }).x - approvedMapPointToWorld({ x: 0, y: 0 }).x;
+  const zStep = approvedMapPointToWorld({ x: 0, y: 1 }).z - approvedMapPointToWorld({ x: 0, y: 0 }).z;
+  assert.equal(Math.abs(xStep), Math.abs(zStep));
+  assert.ok(eastSouth.x - westNorth.x > 18000);
 });
 
 test("the three approved overpasses retain their exact map crossing positions", () => {
