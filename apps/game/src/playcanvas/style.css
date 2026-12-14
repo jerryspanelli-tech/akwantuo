@@ -119,3 +119,7 @@
   .map-place-button{font-size:9px;min-height:32px;padding:6px}
   .map-route-status{font-size:10px;padding:7px 9px}
 }
+
+
+/* Square-cornered local map: no circular frame or rounded mask. */
+#minimap{border-radius:0!important;border:2px solid #e2bc78!important;box-shadow:0 4px 18px #0008!important;}
