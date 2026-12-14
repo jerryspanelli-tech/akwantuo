@@ -1,5 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
+import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -84,25 +85,16 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return root;
   }
 
-  const coastRoad: Point[] = [
-    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 }, { x: 1450, z: -1350 },
-    { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }, { x: 1450, z: -1350 },
-    { x: 1450, z: -1050 }, { x: 1450, z: -700 }
-  ];
-  const beachRoad: Point[] = [
-    { x: 1450, z: -1350 }, { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }
-  ];
-  const spawnRoad: Point[] = [
-    { x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 },
-    { x: 1450, z: -1350 }, { x: 1450, z: -1450 }, { x: 1180, z: -1450 }
-  ];
+  // Ambient vehicles use the same approved road centrelines as the rendered network.
+  // These Osu slices keep the starter traffic on the visible playable arterial.
+  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
+  const spawnRoad: Point[] = osuRoad.slice(2, 6);
+  const beachRoad: Point[] = osuRoad.slice(3, 7);
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.15, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.38, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 1, progress: 0.2, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.62, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
+    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 0, progress: 0.32, speed: 6.1, lane: 2.2 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
