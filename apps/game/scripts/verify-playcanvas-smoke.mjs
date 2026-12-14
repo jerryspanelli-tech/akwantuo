@@ -129,7 +129,7 @@ try {
 
     // Capture deterministic midday and midnight states so visual coverage does
     // not depend on the real Accra time when CI happens to run.
-    for (const scenario of [{ name: "day", hour: 12 }, { name: "night", hour: 0 }]) {
+    // Full day/night scene boots are expensive under CI SwiftShader. Run them once\n    // on desktop; other viewports still verify responsive boot and map HUD.\n    if (target.name === "desktop") {\n      for (const scenario of [{ name: "day", hour: 12 }, { name: "night", hour: 0 }]) {
       const lightingPage = await context.newPage();
       await lightingPage.goto(origin + "/playcanvas.html?akwantuoTime=" + scenario.hour, {
         waitUntil: "domcontentloaded", timeout: 30000
@@ -166,7 +166,7 @@ try {
       await lightingPage.close();
     }
 
-    if (pageErrors.length || failedLocalRequests.length) {
+    }\n\n    if (pageErrors.length || failedLocalRequests.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
     }
     console.log(target.name + ": PlayCanvas boot, WebGL2, controls, minimap and viewport checks passed", {
