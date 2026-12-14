@@ -7,11 +7,16 @@ import {
 } from "../src/world/approvedMapRoads.ts";
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
 
-test("approved map roads preserve the four primary map polylines and local connectors", () => {
+test("approved map roads retain a primary, collector and local street hierarchy", () => {
   const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
+  const collectors = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "collector");
   const local = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "local");
   assert.equal(primary.length, 4);
-  assert.equal(local.length, 17);
+  assert.equal(collectors.length, 9);
+  assert.equal(local.length, 8);
+  assert.ok(primary.every((road) => road.rightOfWayM === 60));
+  assert.ok(collectors.every((road) => road.rightOfWayM === 45));
+  assert.ok(local.every((road) => road.rightOfWayM === 30));
   assert.deepEqual(primary[0].mapPoints, [
     { x: 51, y: 252 }, { x: 138, y: 244 }, { x: 219, y: 253 },
     { x: 300, y: 261 }, { x: 387, y: 263 }, { x: 478, y: 307 }, { x: 587, y: 377 }
@@ -54,6 +59,7 @@ test("neighbourhood connectors have unique IDs, usable widths and connected cent
   assert.ok(APPROVED_MAP_ROAD_PATHS.every((road) =>
     road.points.length >= 2 &&
     Number.isFinite(road.widthM) &&
+    Number.isFinite(road.rightOfWayM) &&
     road.widthM >= 8 &&
     road.widthM <= 20 &&
     road.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
