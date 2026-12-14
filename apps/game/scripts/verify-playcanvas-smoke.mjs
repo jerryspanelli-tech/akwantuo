@@ -32,8 +32,9 @@ try {
 
     await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
-    const response = await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 30000 });
-    if (!response || response.status() !== 200) throw new Error(target.name + ": PlayCanvas page returned " + (response?.status() ?? "no response"));
+    if (!page.url().endsWith("/playcanvas.html")) {
+      throw new Error(target.name + ": root redirect did not open the PlayCanvas page: " + page.url());
+    }
 
     await page.waitForFunction(() => {
       const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
