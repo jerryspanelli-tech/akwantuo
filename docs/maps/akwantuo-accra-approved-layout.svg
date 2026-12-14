@@ -59,7 +59,7 @@
     <path id="district-labadi" class="south" d="M65 455 L110 452 L150 470 L146 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
     <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z" data-district="Westhaven District"/>
     <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z" data-district="Northridge District"/>
-    <path id="district-nungua-sakumono" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z" data-district="Azure Coast District"/>
+    <path id="district-nungua" class="north" d="M500 440 L560 445 L629 440 L645 488 L588 497 L510 497 L480 475 Z" data-district="Azure Coast District"/>
   </g>
   <!-- Main road network -->
   <g>
@@ -94,7 +94,6 @@
     <text x="12" y="466">WEST COAST</text>
     <text x="184" y="290">NIMA / MAMOBI</text>
     <text x="515" y="474">NUNGUA</text>
-    <text x="566" y="490">SAKUMONO</text>
   </g>
   <!-- Existing landmarks -->
   <g>
