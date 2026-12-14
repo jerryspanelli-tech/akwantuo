@@ -1,8 +1,8 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
-import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
@@ -78,9 +78,6 @@ export type RoadStreaming = {
  * on mobile instead of allowing two independent queues to spike a frame.
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
-  if (!isGreaterAccraLocalStreetNetworkValid()) {
-    throw new Error("Cannot stream an invalid Greater Accra local-street network.");
-  }
   const asphalt = makeMaterial(0.11, 0.125, 0.13);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
@@ -103,7 +100,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
-  const localStreetSegmentsByChunk = new Map<string, Array<Segment & { name: string; width: number }>>();
+  const overpassesByChunk = new Map<string, typeof APPROVED_MAP_OVERPASSES[number][]>();
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
@@ -136,14 +133,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     const a = coast[index], b = coast[index + 1], mid = midpoint(a, b);
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
-  for (const street of GREATER_ACCRA_LOCAL_STREETS) {
-    const points = subdividePolyline(street.points);
-    for (let index = 0; index < points.length - 1; index++) {
-      const a = points[index], b = points[index + 1], mid = midpoint(a, b);
-      addToBucket(localStreetSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b, name: street.name, width: street.width });
-    }
-  }
-
   // Prepare immutable segment descriptors once, then let each chunk visit only
   // the geometry it owns. This avoids rescanning the full arterial network on
   // every chunk load while preserving the same half-open midpoint ownership.
@@ -152,19 +141,22 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
-  for (const path of GREATER_ACCRA_ROAD_PATHS) {
-    if (!path.playableInFirstRelease) continue;
-    const motorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-    const width = roadWidth(path.roadSegmentId);
+  for (const path of APPROVED_MAP_ROAD_PATHS) {
+    const motorway = false;
+    const width = path.widthM;
     const points = smoothRoadCentreline(path.points);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const key = chunkKey(x, z);
-      const segment = { roadSegmentId: path.roadSegmentId, motorway, width, a, b };
+      const segment = { roadSegmentId: path.id, motorway, width, a, b };
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
+  }
+
+  for (const overpass of APPROVED_MAP_OVERPASSES) {
+    addToBucket(overpassesByChunk, chunkKey(overpass.center.x, overpass.center.z), overpass);
   }
 
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
@@ -304,31 +296,24 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         }
 
 
-        // Neighbourhood streets, market connectors and residential access roads.
-        for (const street of localStreetSegmentsByChunk.get(key) ?? []) {
-          const { a, b, name, width } = street;
-          const dx = b.x - a.x, dz = b.z - a.z;
-          const length = Math.hypot(dx, dz);
-          if (length < 2) continue;
-          const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-          const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-          await addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          await addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
-          if (width >= 12) {
-            for (const side of [-1, 1]) {
-              const offset = side * (width / 2 - 0.32);
-              const nx = Math.cos(yaw * Math.PI / 180) * offset;
-              const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-              await addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
-            }
+        // Grade-separated crossings are placed at the three approved map symbols.
+        for (const bridge of overpassesByChunk.get(key) ?? []) {
+          const deckY = bridge.deckHeightM;
+          await addBox(bridge.name + " elevated deck", bridge.center.x, deckY, bridge.center.z,
+            bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, true);
+          for (const side of [-1, 1]) {
+            const offset = side * (bridge.deckWidthM / 2 - 0.35);
+            const radians = bridge.headingDegrees * Math.PI / 180;
+            const nx = Math.cos(radians) * offset;
+            const nz = -Math.sin(radians) * offset;
+            await addBox(bridge.name + " safety barrier", bridge.center.x + nx, deckY + 0.65,
+              bridge.center.z + nz, 0.45, 1.3, bridge.deckLengthM, median, bridge.headingDegrees);
           }
-          if (/market|Oxford|beach/i.test(name)) {
-            for (const side of [-1, 1]) {
-              const offset = side * (width / 2 + 0.18);
-              const nx = Math.cos(yaw * Math.PI / 180) * offset;
-              const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-              await addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
-            }
+          for (const along of [-0.34, 0.34]) {
+            const radians = bridge.headingDegrees * Math.PI / 180;
+            const px = bridge.center.x + Math.sin(radians) * bridge.deckLengthM * along;
+            const pz = bridge.center.z + Math.cos(radians) * bridge.deckLengthM * along;
+            await addBox(bridge.name + " support pier", px, deckY / 2, pz, 2.2, deckY, 2.2, concrete, 0, true);
           }
         }
       } catch (error) {
