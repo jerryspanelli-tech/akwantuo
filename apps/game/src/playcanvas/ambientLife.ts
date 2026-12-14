@@ -121,7 +121,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         const darkenVehicleGlass = (node: any) => {
           for (const mesh of node.render?.meshInstances ?? []) {
             const material = mesh.material as any;
-            if (material && isVehicleGlassMaterialName(String(material.name ?? ""))) {
+            if (material && isVehicleGlassMaterialName(String(material.name ?? "") + " " + String(mesh.node?.name ?? ""))) {
               material.diffuse = new Color(0.008, 0.014, 0.022);
               material.opacity = 1;
               material.diffuseMap = null;
