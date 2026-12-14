@@ -498,7 +498,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     const armX = x - side * 2.0;
     box("Osu streetlight pole", x, 4.5, z, 0.2, 9, 0.2, mats.roof);
     box("Osu streetlight arm", armX, 8.8, z, 4.0, 0.14, 0.14, mats.roof);
-    const lamp = box("Osu streetlight LED head", x - side * 3.7, 8.62, z, 0.9, 0.2, 0.55, mats.gold);
+    box("Osu streetlight LED head", x - side * 3.7, 8.62, z, 0.9, 0.2, 0.55, mats.gold);
     const light = new Entity("Osu road surface light");
     light.addComponent("light", {
       type: "point", color: new Color(1, 0.78, 0.52),
@@ -658,9 +658,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     { name: "Spintex", x: 5600, z: -1150 }
   ]) {
     for (let stripe = 0; stripe < 7; stripe++) {
-      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z - 18, 1.05, 0.035, 6.5, mats.white);
+      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z, 1.05, 0.035, 6.5, mats.white);
     }
-    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
+    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 9, 18, 0.32, 0.8, mats.kerb);
   }
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
