@@ -189,6 +189,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     loadChunk: async (key) => {
       if (disposed) return;
       const root = new Entity("Greater Accra road chunk " + key);
+      // Keep partial batches hidden; publish visuals only when the chunk is complete.
+      root.enabled = false;
       app.root.addChild(root);
       let createdEntities = 0;
       const yieldAfterEntity = async () => {
@@ -334,6 +336,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         throw error;
       }
 
+      root.enabled = true;
       return { dispose() { root.destroy(); } };
     }
   });
