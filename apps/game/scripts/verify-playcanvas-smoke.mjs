@@ -127,6 +127,39 @@ try {
     await page.waitForTimeout(500);
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-smoke.png", fullPage: false });
 
+    // Capture deterministic midday and midnight states so visual coverage does
+    // not depend on the real Accra time when CI happens to run.
+    for (const scenario of [{ name: "day", hour: 12 }, { name: "night", hour: 0 }]) {
+      const lightingPage = await context.newPage();
+      await lightingPage.goto(origin + "/playcanvas.html?akwantuoTime=" + scenario.hour, {
+        waitUntil: "domcontentloaded", timeout: 30000
+      });
+      await lightingPage.waitForFunction(() =>
+        document.documentElement.dataset.akwantuoPlayCanvasReady === "true" &&
+        !!document.documentElement.dataset.akwantuoLightingAmbient,
+      undefined, { timeout: 60000 });
+      const lighting = await lightingPage.evaluate(() => ({
+        daylight: Number(document.documentElement.dataset.akwantuoLightingDaylight),
+        ambient: (document.documentElement.dataset.akwantuoLightingAmbient ?? "").split(",").map(Number),
+        moon: Number(document.documentElement.dataset.akwantuoLightingMoon)
+      }));
+      if (scenario.name === "night" && (
+        lighting.daylight !== 0 || lighting.ambient[0] < 0.12 ||
+        lighting.ambient[1] < 0.14 || lighting.ambient[2] < 0.2 || lighting.moon < 0.4
+      )) {
+        throw new Error(target.name + ": night lighting is below readability thresholds: " + JSON.stringify(lighting));
+      }
+      if (scenario.name === "day" && (lighting.daylight !== 1 || lighting.ambient[0] < 0.47 || lighting.moon > 0.03)) {
+        throw new Error(target.name + ": daytime lighting changed unexpectedly: " + JSON.stringify(lighting));
+      }
+      await lightingPage.waitForTimeout(700);
+      await lightingPage.screenshot({
+        path: "artifacts/akwantuo-" + target.name + "-" + scenario.name + "-lighting.png",
+        fullPage: false
+      });
+      await lightingPage.close();
+    }
+
     if (pageErrors.length || failedLocalRequests.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
     }
