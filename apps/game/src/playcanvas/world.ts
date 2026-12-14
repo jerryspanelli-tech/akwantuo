@@ -492,19 +492,20 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Paired roadside luminaires: staggered along both verges, with real point
   // lights aimed down at the carriageway instead of decorative poles only.
   for (let i = 0; i < 10; i++) {
-    const x = 900 + i * 46;
+    const x = 1000 + i * 48;
     const side = i % 2 === 0 ? -1 : 1;
-    const z = -1350 + side * 24;
-    const armX = x - side * 2.0;
+    const z = -1350 + side * 14;
+    const armZ = z - side * 2.0;
+    const lampZ = z - side * 3.7;
     box("Osu streetlight pole", x, 4.5, z, 0.2, 9, 0.2, mats.roof);
-    box("Osu streetlight arm", armX, 8.8, z, 4.0, 0.14, 0.14, mats.roof);
-    box("Osu streetlight LED head", x - side * 3.7, 8.62, z, 0.9, 0.2, 0.55, mats.gold);
+    box("Osu streetlight inward arm", x, 8.8, armZ, 0.14, 0.14, 4.0, mats.roof);
+    box("Osu streetlight LED head", x, 8.62, lampZ, 0.55, 0.2, 0.9, mats.gold);
     const light = new Entity("Osu road surface light");
     light.addComponent("light", {
       type: "point", color: new Color(1, 0.78, 0.52),
       intensity: 0, range: 46, falloffMode: 1, castShadows: false
     });
-    light.setPosition(x - side * 3.7, 8.35, z);
+    light.setPosition(x, 8.35, lampZ);
     app.root.addChild(light);
     streetLights.push(light);
   }
