@@ -1,0 +1,104 @@
+import { chromium } from "playwright";
+
+const origin = "http://127.0.0.1:4173";
+const targets = [
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false, touch: false },
+  { name: "iphone-8-plus-sized", viewport: { width: 414, height: 736 }, mobile: true, touch: true, scale: 3 },
+  { name: "compact-iphone-sized", viewport: { width: 375, height: 667 }, mobile: true, touch: true, scale: 2 }
+];
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
+});
+const failures = [];
+
+try {
+  for (const target of targets) {
+    const context = await browser.newContext({
+      viewport: target.viewport,
+      isMobile: target.mobile,
+      hasTouch: target.touch,
+      deviceScaleFactor: target.scale ?? 1
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    const failedLocalRequests = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("requestfailed", request => {
+      if (request.url().startsWith(origin)) {
+        failedLocalRequests.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
+      }
+    });
+
+    await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
+    const response = await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+    if (!response || response.status() !== 200) throw new Error(target.name + ": PlayCanvas page returned " + (response?.status() ?? "no response"));
+
+    await page.waitForFunction(() => {
+      const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
+      return state === "true" || state === "false";
+    }, undefined, { timeout: 60000 });
+
+    const boot = await page.evaluate(() => {
+      const canvas = document.querySelector("#application");
+      const rect = canvas?.getBoundingClientRect();
+      const gl = canvas?.getContext("webgl2");
+      const controls = ["#stick", "#jump", "#interact", "#exit", "#accelerate", "#reverse", "#minimap"];
+      return {
+        ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+        playerModel: document.documentElement.dataset.akwantuoPlayerModel ?? "",
+        loadingDone: document.querySelector("#loading")?.classList.contains("done") ?? false,
+        canvasVisible: !!rect && rect.width > 0 && rect.height > 0,
+        canvasWidth: rect?.width ?? 0,
+        canvasHeight: rect?.height ?? 0,
+        webgl2: !!gl,
+        controls: controls.map(selector => [selector, !!document.querySelector(selector)]),
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        pixelRatio: window.devicePixelRatio
+      };
+    });
+    if (boot.ready !== "true") throw new Error(target.name + ": PlayCanvas failed to boot: " + JSON.stringify(boot));
+    if (!boot.canvasVisible || !boot.webgl2) throw new Error(target.name + ": canvas/WebGL2 is unavailable: " + JSON.stringify(boot));
+    if (boot.controls.some(([, present]) => !present)) throw new Error(target.name + ": one or more core controls are missing: " + JSON.stringify(boot.controls));
+    if (target.mobile && boot.documentWidth > boot.viewportWidth + 1) {
+      throw new Error(target.name + ": page has horizontal overflow: " + JSON.stringify({ viewport: boot.viewportWidth, document: boot.documentWidth }));
+    }
+
+    await page.waitForFunction(() => {
+      const model = document.documentElement.dataset.akwantuoPlayerModel ?? "";
+      return model !== "" && model !== "loading";
+    }, undefined, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
+
+    const minimap = await page.evaluate(() => {
+      const canvas = document.querySelector("#minimap");
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) return { exists: false, painted: false };
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let painted = false;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) { painted = true; break; }
+      return { exists: true, painted };
+    });
+    if (!minimap.exists || !minimap.painted) throw new Error(target.name + ": minimap did not render: " + JSON.stringify(minimap));
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-smoke.png", fullPage: false });
+
+    if (pageErrors.length || failedLocalRequests.length) {
+      throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
+    }
+    console.log(target.name + ": PlayCanvas boot, WebGL2, controls, minimap and viewport checks passed", {
+      ...boot, playerModel: await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel), minimap
+    });
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  console.error(failures.join("\\n"));
+  process.exit(1);
+}
+console.log("PlayCanvas browser smoke checks passed on desktop and two iPhone-sized Chromium viewports. These are emulated browser checks, not physical-device tests.");
