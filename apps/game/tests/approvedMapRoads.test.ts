@@ -26,6 +26,7 @@ test("approved map coordinate transform applies the SVG footprint transform unif
   const zStep = approvedMapPointToWorld({ x: 0, y: 1 }).z - approvedMapPointToWorld({ x: 0, y: 0 }).z;
   assert.equal(Math.abs(xStep), Math.abs(zStep));
   assert.ok(eastSouth.x - westNorth.x > 18000);
+  assert.deepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 });
 });
 
 test("the three approved overpasses retain their exact map crossing positions", () => {
