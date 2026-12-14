@@ -20,6 +20,7 @@ test("loads nearby chunks and retains them until the unload radius is crossed", 
   manager.update({ x: 0, z: 0 });
   await tick();
   assert.ok(manager.getLoadedChunkKeys().includes("0:0"));
+  assert.equal(manager.isChunkLoaded("0:0"), true);
 
   manager.update({ x: 1300, z: 0 });
   assert.ok(manager.getLoadedChunkKeys().includes("0:0"));
@@ -27,6 +28,7 @@ test("loads nearby chunks and retains them until the unload radius is crossed", 
   manager.update({ x: 2000, z: 0 });
   await tick();
   assert.ok(!manager.getLoadedChunkKeys().includes("0:0"));
+  assert.equal(manager.isChunkLoaded("0:0"), false);
   assert.ok(unloaded.includes("0:0"));
   manager.dispose();
 });
