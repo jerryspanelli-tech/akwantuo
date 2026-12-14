@@ -8,7 +8,8 @@ import {
   approvedMapPointToWorld,
   getRoadMarkingPlan,
   OSU_PLAYER_SPAWN,
-  OSU_TAXI_SPAWN
+  OSU_TAXI_SPAWN,
+  getOverpassRampPlan
 } from "../src/world/approvedMapRoads.ts";
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
 
@@ -131,4 +132,13 @@ test("Osu taxi spawns on the approved road centreline and the player starts near
   assert.ok(taxiDistance < 1, "taxi must spawn on the approved Osu road centreline");
   assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) >= 12);
   assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) <= 30);
+});
+
+
+test("overpass ramps rise gradually from the terrain to the deck", () => {
+  const ramp = getOverpassRampPlan(5.5);
+  assert.equal(ramp.lengthM, 45);
+  assert.ok(ramp.riseM > 5.5);
+  assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
+  assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
 });
