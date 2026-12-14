@@ -120,7 +120,7 @@
     <g><circle class="number-dot" cx="228" cy="290" r="6"/><text class="number-text" x="228" y="290">10</text></g>
     <g><circle class="number-dot" cx="169" cy="368" r="6"/><text class="number-text" x="169" y="368">11</text></g>
     <g><circle class="number-dot" cx="466" cy="273" r="6"/><text class="number-text" x="466" y="273">12</text></g>
-    <g><circle class="number-dot" cx="420" cy="455" r="6"/><text class="number-text" x="420" y="455">13</text></g>
+    <g><circle class="number-dot" cx="150" cy="458" r="6"/><text class="number-text" x="150" y="458">13</text></g>
     <g><circle class="number-dot" cx="490" cy="468" r="6"/><text class="number-text" x="490" y="468">14</text></g>
     <g><circle class="number-dot" cx="550" cy="480" r="6"/><text class="number-text" x="550" y="480">15</text></g>
     <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">16</text></g>
@@ -137,7 +137,7 @@
   <!-- Three compact Osu subdistricts, following the Oxford Street / colonial township structure. -->
   <g id="osu-subdistrict-labels" class="area-extra">
     <text x="352" y="425">WEST OF</text><text x="352" y="433">OXFORD ST</text>
-    <text x="388" y="414">OXFORD ST</text><text x="388" y="422">&amp; ENVIRONS</text>
+    <text x="386" y="380">OXFORD ST</text><text x="386" y="388">&amp; ENVIRONS</text>
     <text x="419" y="425">OSU</text><text x="419" y="433">COLONIAL</text>
   </g>
   <!-- Full landmark names are kept in the numbered key to prevent label collisions on the map. -->
