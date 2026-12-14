@@ -23,11 +23,11 @@ export function getLightingState(hourOfDay: number): LightingState {
     sunIntensity: 0.025 + daylight * 1.45,
     // A stronger cool fill keeps roads, buildings and the player readable,
     // while remaining substantially dimmer than daytime illumination.
-    moonIntensity: 0.025 + night * 0.42,
+    moonIntensity: 0.025 + night * 0.72,
     ambient: {
-      r: 0.12 + daylight * 0.36 + starFade * 0.025,
-      g: 0.14 + daylight * 0.31 + starFade * 0.035,
-      b: 0.20 + daylight * 0.20 + starFade * 0.075
+      r: 0.24 + daylight * 0.24 + starFade * 0.025,
+      g: 0.28 + daylight * 0.17 + starFade * 0.035,
+      b: 0.36 + daylight * 0.04 + starFade * 0.075
     },
     sky: {
       r: 0.006 + daylight * 0.57 + starFade * 0.018,
