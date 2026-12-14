@@ -18,25 +18,6 @@ type RoadPoint = Readonly<{ x: number; z: number }>;
 
 /** Smooth authored road centrelines so junction approaches do not become
  * disconnected straight slabs. Sampling density scales with segment length. */
-function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
-  if (points.length < 3) return [...points];
-  const result: RoadPoint[] = [points[0]];
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(4, Math.ceil(span / 240));
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps, t2 = t * t, t3 = t2 * t;
-      const x = 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3);
-      const z = 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3);
-      result.push({x,z});
-    }
-  }
-  return result;
-}
 /** Spatial lookup for persistent collision footprints. This keeps collision
  * authoritative while visual district geometry is progressively streamed. */
 export function createWorldBlockerIndex(blockers: readonly WorldBlocker[], cellSize = 300) {
@@ -227,7 +208,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // repeatedly resampling every road while searching for safe building sites.
   const roadCorridors = APPROVED_MAP_ROAD_PATHS
     .flatMap((path) => {
-      const points = smoothRoadCentreline(path.points);
+      const points = path.points;
       return points.slice(0, -1).map((a, index) => ({
         a, b: points[index + 1], halfRoad: path.widthM / 2
       }));
