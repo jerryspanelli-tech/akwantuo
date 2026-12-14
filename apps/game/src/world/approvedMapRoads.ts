@@ -11,6 +11,13 @@ export type ApprovedMapRoadPath = Readonly<{
   points: readonly WorldRoadPoint[];
 }>;
 
+
+export function getRoadMarkingPlan(roadClass: "primary" | "collector" | "local") {
+  return roadClass === "local"
+    ? { centerLine: false, edgeLines: false }
+    : { centerLine: true, edgeLines: true };
+}
+
 export type ApprovedMapOverpass = Readonly<{
   id: string;
   name: string;
