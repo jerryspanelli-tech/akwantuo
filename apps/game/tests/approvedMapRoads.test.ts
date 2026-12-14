@@ -73,3 +73,31 @@ test("local access streets stay unpainted while higher-order roads receive lane 
   assert.deepEqual(getRoadMarkingPlan("collector"), { centerLine: true, edgeLines: true });
   assert.deepEqual(getRoadMarkingPlan("local"), { centerLine: false, edgeLines: false });
 });
+
+
+test("new neighbourhood streets keep clear space around named landmark pins", () => {
+  const protectedLandmarks = [
+    { x: 111, y: 105 }, { x: 130, y: 119 }, { x: 348, y: 115 },
+    { x: 367, y: 132 }, { x: 228, y: 290 }, { x: 292, y: 278 },
+    { x: 244, y: 355 }, { x: 400, y: 420 }, { x: 612, y: 463 },
+    { x: 265, y: 316 }
+  ];
+  const newStreets = APPROVED_MAP_ROAD_PATHS.filter((road) => road.id.startsWith("approved-local-"));
+  const distanceToSegment = (point: {x:number;y:number}, a: {x:number;y:number}, b: {x:number;y:number}) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared));
+    return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t));
+  };
+  for (const road of newStreets) {
+    for (let index = 0; index < road.mapPoints.length - 1; index++) {
+      const a = road.mapPoints[index], b = road.mapPoints[index + 1];
+      for (const landmark of protectedLandmarks) {
+        assert.ok(
+          distanceToSegment(landmark, a, b) > 4,
+          `${road.id} must not crowd the landmark at ${landmark.x},${landmark.y}`
+        );
+      }
+    }
+  }
+});
