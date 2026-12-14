@@ -774,7 +774,7 @@ async function boot() {
       map.clearRect(0, 0, width, height);
       map.fillStyle = "#091511"; map.fillRect(0, 0, width, height);
       map.save();
-      map.beginPath(); map.arc(width / 2, height / 2, radius, 0, Math.PI * 2); map.clip();
+      map.beginPath(); map.rect(0, 0, width, height); map.clip();
       map.fillStyle = "#182a22"; map.fillRect(0, 0, width, height);
       // Rotate the world around the player so the direction of travel stays up,
       // as in a GTA radar. Coordinates are the same metres used by the 3D world.
@@ -843,8 +843,7 @@ async function boot() {
       map.fillStyle = "#f3c56f"; map.fill(); map.strokeStyle = "#fff4d8"; map.lineWidth = 1.3; map.stroke();
       map.restore();
       // Radar rim and north/heading tick.
-      map.beginPath(); map.arc(width / 2, height / 2, radius, 0, Math.PI * 2);
-      map.strokeStyle = "#e3bd7a"; map.lineWidth = 3; map.stroke();
+      map.strokeStyle = "#e3bd7a"; map.lineWidth = 3; map.strokeRect(1.5, 1.5, width - 3, height - 3);
     }
     if (status) status.textContent = firstJourneyComplete ? "LABADI BEACH · ARRIVED" : inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (objective) objective.textContent = firstJourneyComplete ? "Journey complete · Welcome to Labadi Beach!" : inVehicle ? "Drive towards Labadi Beach" : "Explore Osu and find the taxi";
