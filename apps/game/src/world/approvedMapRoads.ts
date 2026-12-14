@@ -21,6 +21,16 @@ export function getRoadMarkingPlan(roadClass: "primary" | "collector" | "local")
     : { centerLine: true, edgeLines: true };
 }
 
+export function getOverpassRampPlan(deckHeightM: number, groundY = -0.22, rampLengthM = 45) {
+  const riseM = Math.max(0, deckHeightM - groundY);
+  return {
+    lengthM: rampLengthM,
+    riseM,
+    centerY: (deckHeightM + groundY) / 2,
+    pitchDegrees: Math.atan2(riseM, rampLengthM) * 180 / Math.PI
+  };
+}
+
 export type ApprovedMapOverpass = Readonly<{
   id: string;
   name: string;
