@@ -695,6 +695,7 @@ async function boot() {
       sun.setEulerAngles(90 - sunElevation * 72, hourOfDay * 15 + 90, 0);
     }
     if (moonLight.light) moonLight.light.intensity = lighting.moonIntensity;
+    upgradeAmbientPedestrians.setNight(night);
     for (const streetLight of world.streetLights) {
       if (streetLight.light) streetLight.light.intensity = night * 1.65;
     }
