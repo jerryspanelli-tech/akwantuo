@@ -1,4 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { isVehicleGlassMaterialName } from "./vehicleFeedback";
+import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -13,6 +15,7 @@ type Walker = {
   rightArm: Entity | null;
   phase: number;
 };
+export type AmbientLifeUpgrade = ((container: any) => void) & { setNight(night: number): void };
 type TrafficUnit = {
   root: Entity;
   route: Point[];
@@ -22,10 +25,11 @@ type TrafficUnit = {
   lane: number;
 };
 
-export function createAmbientLife(app: AppBase): (container: any) => void {
+export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
-    glass: makeMaterial(0.12, 0.27, 0.31),
+    glass: makeMaterial(0.008, 0.014, 0.022),
+    headlamp: makeMaterial(0.92, 0.86, 0.68),
     tyre: makeMaterial(0.025, 0.03, 0.03),
     taxi: makeMaterial(0.82, 0.68, 0.25),
     trotro: makeMaterial(0.12, 0.36, 0.24),
@@ -65,6 +69,21 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return entity;
   }
 
+  const trafficHeadlights: Entity[] = [];
+  const attachHeadlights = (root: Entity, width: number, height: number, length: number) => {
+    for (const side of [-1, 1]) {
+      part(root, root.name + " LED headlamp", "box", materials.headlamp,
+        [side * width * 0.34, height * 0.48, length * 0.5 + 0.025], [0.28, 0.14, 0.07]);
+      const beam = new Entity(root.name + " forward headlight beam");
+      beam.addComponent("light", { type: "spot", color: new Color(1, 0.9, 0.7), intensity: 0,
+        range: 38, innerConeAngle: 24, outerConeAngle: 42, falloffMode: 1, castShadows: false });
+      beam.setLocalPosition(side * width * 0.34, height * 0.5, length * 0.5);
+      beam.setLocalEulerAngles(-90, 0, 0);
+      root.addChild(beam);
+      trafficHeadlights.push(beam);
+    }
+  };
+
   function createVehicle(name: string, bodyMaterial: StandardMaterial, width: number, length: number, height: number, minibus = false): Entity {
     const root = new Entity(name);
     part(root, name + " lower body", "box", bodyMaterial, [0, height * 0.48, 0], [width, height * 0.58, length]);
@@ -75,6 +94,7 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         wheel.name = name + " wheel";
       }
     }
+    attachHeadlights(root, width, height, length);
     if (minibus) {
       part(root, name + " yellow route stripe", "box", materials.trotroStripe, [0, height * 0.62, -length * 0.03], [width * 1.01, 0.22, length * 0.68]);
       part(root, name + " roof rack", "box", materials.black, [0, height * 1.32, 0], [width * 0.76, 0.12, length * 0.65]);
@@ -83,25 +103,22 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return root;
   }
 
-  const coastRoad: Point[] = [
-    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 }, { x: 1450, z: -1350 },
-    { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }, { x: 1450, z: -1350 },
-    { x: 1450, z: -1050 }, { x: 1450, z: -700 }
-  ];
-  const beachRoad: Point[] = [
-    { x: 1450, z: -1350 }, { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }
-  ];
-  const spawnRoad: Point[] = [
-    { x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 },
-    { x: 1450, z: -1350 }, { x: 1450, z: -1450 }, { x: 1180, z: -1450 }
-  ];
+  // Ambient vehicles use the same approved road centrelines as the rendered network.
+  // These Osu slices keep the starter traffic on the visible playable arterial.
+  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
+  const interpolateRoadPoint = (a: Point, b: Point, t: number): Point => ({
+    x: a.x + (b.x - a.x) * t,
+    z: a.z + (b.z - a.z) * t
+  });
+  const osuWestApproach = interpolateRoadPoint(osuRoad[2], osuRoad[3], 0.85);
+  const osuEastApproach = interpolateRoadPoint(osuRoad[3], osuRoad[4], 0.15);
+  const spawnRoad: Point[] = [osuWestApproach, osuRoad[3], osuEastApproach];
+  const beachRoad: Point[] = [osuRoad[3], osuEastApproach, osuRoad[4]];
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.15, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.38, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 1, progress: 0.2, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.62, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
+    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.32, speed: 6.1, lane: 2.2 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -117,6 +134,20 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
         if (!Array.isArray(container.renders) || container.renders.length === 0) return;
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
+        attachHeadlights(model, 2, 1.6, 4.5);
+        const darkenVehicleGlass = (node: any) => {
+          for (const mesh of node.render?.meshInstances ?? []) {
+            const material = mesh.material as any;
+            if (material && isVehicleGlassMaterialName(String(material.name ?? "") + " " + String(mesh.node?.name ?? ""))) {
+              material.diffuse = new Color(0.008, 0.014, 0.022);
+              material.opacity = 1;
+              material.diffuseMap = null;
+              material.update();
+            }
+          }
+          for (const child of node.children ?? []) darkenVehicleGlass(child);
+        };
+        darkenVehicleGlass(model);
         model.setLocalScale(scale[0], scale[1], scale[2]);
         app.root.addChild(model);
         unit.root.destroy();
@@ -251,5 +282,12 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
       }
     }
   });
-  return upgradePedestrians;
+  const upgrade = upgradePedestrians as AmbientLifeUpgrade;
+  upgrade.setNight = (night: number) => {
+    const intensity = Math.max(0, Math.min(1, night)) * 1.15;
+    for (const beam of trafficHeadlights) {
+      if (beam.light) beam.light.intensity = intensity;
+    }
+  };
+  return upgrade;
 }

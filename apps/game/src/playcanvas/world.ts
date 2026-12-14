@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
-import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { APPROVED_MAP_ROAD_PATHS, OSU_PLAYER_SPAWN, OSU_TAXI_SPAWN } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
@@ -17,25 +18,6 @@ type RoadPoint = Readonly<{ x: number; z: number }>;
 
 /** Smooth authored road centrelines so junction approaches do not become
  * disconnected straight slabs. Sampling density scales with segment length. */
-function smoothRoadCentreline(points: readonly RoadPoint[]): RoadPoint[] {
-  if (points.length < 3) return [...points];
-  const result: RoadPoint[] = [points[0]];
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
-    const steps = Math.max(4, Math.ceil(span / 240));
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps, t2 = t * t, t3 = t2 * t;
-      const x = 0.5 * (2*p1.x + (-p0.x+p2.x)*t + (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2 + (-p0.x+3*p1.x-3*p2.x+p3.x)*t3);
-      const z = 0.5 * (2*p1.z + (-p0.z+p2.z)*t + (2*p0.z-5*p1.z+4*p2.z-p3.z)*t2 + (-p0.z+3*p1.z-3*p2.z+p3.z)*t3);
-      result.push({x,z});
-    }
-  }
-  return result;
-}
 /** Spatial lookup for persistent collision footprints. This keeps collision
  * authoritative while visual district geometry is progressively streamed. */
 export function createWorldBlockerIndex(blockers: readonly WorldBlocker[], cellSize = 300) {
@@ -74,6 +56,7 @@ export type GreaterAccraWorld = {
   taxiSpawn: { x: number; z: number };
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
   districtVisuals: DistrictVisualDescriptor[];
+  streetLights: Entity[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -87,6 +70,7 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
 export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
+  const streetLights: Entity[] = [];
   let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
@@ -96,7 +80,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     sand: material(0.76, 0.66, 0.48), sea: material(0.035, 0.20, 0.29),
     deepSea: material(0.018, 0.12, 0.21), green: material(0.07, 0.27, 0.18),
     gold: material(0.76, 0.52, 0.20), red: material(0.50, 0.14, 0.12),
-    glass: material(0.12, 0.25, 0.28), concrete: material(0.54, 0.52, 0.46),
+    glass: material(0.12, 0.25, 0.28), darkGlass: material(0.008, 0.014, 0.022), concrete: material(0.54, 0.52, 0.46),
     lightConcrete: material(0.69, 0.66, 0.58), roof: material(0.29, 0.21, 0.16),
     market: material(0.63, 0.35, 0.19), industrial: material(0.38, 0.42, 0.39),
     modern: material(0.35, 0.43, 0.45), residential: material(0.68, 0.55, 0.39),
@@ -224,20 +208,11 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Precompute the same smoothed road segments used by the renderer. This
   // keeps building clearance aligned with the visible carriageways and avoids
   // repeatedly resampling every road while searching for safe building sites.
-  const roadCorridors = GREATER_ACCRA_ROAD_PATHS
-    .filter((path) => path.playableInFirstRelease)
+  const roadCorridors = APPROVED_MAP_ROAD_PATHS
     .flatMap((path) => {
-      const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-      const width = path.roadSegmentId.startsWith("n1-tema") ? 23 :
-        path.roadSegmentId.startsWith("n1") ? 19 :
-        path.roadSegmentId.startsWith("n6") ? 19 :
-        path.roadSegmentId.startsWith("n4") ? 17 :
-        path.roadSegmentId.includes("spintex") ? 14 :
-        path.roadSegmentId.includes("ring-road") ? 13 :
-        path.roadSegmentId === "la-beach-road" ? 10 : 12;
-      const points = smoothRoadCentreline(path.points);
+      const points = path.points;
       return points.slice(0, -1).map((a, index) => ({
-        a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
+        a, b: points[index + 1], halfRoad: path.widthM / 2
       }));
     });
   // Road-clearance queries run repeatedly while placing procedural district
@@ -486,8 +461,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Parked Ghanaian trotro minibus prop near the Osu district.
   box("Accra trotro minibus body", 1460, 1.35, -1560, 2.35, 2.7, 5.4, mats.green, 0, true);
-  box("Accra trotro windscreen", 1460, 2.35, -1557.2, 1.95, 0.9, 0.12, mats.glass);
-  box("Accra trotro side windows", 1460, 2.15, -1560, 2.4, 0.78, 4.0, mats.glass);
+  box("Accra trotro windscreen", 1460, 2.35, -1557.2, 1.95, 0.9, 0.12, mats.darkGlass);
+  box("Accra trotro side windows", 1460, 2.15, -1560, 2.4, 0.78, 4.0, mats.darkGlass);
   box("Accra trotro roof rack", 1460, 2.85, -1560, 1.8, 0.16, 4.0, mats.roof);
   for (const x of [1458.85, 1462.15]) for (const z of [-1561.8, -1558.2]) {
     const wheel = cylinder("Accra trotro rubber wheel", x, 0.55, z, 0.42, 0.24, mats.roof);
@@ -514,17 +489,31 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box("Fuel dispenser", x, 1.25, -1040, 1.25, 2.5, 1.2, mats.white, 0, true);
     box("Fuel dispenser display", x, 1.7, -1039.35, 0.7, 0.48, 0.08, mats.glass);
   }
-  for (let i = 0; i < 12; i++) {
-    const x = 950 + i * 34;
-    box("Osu streetlight pole", x, 4.5, -1320, 0.18, 9, 0.18, mats.roof);
-    box("Osu streetlight arm", x + 1.8, 8.8, -1320, 3.6, 0.12, 0.12, mats.roof);
-    box("Osu streetlight lamp", x + 3.4, 8.65, -1320, 0.8, 0.22, 0.5, mats.gold);
+  // Paired roadside luminaires: staggered along both verges, with real point
+  // lights aimed down at the carriageway instead of decorative poles only.
+  for (let i = 0; i < 10; i++) {
+    const x = 1000 + i * 48;
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -1350 + side * 14;
+    const armZ = z - side * 2.0;
+    const lampZ = z - side * 3.7;
+    box("Osu streetlight pole", x, 4.5, z, 0.2, 9, 0.2, mats.roof);
+    box("Osu streetlight inward arm", x, 8.8, armZ, 0.14, 0.14, 4.0, mats.roof);
+    box("Osu streetlight LED head", x, 8.62, lampZ, 0.55, 0.2, 0.9, mats.gold);
+    const light = new Entity("Osu road surface light");
+    light.addComponent("light", {
+      type: "point", color: new Color(1, 0.78, 0.52),
+      intensity: 0, range: 46, falloffMode: 1, castShadows: false
+    });
+    light.setPosition(x, 8.35, lampZ);
+    app.root.addChild(light);
+    streetLights.push(light);
   }
 
   // Labadi marina watercraft props: a speedboat and a personal watercraft.
   box("Labadi speedboat hull", 2820, 0.65, -3960, 3.2, 0.85, 9.5, mats.white);
   box("Labadi speedboat deck", 2820, 1.15, -3960, 2.7, 0.22, 7.2, mats.red);
-  box("Labadi speedboat windscreen", 2820, 1.75, -3958.5, 1.9, 0.85, 0.18, mats.glass);
+  box("Labadi speedboat windscreen", 2820, 1.75, -3958.5, 1.9, 0.85, 0.18, mats.darkGlass);
   box("Labadi speedboat outboard motor", 2820, 0.95, -3965, 0.8, 1.2, 0.8, mats.roof);
   box("Labadi jet ski hull", 2840, 0.48, -3925, 1.1, 0.75, 2.8, mats.gold);
   box("Labadi jet ski seat", 2840, 0.95, -3924.8, 0.55, 0.55, 1.35, mats.roof);
@@ -670,9 +659,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     { name: "Spintex", x: 5600, z: -1150 }
   ]) {
     for (let stripe = 0; stripe < 7; stripe++) {
-      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z - 18, 1.05, 0.035, 6.5, mats.white);
+      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z, 1.05, 0.035, 6.5, mats.white);
     }
-    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
+    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 9, 18, 0.32, 0.8, mats.kerb);
   }
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
@@ -698,8 +687,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
-    spawn: { x: 1180, z: -1500 },
-    taxiSpawn: { x: 1185, z: -1504 },
+    streetLights,
+    spawn: { x: OSU_PLAYER_SPAWN.x, z: OSU_PLAYER_SPAWN.z },
+    taxiSpawn: { x: OSU_TAXI_SPAWN.x, z: OSU_TAXI_SPAWN.z },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
