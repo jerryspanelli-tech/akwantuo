@@ -180,6 +180,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     loadRadius: 850,
     unloadRadius: 1250,
     maxConcurrentLoads: 1,
+    onChunkError: (key, error) => {
+      console.warn(
+        `[AKWANTUO] World chunk ${key} failed on attempt ${manager.getChunkFailureCount(key)}.`,
+        error
+      );
+    },
     loadChunk: async (key) => {
       if (disposed) return;
       const root = new Entity("Greater Accra road chunk " + key);
@@ -337,7 +343,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       if (!disposed) manager.update(position);
     },
     isChunkLoadedAt(x, z) {
-      return manager.getLoadedChunkKeys().includes(chunkKey(x, z));
+      return manager.isChunkLoaded(chunkKey(x, z));
     },
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);
