@@ -56,10 +56,10 @@
     <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z" data-district="Crown City District"/>
     <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z" data-district="Azure Coast District"/>
     <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z" data-district="Azure Coast District"/>
-    <path id="district-labadi" class="south" d="M65 455 L110 452 L245 452 L260 475 L245 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
+    <path id="district-labadi" class="south" d="M65 455 L110 452 L245 452 L245 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
     <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z" data-district="Westhaven District"/>
     <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z" data-district="Northridge District"/>
-    <path id="district-nungua" class="north" d="M245 452 L430 452 L430 465 L420 497 L245 497 L260 475 Z" data-district="Azure Coast District"/>
+    <path id="district-nungua" class="north" d="M245 452 L430 452 L430 465 L420 497 L245 497 Z" data-district="Azure Coast District"/>
   </g>
   <!-- Main road network -->
   <g>
@@ -94,6 +94,7 @@
     <text x="12" y="466">WEST COAST</text>
     <text x="184" y="290">NIMA / MAMOBI</text>
     <text x="330" y="478">NUNGUA</text>
+    <text x="590" y="486" style="font:700 7px Arial,sans-serif;letter-spacing:.25px;fill:#34483e">TEMA PORT</text>
   </g>
   <!-- Existing landmarks -->
   <g>
@@ -114,7 +115,7 @@
     <g><circle class="number-dot" cx="283" cy="380" r="6"/><text class="number-text" x="283" y="380">5</text></g>
     <g><circle class="number-dot" cx="313" cy="397" r="6"/><text class="number-text" x="313" y="397">6</text></g>
     <g><circle class="number-dot" cx="263" cy="397" r="6"/><text class="number-text" x="263" y="397">7</text></g>
-    <g><circle class="number-dot" cx="177" cy="486" r="6"/><text class="number-text" x="177" y="486">8</text></g>
+    <g><circle class="number-dot" cx="185" cy="442" r="6"/><text class="number-text" x="185" y="442">8</text></g>
     <g><circle class="number-dot" cx="207" cy="385" r="6"/><text class="number-text" x="207" y="385">9</text></g>
     <g><circle class="number-dot" cx="228" cy="290" r="6"/><text class="number-text" x="228" y="290">10</text></g>
     <g><circle class="number-dot" cx="169" cy="368" r="6"/><text class="number-text" x="169" y="368">11</text></g>
