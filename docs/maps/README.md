@@ -25,8 +25,8 @@
 
 
 ## Expanded landmark and area pass (draft)
-- The SVG now has 17 individually named, editable illustrative neighbourhood/zone footprints: Achimota, Legon, Madina/Adenta, Kaneshie, Airport City, East Legon, Dansoman, Accra Central, Osu, Spintex, Tema, Labadi, West Coast, Nima/Mamobi and Nungua/Sakumono.
-- The map includes a numbered landmark key with all 27 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
+- The SVG now has 17 individually named, editable illustrative neighbourhood/zone footprints: Achimota, Legon, Madina/Adenta, Kaneshie, Airport City, East Legon, Dansoman, Accra Central, Osu, Spintex, Tema, Labadi, West Coast, Nima/Mamobi and Nungua.
+- The map includes a numbered landmark key with all 26 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
 - The six original reference landmarks remain represented: University of Ghana, Kotoka Airport, Makola, Osu Castle, Labadi Beach and Tema Port area.
 - The district footprints and numbered landmark dots are schematic planning annotations. Accra Central has been given a roomier footprint for its dense civic/historic landmark cluster; Osu is visually smaller; Labadi is a distinct coastal footprint. This is a visual balance pass, not a claim that district size should be determined by landmark count. Precise boundaries, coordinates, current public access, facility status and game-world footprint must be checked before production placement. Do not interpret their positions as surveyed.
 - Landmark research references: Visit Ghana's Greater Accra guide (https://visitghana.com/greater-accra/), Accra Metropolitan Assembly (https://www.ama.gov.gh/), Ghana Museums and Monuments Board (https://gmmb.gov.gh/the-national-museum-accra-1957/), and Ghana Health Service Greater Accra regional overview (https://ghs.gov.gh/regions/greater-accra-region).
@@ -44,14 +44,14 @@
 - Moved Nima/Mamobi inland, north of Accra Central; expanded the Accra Central footprint around its historic/civic landmark cluster; reduced Osu's footprint; and separated Labadi as a distinct coastal area.
 - Moved the Labadi Beach marker to the southern shoreline and Jamestown Lighthouse to the western shoreline. Shifted the Tema Port graphic to the eastern coastal/harbour edge.
 - Reworked the principal east-west, north-south and coastal road strokes to better connect the western, central, Airport City/East Legon, Labadi/Nungua and Tema areas.
-- Kept the 27-item landmark index, all 17 neighbourhood/zone labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
+- Kept the 26-item landmark index, all 17 neighbourhood/zone labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
 - Geographic cross-check references: Ghana Statistical Service Greater Accra map (https://census2020.statsghana.gov.gh/gssmain/fileUpload/pressrelease/2021%20PHC%20Media%20Kit%20May.pdf), Local Government Service Greater Accra MMDA listing (https://lgs.gov.gh/greater-accra/), and Ministry of Food and Agriculture Greater Accra regional profile (https://mofa.gov.gh/site/directorates/48-regional-directorates/greater-accra-region).
 - This remains a schematic map review draft, not an official boundary map, surveyed GIS layer, navigable road graph or approved PlayCanvas world geometry. No playable game files were changed and nothing was merged or deployed.
 
 
 ## Osu and western-coast correction (review draft)
 - Split the compact Osu footprint into three editable subdistricts: West of Oxford Street, Oxford Street and environs, and Osu Colonial Township. The subdivision is a planning interpretation of the documented three-part Osu study-area structure; it is not an official boundary dataset.
-- Shifted the Labadi district footprint and Labadi Beach marker to the western coastal side of this illustrative map, clearly separated from the Nungua/Sakumono footprint farther east, following the user's latest map-direction correction.
+- Shifted the Labadi district footprint and Labadi Beach marker to the western coastal side of this illustrative map, clearly separated from the Nungua footprint farther east, following the user's latest map-direction correction.
 - Added direct text labels beside every distinct landmark marker on the map, while retaining the numbered landmark index as a secondary reference. Tema Port is shown once as one distinct named site.
 - Added schematic road-corridor labels to clarify the primary connections. Road names and alignments remain illustrative and require geographic verification before routing or PlayCanvas implementation.
 - No additional cities or destinations were added. The 12.5% expansion and approved overall Greater Accra map scope remain unchanged.
@@ -80,7 +80,7 @@ The user approved five original district names for the Greater Accra game-world 
 2. **Northridge District** — Achimota, Legon, Madina/Adenta and Nima/Mamobi neighbourhood areas.
 3. **Crown City District** — Accra Central and the three Osu subareas: West of Oxford Street, Oxford Street and environs, and Osu Colonial Township.
 4. **Golden Heights District** — Airport City and East Legon neighbourhood areas.
-5. **Azure Coast District** — Labadi, Spintex, Nungua/Sakumono and Tema neighbourhood areas.
+5. **Azure Coast District** — Labadi, Spintex, Nungua and Tema neighbourhood areas.
 
 The 17 mapped area polygons remain neighbourhood/zone footprints. Their `data-district` attributes record the approved parent-district assignment. The five parent districts are not yet fully designed or geographically calibrated as continuous playable territories. In particular, the current schematic map has some grouped neighbourhoods that are not contiguous; this must be resolved during the boundary/layout design rather than hidden by drawing arbitrary connecting borders.
 
@@ -103,7 +103,7 @@ This pass checks whether the approved neighbourhood membership can be drawn as f
 | Northridge District | Achimota, Legon, Madina/Adenta, Nima/Mamobi | Broad inland district with distinct neighbourhood centres and open/green buffers; avoid treating every named area as continuously built-up. | Nima/Mamobi is spatially detached from the northern footprints in the current drawing. A single continuous parent outline cannot be assumed. |
 | Crown City District | Accra Central, Osu West of Oxford Street, Osu Oxford Street & environs, Osu Colonial Township | Dense central civic/commercial core, with Accra Central remaining larger than the combined Osu footprint and enough room for landmark clusters. | The central and Osu footprints are adjacent in the schematic; check for clean shared edges and no accidental overlaps. |
 | Golden Heights District | Airport City, East Legon | Premium mixed-use/business and residential neighbourhoods, with legible road connections and room for larger building plots. | The two footprints appear adjacent; verify their join without compressing either neighbourhood. |
-| Azure Coast District | Labadi, Spintex, Nungua/Sakumono, Tema | Coastal district identity with separate beach/coastal, urban and port-side zones; preserve breathing room and long east-west travel transitions. | Labadi is intentionally on the western coast and is far from the eastern Spintex/Nungua/Tema cluster. The approved grouping is therefore geographically discontinuous on this schematic. |
+| Azure Coast District | Labadi, Spintex, Nungua, Tema | Coastal district identity with separate beach/coastal, urban and port-side zones; preserve breathing room and long east-west travel transitions. | Labadi is intentionally on the western coast and is far from the eastern Spintex/Nungua/Tema cluster. The approved grouping is therefore geographically discontinuous on this schematic. |
 
 ### Non-negotiable spatial findings
 - Do not draw a long, thin parent-district boundary corridor across unrelated neighbourhoods just to make Azure Coast look like one continuous polygon. Preserve Labadi's approved western-coast placement and its separation from Nungua.
@@ -121,6 +121,6 @@ This pass checks whether the approved neighbourhood membership can be drawn as f
 
 ## Documentation consistency correction (2026-12-14)
 - Corrected the map inventory count to 17 editable neighbourhood/zone footprints. The three Osu subareas are counted separately as mapped zones; they remain part of Crown City District.
-- Corrected the landmark index count to 27 entries, matching the numbered SVG key.
+- Corrected the landmark index count to 26 entries, matching the numbered SVG key.
 - The five approved parent game districts remain unchanged. The 17 mapped footprints are not 17 parent districts.
 - No map geometry, landmark coordinates, roads, boundaries, playable-world files, GIS data or PlayCanvas coordinates were changed in this documentation-only update.
