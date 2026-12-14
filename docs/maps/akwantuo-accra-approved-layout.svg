@@ -180,12 +180,12 @@
     <circle class="flyover-num" cx="481" cy="280" r="9"/>
     <text class="flyover-number" x="481" y="280">2</text>
     <!-- 3: Tema approach junction; elevated arterial through the existing motorway connection. -->
-    <path class="flyover-under" d="M535 344 L580 373"/>
-    <path class="flyover-deck" d="M535 344 L580 373"/>
-    <path class="flyover-edge" d="M538 341 L577 367"/>
-    <path class="pier" d="M545 350 L541 356 M570 366 L566 372"/>
-    <circle class="flyover-num" cx="558" cy="326" r="9"/>
-    <text class="flyover-number" x="558" y="326">3</text>
+    <path class="flyover-under" d="M545 372 L566 340"/>
+    <path class="flyover-deck" d="M545 372 L566 340"/>
+    <path class="flyover-edge" d="M548 369 L563 343"/>
+    <path class="pier" d="M548 366 L542 362 M562 346 L568 350"/>
+    <circle class="flyover-num" cx="577" cy="328" r="9"/>
+    <text class="flyover-number" x="577" y="328">3</text>
   </g>
   </g>
   <!-- North arrow -->
