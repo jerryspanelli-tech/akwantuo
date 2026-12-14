@@ -1,4 +1,6 @@
 import test from "node:test";
+import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "../src/playcanvas/vehicleFeedback.ts";
+
 import assert from "node:assert/strict";
 import {
   APPROVED_MAP_ROAD_PATHS,
@@ -100,4 +102,17 @@ test("new neighbourhood streets keep clear space around named landmark pins", ()
       }
     }
   }
+});
+
+
+test("speedometer formats reverse and forward speed as non-negative km/h", () => {
+  assert.equal(formatSpeedometerKmh(0), "0");
+  assert.equal(formatSpeedometerKmh(10), "36");
+  assert.equal(formatSpeedometerKmh(-5), "18");
+});
+
+test("vehicle glass detection includes common windscreen and window material names", () => {
+  assert.equal(isVehicleGlassMaterialName("Car_Windshield_Glass"), true);
+  assert.equal(isVehicleGlassMaterialName("side_window"), true);
+  assert.equal(isVehicleGlassMaterialName("Body_Paint"), false);
 });
