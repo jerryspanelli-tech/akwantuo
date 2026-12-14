@@ -67,6 +67,7 @@ function roadWidth(roadId: string): number {
 
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
+  isChunkLoadedAt(x: number, z: number): boolean;
   setRoadWetness(wetness: number): void;
   dispose(): void;
 };
@@ -179,11 +180,18 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     loadRadius: 850,
     unloadRadius: 1250,
     maxConcurrentLoads: 1,
-    loadChunk: (key) => {
+    loadChunk: async (key) => {
       if (disposed) return;
       const root = new Entity("Greater Accra road chunk " + key);
       app.root.addChild(root);
-      const addBox = (
+      let createdEntities = 0;
+      const yieldAfterEntity = async () => {
+        createdEntities += 1;
+        if (createdEntities % 24 === 0) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+      };
+      const addBox = async (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
         material: StandardMaterial, yaw: number, castShadows = false
@@ -196,6 +204,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         entity.setLocalScale(sx, sy, sz);
         entity.setEulerAngles(0, yaw, 0);
         root.addChild(entity);
+        await yieldAfterEntity();
       };
 
       try {
@@ -203,7 +212,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
           if (visual.kind === "box") {
-            addBox(visual.name, visual.x, visual.y, visual.z,
+            await addBox(visual.name, visual.x, visual.y, visual.z,
               visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
           } else {
             const entity = new Entity(visual.name);
@@ -214,6 +223,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             entity.setPosition(visual.x, visual.y, visual.z);
             entity.setLocalScale(visual.sx, visual.sy, visual.sz);
             root.addChild(entity);
+            await yieldAfterEntity();
           }
         }
 
@@ -231,12 +241,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
               addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
                 const edgeOffset = offset + carriageWidth / 2 - 0.35;
-                addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
+                await addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
@@ -324,6 +334,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   return {
     update(position) {
       if (!disposed) manager.update(position);
+    },
+    isChunkLoadedAt(x, z) {
+      return manager.getLoadedChunkKeys().includes(chunkKey(x, z));
     },
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);
