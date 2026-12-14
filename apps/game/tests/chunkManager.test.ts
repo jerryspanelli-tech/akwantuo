@@ -55,7 +55,7 @@ test("backs off failed loads and stops after the configured attempt limit", asyn
   let now = 0;
   let attempts = 0;
   const manager = new WorldChunkManager({
-    loadRadius: 100,
+    loadRadius: 0,
     maxLoadAttempts: 3,
     retryBaseDelayMs: 100,
     now: () => now,
@@ -99,7 +99,7 @@ test("does not retain a completed load after manager disposal", async () => {
   let resolveLoad!: (value: { dispose(): void }) => void;
   let disposed = 0;
   const manager = new WorldChunkManager({
-    loadRadius: 100,
+    loadRadius: 0,
     loadChunk: () => new Promise((resolve) => { resolveLoad = resolve; })
   });
 
