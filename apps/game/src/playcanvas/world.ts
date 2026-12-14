@@ -4,7 +4,7 @@ import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmark
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
 
-export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
+export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number; streamed?: boolean };
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
   name: string; x: number; y: number; z: number;
@@ -130,7 +130,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
 
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial, yaw = 0, solid = false) => {
-    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw });
+    if (solid) blockers.push({ x, z, hx: sx * 0.52, hz: sz * 0.52, yaw, streamed: captureDistrictVisuals });
     if (captureDistrictVisuals) {
       districtVisuals.push({ kind: "box", name, x, y, z, sx, sy, sz, material: mat, yaw, castShadows: solid });
       return null;
