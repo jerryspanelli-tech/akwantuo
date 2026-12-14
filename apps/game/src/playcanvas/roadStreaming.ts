@@ -115,7 +115,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     const motorway = false;
     const width = path.widthM;
-    const points = path.points;
+    // Split long authored spans before assigning chunk ownership. Without this,
+    // a multi-kilometre route segment is assigned only to its midpoint chunk,
+    // leaving the same road invisible in every other chunk it crosses.
+    const points = subdividePolyline(path.points, 100);
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
