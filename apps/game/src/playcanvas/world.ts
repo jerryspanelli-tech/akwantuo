@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { APPROVED_MAP_ROAD_PATHS, OSU_PLAYER_SPAWN, OSU_TAXI_SPAWN } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
@@ -687,8 +687,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     blockers,
     districtVisuals,
     streetLights,
-    spawn: { x: 1180, z: -1500 },
-    taxiSpawn: { x: 1185, z: -1504 },
+    spawn: { x: OSU_PLAYER_SPAWN.x, z: OSU_PLAYER_SPAWN.z },
+    taxiSpawn: { x: OSU_TAXI_SPAWN.x, z: OSU_TAXI_SPAWN.z },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
