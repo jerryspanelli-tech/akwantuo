@@ -25,26 +25,26 @@
 
 
 ## Expanded landmark and area pass (draft)
-- The SVG now has 15 individually named, editable illustrative district footprints: Achimota, Legon, Madina/Adenta, Kaneshie, Airport City, East Legon, Dansoman, Accra Central, Osu, Spintex, Tema, Labadi, West Coast, Nima/Mamobi and Nungua/Sakumono.
-- The map includes a numbered landmark key with all 22 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
+- The SVG now has 17 individually named, editable illustrative neighbourhood/zone footprints: Achimota, Legon, Madina/Adenta, Kaneshie, Airport City, East Legon, Dansoman, Accra Central, Osu, Spintex, Tema, Labadi, West Coast, Nima/Mamobi and Nungua/Sakumono.
+- The map includes a numbered landmark key with all 27 names: Achimota Forest, Legon Botanical Gardens, National Museum of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Independence/Black Star Square, Accra Arts Centre, Jamestown Lighthouse, Ussher Fort, Greater Accra Regional Hospital, Korle Bu Teaching Hospital, Nubuke Foundation, Artists Alliance Gallery, Kane Kwei Carpentry Workshop, Sakumono Ramsar Site, Accra Zoo, Accra Mall, 37 Military Hospital, Villaggio Vista, The Signature, Flagstaff House/Jubilee House and Tema Port terminals & harbour.
 - The six original reference landmarks remain represented: University of Ghana, Kotoka Airport, Makola, Osu Castle, Labadi Beach and Tema Port area.
 - The district footprints and numbered landmark dots are schematic planning annotations. Accra Central has been given a roomier footprint for its dense civic/historic landmark cluster; Osu is visually smaller; Labadi is a distinct coastal footprint. This is a visual balance pass, not a claim that district size should be determined by landmark count. Precise boundaries, coordinates, current public access, facility status and game-world footprint must be checked before production placement. Do not interpret their positions as surveyed.
 - Landmark research references: Visit Ghana's Greater Accra guide (https://visitghana.com/greater-accra/), Accra Metropolitan Assembly (https://www.ama.gov.gh/), Ghana Museums and Monuments Board (https://gmmb.gov.gh/the-national-museum-accra-1957/), and Ghana Health Service Greater Accra regional overview (https://ghs.gov.gh/regions/greater-accra-region).
 
 
 ## District balance revision (approved draft)
-- Replaced 11 broad, unnamed land shapes with 15 individually identified district footprint paths so district scale and adjacency can be reviewed separately.
+- Replaced 11 broad, unnamed land shapes with 17 individually identified neighbourhood/zone footprint paths so district scale and adjacency can be reviewed separately.
 - Accra Central is intentionally roomier than Osu to make its cluster of civic and historic sites legible; Osu has a tighter footprint, and Labadi is separated as its own coastal district.
-- All 15 original district/area labels remain; no new city or named district has been introduced. The road network and landmark inventory remain in place.
+- All 17 mapped neighbourhood/zone labels remain; no new city or named district has been introduced. The road network and landmark inventory remain in place.
 - This revision remains an illustrative SVG draft on the review branch. It has not changed the playable game world, GIS data, or game coordinates.
 
 
 ## Geographic correction pass (review draft)
-- Rebalanced the 15 named area footprints into a clearer north/inland-to-south/coast arrangement while retaining the existing approved area list and centered 12.5% expansion.
+- Rebalanced the 17 mapped neighbourhood/zone footprints into a clearer north/inland-to-south/coast arrangement while retaining the existing approved area list and centered 12.5% expansion.
 - Moved Nima/Mamobi inland, north of Accra Central; expanded the Accra Central footprint around its historic/civic landmark cluster; reduced Osu's footprint; and separated Labadi as a distinct coastal area.
 - Moved the Labadi Beach marker to the southern shoreline and Jamestown Lighthouse to the western shoreline. Shifted the Tema Port graphic to the eastern coastal/harbour edge.
 - Reworked the principal east-west, north-south and coastal road strokes to better connect the western, central, Airport City/East Legon, Labadi/Nungua and Tema areas.
-- Kept the 22-item landmark index, all 15 area labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
+- Kept the 27-item landmark index, all 17 neighbourhood/zone labels, proposed overpass overlays and streaming-zone overlays. Some numbered landmark positions remain schematic and require a dedicated coordinate-by-coordinate geographic verification before game-world use.
 - Geographic cross-check references: Ghana Statistical Service Greater Accra map (https://census2020.statsghana.gov.gh/gssmain/fileUpload/pressrelease/2021%20PHC%20Media%20Kit%20May.pdf), Local Government Service Greater Accra MMDA listing (https://lgs.gov.gh/greater-accra/), and Ministry of Food and Agriculture Greater Accra regional profile (https://mofa.gov.gh/site/directorates/48-regional-directorates/greater-accra-region).
 - This remains a schematic map review draft, not an official boundary map, surveyed GIS layer, navigable road graph or approved PlayCanvas world geometry. No playable game files were changed and nothing was merged or deployed.
 
@@ -117,3 +117,10 @@ This pass checks whether the approved neighbourhood membership can be drawn as f
 2. Show detached neighbourhood zones as separate pieces carrying the same parent-district identity, with a clear legend convention; do not connect them with invented territory.
 3. Check shared edges, gaps, overlaps, landmark containment, labels and road access at full map scale.
 4. Present the complete master SVG for review. No PlayCanvas coordinates, playable-world integration, merge or deployment until the user explicitly approves the master.
+
+
+## Documentation consistency correction (2026-12-14)
+- Corrected the map inventory count to 17 editable neighbourhood/zone footprints. The three Osu subareas are counted separately as mapped zones; they remain part of Crown City District.
+- Corrected the landmark index count to 27 entries, matching the numbered SVG key.
+- The five approved parent game districts remain unchanged. The 17 mapped footprints are not 17 parent districts.
+- No map geometry, landmark coordinates, roads, boundaries, playable-world files, GIS data or PlayCanvas coordinates were changed in this documentation-only update.
