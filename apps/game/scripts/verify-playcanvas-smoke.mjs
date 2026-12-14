@@ -83,6 +83,47 @@ try {
       return { exists: true, painted };
     });
     if (!minimap.exists || !minimap.painted) throw new Error(target.name + ": minimap did not render: " + JSON.stringify(minimap));
+
+    // Exercise the actual PlayCanvas Greater Accra map HUD, not the retired Babylon preview.
+    await page.locator("#map-toggle").click();
+    await page.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
+    const worldMap = await page.evaluate(() => {
+      const canvas = document.querySelector("#world-map-canvas");
+      const ctx = canvas?.getContext("2d");
+      const destinations = [...document.querySelectorAll("#map-destinations button")].map(button => button.textContent?.trim() ?? "");
+      let painted = false;
+      if (canvas && ctx) {
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] > 0) { painted = true; break; }
+        }
+      }
+      return {
+        visible: document.querySelector("#world-map-panel")?.hidden === false,
+        canvas: !!canvas && !!ctx,
+        painted,
+        destinations,
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth
+      };
+    });
+    if (!worldMap.visible || !worldMap.canvas || !worldMap.painted) {
+      throw new Error(target.name + ": Greater Accra world map did not render: " + JSON.stringify(worldMap));
+    }
+    for (const required of ["OSU", "LABADI", "TEMA", "ACCRA ARTS CENTRE", "UNIVERSITY OF GHANA"]) {
+      if (!worldMap.destinations.some(label => label.toUpperCase().includes(required))) {
+        throw new Error(target.name + ": Greater Accra map is missing destination " + required + ": " + JSON.stringify(worldMap.destinations));
+      }
+    }
+    if (worldMap.destinations.length < 20) {
+      throw new Error(target.name + ": Greater Accra destination list looks incomplete: " + JSON.stringify(worldMap.destinations));
+    }
+    await page.getByRole("button", { name: "OSU", exact: true }).click();
+    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("OSU"));
+    if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
+      throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
+    }
+    await page.locator("#map-close").click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-smoke.png", fullPage: false });
 
