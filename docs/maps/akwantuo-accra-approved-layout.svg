@@ -98,12 +98,12 @@
   </g>
   <!-- Existing landmarks -->
   <g>
-    <circle class="number-dot" cx="348" cy="115" r="6"/><text class="number-text" x="348" y="115">23</text>
-    <circle class="number-dot" cx="300" cy="261" r="6"/><text class="number-text" x="300" y="261">24</text>
-    <circle class="number-dot" cx="244" cy="355" r="6"/><text class="number-text" x="244" y="355">25</text>
-    <circle class="number-dot" cx="400" cy="420" r="6"/><text class="number-text" x="400" y="420">26</text>
-    <circle class="number-dot" cx="190" cy="485" r="6"/><text class="number-text" x="190" y="485">27</text>
-    <path d="M585 440 L635 445 L646 478 L605 490 L580 470 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M592 448 L628 455 M588 458 L633 466 M597 471 L620 478" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="612" cy="463" r="6"/><text class="number-text" x="612" y="463">22</text>
+    <circle class="number-dot" cx="348" cy="115" r="6"/><text class="number-text" x="348" y="115">22</text>
+    <circle class="number-dot" cx="300" cy="261" r="6"/><text class="number-text" x="300" y="261">23</text>
+    <circle class="number-dot" cx="244" cy="355" r="6"/><text class="number-text" x="244" y="355">24</text>
+    <circle class="number-dot" cx="400" cy="420" r="6"/><text class="number-text" x="400" y="420">25</text>
+    <circle class="number-dot" cx="190" cy="485" r="6"/><text class="number-text" x="190" y="485">26</text>
+    <path d="M585 440 L635 445 L646 478 L605 490 L580 470 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M592 448 L628 455 M588 458 L633 466 M597 471 L620 478" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="612" cy="463" r="6"/><text class="number-text" x="612" y="463">21</text>
   </g>
   <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
        Locations are schematic placements for review, not surveyed coordinates. -->
@@ -122,16 +122,16 @@
     <g><circle class="number-dot" cx="466" cy="273" r="6"/><text class="number-text" x="466" y="273">12</text></g>
     <g><circle class="number-dot" cx="150" cy="458" r="6"/><text class="number-text" x="150" y="458">13</text></g>
     <g><circle class="number-dot" cx="490" cy="468" r="6"/><text class="number-text" x="490" y="468">14</text></g>
-    <g><circle class="number-dot" cx="550" cy="480" r="6"/><text class="number-text" x="550" y="480">15</text></g>
-    <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">16</text></g>
-    <g><circle class="number-dot" cx="420" cy="187" r="6"/><text class="number-text" x="420" y="187">17</text></g>
-    <g><circle class="number-dot" cx="292" cy="278" r="6"/><text class="number-text" x="292" y="278">18</text></g>
+    <g><circle class="number-dot" cx="550" cy="480" r="6"/></g>
+    <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">15</text></g>
+    <g><circle class="number-dot" cx="420" cy="187" r="6"/><text class="number-text" x="420" y="187">16</text></g>
+    <g><circle class="number-dot" cx="292" cy="278" r="6"/><text class="number-text" x="292" y="278">17</text></g>
   </g>
   <!-- New requested landmarks: separate, labelled markers; positions remain schematic pending geographic calibration. -->
   <g id="requested-landmarks">
-    <g><circle class="number-dot" cx="321" cy="242" r="6"/><text class="number-text" x="321" y="242">19</text></g>
-    <g><circle class="number-dot" cx="438" cy="202" r="6"/><text class="number-text" x="438" y="202">20</text></g>
-    <g><circle class="number-dot" cx="265" cy="316" r="6"/><text class="number-text" x="265" y="316">21</text></g>
+    <g><circle class="number-dot" cx="321" cy="242" r="6"/><text class="number-text" x="321" y="242">18</text></g>
+    <g><circle class="number-dot" cx="438" cy="202" r="6"/><text class="number-text" x="438" y="202">19</text></g>
+    <g><circle class="number-dot" cx="265" cy="316" r="6"/><text class="number-text" x="265" y="316">20</text></g>
   </g>
 
   <!-- Three compact Osu subdistricts, following the Oxford Street / colonial township structure. -->
@@ -222,19 +222,19 @@
       <text x="12" y="207.1">12 Nubuke Foundation</text>
       <text x="12" y="221.2">13 Artists Alliance Gallery</text>
       <text x="12" y="235.29999999999998">14 Kane Kwei Carpentry Workshop</text>
-      <text x="12" y="249.4">15 Sakumono Ramsar Site</text>
-      <text x="12" y="263.5">16 Accra Zoo</text>
-      <text x="12" y="277.6">17 Accra Mall</text>
-      <text x="12" y="291.7">18 37 Military Hospital</text>
-      <text x="12" y="305.79999999999995">19 Villaggio Vista</text>
-      <text x="12" y="319.9">20 The Signature</text>
-      <text x="12" y="334">21 Flagstaff House / Jubilee House</text>
-      <text x="12" y="348.09999999999997">22 Tema Port terminals &amp; harbour</text>
-      <text x="12" y="362.2">23 University of Ghana</text>
-      <text x="12" y="376.3">24 Kotoka International Airport</text>
-      <text x="12" y="390.4">25 Makola Market</text>
-      <text x="12" y="404.5">26 Osu Castle</text>
-      <text x="12" y="418.59999999999997">27 Labadi Beach</text>
+      
+      <text x="12" y="263.5">15 Accra Zoo</text>
+      <text x="12" y="277.6">16 Accra Mall</text>
+      <text x="12" y="291.7">17 37 Military Hospital</text>
+      <text x="12" y="305.79999999999995">18 Villaggio Vista</text>
+      <text x="12" y="319.9">19 The Signature</text>
+      <text x="12" y="334">20 Flagstaff House / Jubilee House</text>
+      <text x="12" y="348.09999999999997">21 Tema Port terminals &amp; harbour</text>
+      <text x="12" y="362.2">22 University of Ghana</text>
+      <text x="12" y="376.3">23 Kotoka International Airport</text>
+      <text x="12" y="390.4">24 Makola Market</text>
+      <text x="12" y="404.5">25 Osu Castle</text>
+      <text x="12" y="418.59999999999997">26 Labadi Beach</text>
     </g>
     <path d="M12 437 H146" stroke="#dedbd0"/>
     <text class="landmark-sub" x="8" y="450">All names listed once for clarity.</text>
