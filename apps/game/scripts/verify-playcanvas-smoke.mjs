@@ -154,7 +154,12 @@ try {
       }
       await lightingPage.waitForTimeout(700);
       await lightingPage.screenshot({
-        path: "artifacts/akwantuo-" + target.name + "-" + scenario.name + "-lighting.png",
+        path: "artifacts/akwantuo-" + target.name + "-" + scenario.name + "-lighting.jpg",
+        type: "jpeg",
+        quality: 65,
+        scale: "css",
+        animations: "disabled",
+        caret: "hide",
         fullPage: false,
         timeout: 60000
       });
