@@ -53,7 +53,9 @@ test("loads only unique road tiles intersecting district-clearance bounds", asyn
     20,
     async (url) => {
       urls.push(String(url));
-      return new Response(JSON.stringify(validTile), { status: 200 });
+      const match = String(url).match(/\\/(\\-?\\d+)_(\\-?\\d+)\\.json$/);
+      const tile = { ...validTile, tile: [Number(match?.[1]), Number(match?.[2])] };
+      return new Response(JSON.stringify(tile), { status: 200 });
     }
   );
   assert.equal(urls.length, 4);
