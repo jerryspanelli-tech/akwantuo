@@ -1,5 +1,9 @@
 name: AKWANTUO CI
 
+concurrency:
+  group: akwantuo-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, "feat/**", "fix/**", "chore/**"]
