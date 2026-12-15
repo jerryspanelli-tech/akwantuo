@@ -57,6 +57,11 @@ class AccraOsmImportTests(unittest.TestCase):
         self.assertEqual(result["geometry"]["type"], "MultiLineString")
         self.assertEqual(len(result["geometry"]["coordinates"]), 3)
 
+    def test_osmium_export_requests_stable_source_derived_feature_ids(self):
+        command = MODULE.osmium_export_command("osmium", Path("filtered.osm.pbf"), Path("roads.geojsonseq"))
+        self.assertIn("--add-unique-id=type_id", command)
+        self.assertIn("--geometry-types=linestring", command)
+
     def test_road_retains_osm_identity_and_tags(self):
         feature = {
             "type": "Feature",
