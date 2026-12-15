@@ -143,6 +143,14 @@ def transform_feature(feature: dict, bounds=BOUNDS) -> dict | None:
     }
 
 
+def osmium_export_command(osmium: str, filtered: Path, sequence: Path) -> list[str]:
+    """Export lines with stable source-derived OSM feature IDs."""
+    return [
+        osmium, "export", str(filtered), "-o", str(sequence), "--overwrite",
+        "--add-unique-id=type_id", "--geometry-types=linestring",
+    ]
+
+
 def read_geojson_sequence(path: Path):
     with path.open(encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -169,10 +177,7 @@ def build(source: Path, output: Path, bounds=BOUNDS) -> int:
             osmium, "tags-filter", str(source), "-o", str(filtered), "--overwrite",
             "w/highway", "w/waterway", "w/natural=coastline",
         ], check=True)
-        subprocess.run([
-            osmium, "export", str(filtered), "-o", str(sequence), "--overwrite",
-            "--geometry-types=linestring",
-        ], check=True)
+        subprocess.run(osmium_export_command(osmium, filtered, sequence), check=True)
         features = []
         for feature in read_geojson_sequence(sequence):
             transformed = transform_feature(feature, bounds)
