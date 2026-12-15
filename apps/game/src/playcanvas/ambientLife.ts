@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
-import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import type { OSMRoadTile } from "./osmRoadTileLoader";
+import { findNearestOSMRoadPath, offsetOSMRoadPath } from "./osmRoadRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -25,7 +26,7 @@ type TrafficUnit = {
   lane: number;
 };
 
-export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
+export function createAmbientLife(app: AppBase, roadTiles: readonly OSMRoadTile[] = []): AmbientLifeUpgrade {
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.008, 0.014, 0.022),
@@ -103,22 +104,24 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     return root;
   }
 
-  // Ambient vehicles use the same approved road centrelines as the rendered network.
-  // These Osu slices keep the starter traffic on the visible playable arterial.
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
-  const interpolateRoadPoint = (a: Point, b: Point, t: number): Point => ({
-    x: a.x + (b.x - a.x) * t,
-    z: a.z + (b.z - a.z) * t
-  });
-  const osuWestApproach = interpolateRoadPoint(osuRoad[2], osuRoad[3], 0.85);
-  const osuEastApproach = interpolateRoadPoint(osuRoad[3], osuRoad[4], 0.15);
-  const spawnRoad: Point[] = [osuWestApproach, osuRoad[3], osuEastApproach];
-  const beachRoad: Point[] = [osuRoad[3], osuEastApproach, osuRoad[4]];
+  // Ambient traffic and pedestrians follow actual OSM road centrelines.
+  const osuRoad = findNearestOSMRoadPath(roadTiles, "Castle Drive", { x: 698, z: -2508 }, [
+    { x: 686, z: -2515 }, { x: 702, z: -2489 }, { x: 727, z: -2525 }
+  ])!;
+  const beachRoad = findNearestOSMRoadPath(roadTiles, "La Road", { x: 3547, z: -1500 }, [
+    { x: 3509, z: -1469 }, { x: 3543, z: -1461 }, { x: 3596, z: -1447 }
+  ])!;
+  const makolaRoad = findNearestOSMRoadPath(roadTiles, "Kojo Thompson Avenue", { x: -654, z: -2470 }, [
+    { x: -666, z: -2495 }, { x: -673, z: -2468 }, { x: -679, z: -2439 }
+  ])!;
+  const osuWalkway = offsetOSMRoadPath(osuRoad, 4.5);
+  const labadiWalkway = offsetOSMRoadPath(beachRoad, 5);
+  const makolaWalkway = offsetOSMRoadPath(makolaRoad, 5);
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.32, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: osuRoad, segment: 0, progress: 0.22, speed: 7.2, lane: -2.1 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: osuRoad.slice().reverse(), segment: 0, progress: 0.62, speed: 5.6, lane: 2.1 },
+    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.16, speed: 8.5, lane: -3.2 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad, segment: 0, progress: 0.72, speed: 6.1, lane: -3.2 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -183,12 +186,12 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   }
 
   const walkers: Walker[] = [
-    createWalker("Osu pedestrian 01", { x: 1020, z: -1432 }, [{ x: 1020, z: -1432 }, { x: 1330, z: -1432 }, { x: 1020, z: -1432 }], 0.78, materials.skin1, materials.shirt1, materials.trousers, 0.2),
-    createWalker("Osu pedestrian 02", { x: 1320, z: -1468 }, [{ x: 1320, z: -1468 }, { x: 1000, z: -1468 }, { x: 1320, z: -1468 }], 0.72, materials.skin2, materials.shirt2, materials.skirt, 1.2),
-    createWalker("Osu pedestrian 03", { x: 1390, z: -1145 }, [{ x: 1390, z: -1145 }, { x: 1580, z: -1145 }, { x: 1390, z: -1145 }], 0.66, materials.skin3, materials.shirt4, materials.trousers, 2.1),
-    createWalker("Osu pedestrian 04", { x: 1570, z: -1208 }, [{ x: 1570, z: -1208 }, { x: 1360, z: -1208 }, { x: 1570, z: -1208 }], 0.82, materials.skin1, materials.shirt3, materials.skirt, 2.8),
-    createWalker("Labadi pedestrian 01", { x: 2220, z: -2360 }, [{ x: 2220, z: -2360 }, { x: 2360, z: -2360 }, { x: 2220, z: -2360 }], 0.7, materials.skin2, materials.shirt5, materials.trousers, 0.7),
-    createWalker("Makola pedestrian 01", { x: -480, z: 485 }, [{ x: -480, z: 485 }, { x: -350, z: 485 }, { x: -480, z: 485 }], 0.58, materials.skin1, materials.shirt2, materials.trousers, 2.5)
+    createWalker("Osu pedestrian 01", osuWalkway[0], osuWalkway, 0.78, materials.skin1, materials.shirt1, materials.trousers, 0.2),
+    createWalker("Osu pedestrian 02", osuWalkway[osuWalkway.length - 1], osuWalkway.slice().reverse(), 0.72, materials.skin2, materials.shirt2, materials.skirt, 1.2),
+    createWalker("Osu pedestrian 03", osuWalkway[Math.floor(osuWalkway.length / 2)], osuWalkway, 0.66, materials.skin3, materials.shirt4, materials.trousers, 2.1),
+    createWalker("Osu pedestrian 04", osuWalkway[0], osuWalkway.slice().reverse(), 0.82, materials.skin1, materials.shirt3, materials.skirt, 2.8),
+    createWalker("Labadi pedestrian 01", labadiWalkway[0], labadiWalkway, 0.7, materials.skin2, materials.shirt5, materials.trousers, 0.7),
+    createWalker("Makola pedestrian 01", makolaWalkway[0], makolaWalkway, 0.58, materials.skin1, materials.shirt2, materials.trousers, 2.5)
   ];
 
   // Replace the temporary crowd stand-ins with the same rigged GLB character

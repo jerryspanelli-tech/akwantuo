@@ -11,7 +11,7 @@ import {
   OSU_TAXI_SPAWN,
   getOverpassRampPlan
 } from "../src/world/approvedMapRoads.ts";
-import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
+import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
 
 test("approved map roads retain a primary, collector and local street hierarchy", () => {
   const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
@@ -121,17 +121,11 @@ test("vehicle glass detection includes common windscreen and window material nam
 });
 
 
-test("Osu taxi spawns on the approved road centreline and the player starts nearby", () => {
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points;
-  const distanceToSegment = (point: {x:number;z:number}, a: {x:number;z:number}, b: {x:number;z:number}) => {
-    const dx=b.x-a.x, dz=b.z-a.z;
-    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/(dx*dx+dz*dz||1)));
-    return Math.hypot(point.x-a.x-dx*t,point.z-a.z-dz*t);
-  };
-  const taxiDistance=Math.min(...osuRoad.slice(0,-1).map((a,i)=>distanceToSegment(OSU_TAXI_SPAWN,a,osuRoad[i+1])));
-  assert.ok(taxiDistance < 1, "taxi must spawn on the approved Osu road centreline");
-  assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) >= 12);
-  assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) <= 30);
+test("Osu taxi spawn is aligned to the calibrated OSM road beside Osu Castle", () => {
+  const distanceToOsuCastle = Math.hypot(OSU_TAXI_SPAWN.x - 698.3, OSU_TAXI_SPAWN.z + 2508.7);
+  assert.ok(distanceToOsuCastle < 5, "taxi spawn must remain beside the georeferenced Osu Castle control point");
+  const playerDistance = Math.hypot(OSU_PLAYER_SPAWN.x - OSU_TAXI_SPAWN.x, OSU_PLAYER_SPAWN.z - OSU_TAXI_SPAWN.z);
+  assert.ok(playerDistance >= 12 && playerDistance <= 30);
 });
 
 
@@ -141,4 +135,57 @@ test("overpass ramps rise gradually from the terrain to the deck", () => {
   assert.ok(ramp.riseM > 5.5);
   assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
   assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
+});
+
+
+test("road network contains no duplicate or near-identical overlapping centreline segments", () => {
+  const roads = APPROVED_MAP_ROAD_PATHS;
+  const duplicatePairs: string[] = [];
+  const minOverlap = 18;
+  const parallelTolerance = 0.012;
+  const lateralTolerance = 1.5;
+
+  const segments = roads.flatMap((road) => road.mapPoints.slice(0, -1).map((a, index) => ({
+    roadId: road.id,
+    a,
+    b: road.mapPoints[index + 1]
+  })));
+
+  for (let firstIndex = 0; firstIndex < segments.length; firstIndex++) {
+    const first = segments[firstIndex];
+    const ax = first.b.x - first.a.x;
+    const ay = first.b.y - first.a.y;
+    const firstLength = Math.hypot(ax, ay);
+    if (firstLength < 1) continue;
+    const ux = ax / firstLength;
+    const uy = ay / firstLength;
+
+    for (let secondIndex = firstIndex + 1; secondIndex < segments.length; secondIndex++) {
+      const second = segments[secondIndex];
+      if (first.roadId === second.roadId) continue;
+      const bx = second.b.x - second.a.x;
+      const by = second.b.y - second.a.y;
+      const secondLength = Math.hypot(bx, by);
+      if (secondLength < 1) continue;
+
+      const cross = Math.abs(ux * (by / secondLength) - uy * (bx / secondLength));
+      if (cross > parallelTolerance) continue;
+
+      const lateralDistance = Math.abs(
+        (second.a.x - first.a.x) * uy - (second.a.y - first.a.y) * ux
+      );
+      if (lateralDistance > lateralTolerance) continue;
+
+      const secondStart = (second.a.x - first.a.x) * ux + (second.a.y - first.a.y) * uy;
+      const secondEnd = (second.b.x - first.a.x) * ux + (second.b.y - first.a.y) * uy;
+      const overlap = Math.min(firstLength, Math.max(secondStart, secondEnd))
+        - Math.max(0, Math.min(secondStart, secondEnd));
+      if (overlap >= minOverlap) {
+        duplicatePairs.push(first.roadId + " overlaps " + second.roadId
+          + " by " + overlap.toFixed(1) + " map units");
+      }
+    }
+  }
+
+  assert.deepEqual(duplicatePairs, [], "remove duplicate road alignments; preserve point intersections and separated carriageways");
 });

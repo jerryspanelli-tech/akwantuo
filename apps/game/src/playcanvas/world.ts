@@ -1,12 +1,13 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
-import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_MAP_NODES } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_ROAD_PATHS, OSU_PLAYER_SPAWN, OSU_TAXI_SPAWN } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import { loadOSMRoadTilesForPoints, type OSMRoadTile } from "./osmRoadTileLoader";
 
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
@@ -57,6 +58,7 @@ export type GreaterAccraWorld = {
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
   districtVisuals: DistrictVisualDescriptor[];
   streetLights: Entity[];
+  roadTiles: readonly OSMRoadTile[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -67,7 +69,11 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   return value;
 };
 
-export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
+export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccraWorld> {
+  const districtRoadTiles = await loadOSMRoadTilesForPoints(
+    GREATER_ACCRA_REGION_ANCHORS.filter((anchor) => anchor.regionId !== "greater-accra"),
+    220
+  );
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   const streetLights: Entity[] = [];
@@ -208,13 +214,17 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Precompute the same smoothed road segments used by the renderer. This
   // keeps building clearance aligned with the visible carriageways and avoids
   // repeatedly resampling every road while searching for safe building sites.
-  const roadCorridors = APPROVED_MAP_ROAD_PATHS
-    .flatMap((path) => {
-      const points = path.points;
-      return points.slice(0, -1).map((a, index) => ({
-        a, b: points[index + 1], halfRoad: path.widthM / 2
-      }));
-    });
+  const roadCorridors = districtRoadTiles.length > 0
+    ? districtRoadTiles.flatMap((tile) => tile.roads.flatMap((road) =>
+        road.segments.map(([ax, az, bx, bz]) => ({
+          a: { x: ax, z: az }, b: { x: bx, z: bz }, halfRoad: road.width / 2
+        }))
+      ))
+    : APPROVED_MAP_ROAD_PATHS.flatMap((path) =>
+        path.points.slice(0, -1).map((a, index) => ({
+          a, b: path.points[index + 1], halfRoad: path.widthM / 2
+        }))
+      );
   // Road-clearance queries run repeatedly while placing procedural district
   // buildings. Index the corridor segments spatially so each candidate only
   // tests nearby roads instead of rescanning the complete Greater Accra network.
@@ -338,12 +348,17 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   captureDistrictVisuals = false;
 
   // Ghana-style route-number and destination signs.
+  const mapNode = (nodeId: string) => {
+    const node = GREATER_ACCRA_MAP_NODES.find((item) => item.nodeId === nodeId);
+    if (!node) throw new Error("Missing geographic map node: " + nodeId);
+    return node;
+  };
   const routeSigns = [
-    { label: "N1 - TEMA", x: 3650, z: 80 },
-    { label: "N4 - MADINA", x: 4900, z: 1880 },
-    { label: "N6 - ACHIMOTA", x: -1780, z: 2300 },
-    { label: "RING ROAD", x: 750, z: -80 },
-    { label: "LABADI BEACH", x: 2300, z: -2220 }
+    { label: "N1 - TEMA", ...mapNode("tema-motorway-junction") },
+    { label: "N4 - MADINA", ...mapNode("madina-junction") },
+    { label: "N6 - ACHIMOTA", ...mapNode("achimota-interchange") },
+    { label: "RING ROAD", ...mapNode("circle-junction") },
+    { label: "LABADI BEACH", ...mapNode("labadi-anchor") }
   ];
   for (const sign of routeSigns) {
     box(sign.label + " sign post", sign.x, 3.1, sign.z + 24, 0.45, 6.2, 0.45, mats.roof);
@@ -401,7 +416,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Black Star Square / Independence Square civic landmark.
   // Stylised game-scale architecture: a broad ceremonial plaza, Independence Arch,
   // open spectator terraces and flagpoles. This is not a surveyed site plan.
-  const independenceSquare = { x: 430, z: -980 };
+  const independenceSquare = GREATER_ACCRA_LANDMARK_FOOTPRINTS.find((landmark) => landmark.id === "black-star-square")!;
   plane("Black Star Square ceremonial plaza", independenceSquare.x, 0.035, independenceSquare.z, 190, 142, mats.lightConcrete);
   plane("Black Star Square central parade ground", independenceSquare.x, 0.075, independenceSquare.z - 2, 116, 82, mats.concrete);
   for (const side of [-1, 1]) {
@@ -437,10 +452,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Traffic-control furniture and public-transport stops at key Accra junctions.
   const junctions = [
-    { name: "Osu", x: 1450, z: -1350 },
-    { name: "Circle", x: -450, z: 450 },
-    { name: "Tetteh Quarshie", x: 3650, z: 1750 },
-    { name: "Spintex", x: 5600, z: -1150 }
+    { name: "Osu", ...mapNode("osu-junction") },
+    { name: "Circle", ...mapNode("circle-junction") },
+    { name: "Tetteh Quarshie", ...mapNode("tetteh-quarshie-interchange") },
+    { name: "Spintex", ...mapNode("spintex-junction") }
   ];
   for (const junction of junctions) {
     for (const side of [-1, 1]) {
@@ -452,7 +467,11 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
       box(junction.name + " green signal", x, 7.25, junction.z + 9.68, 0.42, 0.42, 0.08, mats.green);
     }
   }
-  for (const stop of [{ name: "Osu trotro stop", x: 1110, z: -1330 }, { name: "Circle bus stop", x: -520, z: 520 }, { name: "Labadi beach stop", x: 2260, z: -2380 }]) {
+  for (const stop of [
+    { name: "Osu trotro stop", x: 720, z: -2490 },
+    { name: "Circle bus stop", x: -1163, z: -1175 },
+    { name: "Labadi beach stop", x: 3547, z: -1500 }
+  ]) {
     box(stop.name + " shelter", stop.x, 2.2, stop.z, 7.5, 4.4, 3.2, mats.green);
     box(stop.name + " shelter roof", stop.x, 4.55, stop.z, 8.2, 0.28, 3.8, mats.gold);
     box(stop.name + " bench", stop.x, 0.75, stop.z + 1.2, 4.2, 0.35, 0.75, mats.roof);
@@ -460,50 +479,49 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
 
   // Parked Ghanaian trotro minibus prop near the Osu district.
-  box("Accra trotro minibus body", 1460, 1.35, -1560, 2.35, 2.7, 5.4, mats.green, 0, true);
-  box("Accra trotro windscreen", 1460, 2.35, -1557.2, 1.95, 0.9, 0.12, mats.darkGlass);
-  box("Accra trotro side windows", 1460, 2.15, -1560, 2.4, 0.78, 4.0, mats.darkGlass);
-  box("Accra trotro roof rack", 1460, 2.85, -1560, 1.8, 0.16, 4.0, mats.roof);
-  for (const x of [1458.85, 1462.15]) for (const z of [-1561.8, -1558.2]) {
+  box("Accra trotro minibus body", 730, 1.35, -2480, 2.35, 2.7, 5.4, mats.green, 0, true);
+  box("Accra trotro windscreen", 730, 2.35, -2477.2, 1.95, 0.9, 0.12, mats.darkGlass);
+  box("Accra trotro side windows", 730, 2.15, -2480, 2.4, 0.78, 4.0, mats.darkGlass);
+  box("Accra trotro roof rack", 730, 2.85, -2480, 1.8, 0.16, 4.0, mats.roof);
+  for (const x of [728.85, 731.15]) for (const z of [-2481.8, -2478.2]) {
     const wheel = cylinder("Accra trotro rubber wheel", x, 0.55, z, 0.42, 0.24, mats.roof);
     wheel.setEulerAngles(0, 0, 90);
-    const hub = cylinder("Accra trotro metal wheel hub", x + (x < 1460 ? -0.14 : 0.14), 0.55, z, 0.21, 0.04, mats.lightConcrete);
+    const hub = cylinder("Accra trotro metal wheel hub", x + (x < 730 ? -0.14 : 0.14), 0.55, z, 0.21, 0.04, mats.lightConcrete);
     hub.setEulerAngles(0, 0, 90);
   }
-  box("Accra trotro front bumper", 1460, 0.72, -1557.0, 2.3, 0.22, 0.18, mats.roof);
-  box("Accra trotro front grille", 1460, 1.28, -1557.0, 0.82, 0.42, 0.08, mats.roof);
+  box("Accra trotro front bumper", 730, 0.72, -2477.0, 2.3, 0.22, 0.18, mats.roof);
+  box("Accra trotro front grille", 730, 1.28, -2477.0, 0.82, 0.42, 0.08, mats.roof);
   for (const side of [-1, 1]) {
-    box("Accra trotro headlamp", 1460 + side * 0.86, 1.42, -1557.0, 0.38, 0.3, 0.08, mats.white);
-    box("Accra trotro rear lamp", 1460 + side * 0.9, 1.42, -1562.72, 0.24, 0.42, 0.08, mats.red);
-    box("Accra trotro side door seam", 1460 + side * 1.19, 1.4, -1560.1, 0.035, 1.9, 1.25, mats.roof);
-    box("Accra trotro side mirror", 1460 + side * 1.34, 2.2, -1557.2, 0.16, 0.22, 0.24, mats.glass);
+    box("Accra trotro headlamp", 730 + side * 0.86, 1.42, -2477.0, 0.38, 0.3, 0.08, mats.white);
+    box("Accra trotro rear lamp", 730 + side * 0.9, 1.42, -2482.72, 0.24, 0.42, 0.08, mats.red);
+    box("Accra trotro side door seam", 730 + side * 1.19, 1.4, -2480.1, 0.035, 1.9, 1.25, mats.roof);
+    box("Accra trotro side mirror", 730 + side * 1.34, 2.2, -2477.2, 0.16, 0.22, 0.24, mats.glass);
   }
-  box("Accra trotro rear bumper", 1460, 0.72, -1563.0, 2.3, 0.22, 0.18, mats.roof);
-  box("Accra trotro destination board", 1460, 2.78, -1557.0, 1.5, 0.28, 0.12, makeSignMaterial("ACCRA · OSU"));
+  box("Accra trotro rear bumper", 730, 0.72, -2483.0, 2.3, 0.22, 0.18, mats.roof);
+  box("Accra trotro destination board", 730, 2.78, -2477.0, 1.5, 0.28, 0.12, makeSignMaterial("ACCRA · OSU"));
 
   // Ghanaian roadside service station and street lighting.
-  box("Spintex fuel station forecourt", 5650, 0.03, -1040, 52, 0.12, 38, mats.lightConcrete);
-  box("Spintex fuel station canopy", 5650, 5.2, -1040, 42, 0.55, 24, mats.red);
-  box("Spintex fuel station fascia", 5650, 5.65, -1040, 42, 0.45, 1.2, makeSignMaterial("FUEL STATION"));
-  for (const x of [5635, 5650, 5665]) {
-    box("Fuel dispenser", x, 1.25, -1040, 1.25, 2.5, 1.2, mats.white, 0, true);
+  box("Spintex fuel station forecourt", 6458, 0.03, 2475, 52, 0.12, 38, mats.lightConcrete);
+  box("Spintex fuel station canopy", 6458, 5.2, 2475, 42, 0.55, 24, mats.red);
+  box("Spintex fuel station fascia", 6458, 5.65, 2475, 42, 0.45, 1.2, makeSignMaterial("FUEL STATION"));
+  for (const x of [6443, 6458, 6473]) {
+    box("Fuel dispenser", x, 1.25, 2475, 1.25, 2.5, 1.2, mats.white, 0, true);
     box("Fuel dispenser display", x, 1.7, -1039.35, 0.7, 0.48, 0.08, mats.glass);
   }
-  // Paired roadside luminaires: staggered along both verges, with real point
-  // lights aimed down at the carriageway instead of decorative poles only.
-  for (let i = 0; i < 10; i++) {
-    const x = 1000 + i * 48;
+  // Roadside luminaires follow the real Osu Castle Drive alignment.
+  for (let i = 0; i < 4; i++) {
+    const x = 640 + i * 28;
     const side = i % 2 === 0 ? -1 : 1;
-    const z = -1350 + side * 14;
-    const armZ = z - side * 2.0;
-    const lampZ = z - side * 3.7;
+    const z = -2525 + side * 7;
+    const armZ = z - side * 1.6;
+    const lampZ = z - side * 2.8;
     box("Osu streetlight pole", x, 4.5, z, 0.2, 9, 0.2, mats.roof);
-    box("Osu streetlight inward arm", x, 8.8, armZ, 0.14, 0.14, 4.0, mats.roof);
+    box("Osu streetlight inward arm", x, 8.8, armZ, 0.14, 0.14, 3.0, mats.roof);
     box("Osu streetlight LED head", x, 8.62, lampZ, 0.55, 0.2, 0.9, mats.gold);
     const light = new Entity("Osu road surface light");
     light.addComponent("light", {
       type: "point", color: new Color(1, 0.78, 0.52),
-      intensity: 0, range: 46, falloffMode: 1, castShadows: false
+      intensity: 0, range: 36, falloffMode: 1, castShadows: false
     });
     light.setPosition(x, 8.35, lampZ);
     app.root.addChild(light);
@@ -511,24 +529,24 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   }
 
   // Labadi marina watercraft props: a speedboat and a personal watercraft.
-  box("Labadi speedboat hull", 2820, 0.65, -3960, 3.2, 0.85, 9.5, mats.white);
-  box("Labadi speedboat deck", 2820, 1.15, -3960, 2.7, 0.22, 7.2, mats.red);
-  box("Labadi speedboat windscreen", 2820, 1.75, -3958.5, 1.9, 0.85, 0.18, mats.darkGlass);
-  box("Labadi speedboat outboard motor", 2820, 0.95, -3965, 0.8, 1.2, 0.8, mats.roof);
-  box("Labadi jet ski hull", 2840, 0.48, -3925, 1.1, 0.75, 2.8, mats.gold);
-  box("Labadi jet ski seat", 2840, 0.95, -3924.8, 0.55, 0.55, 1.35, mats.roof);
+  box("Labadi speedboat hull", 3800, 0.65, -1900, 3.2, 0.85, 9.5, mats.white);
+  box("Labadi speedboat deck", 3800, 1.15, -1900, 2.7, 0.22, 7.2, mats.red);
+  box("Labadi speedboat windscreen", 3800, 1.75, -1898.5, 1.9, 0.85, 0.18, mats.darkGlass);
+  box("Labadi speedboat outboard motor", 3800, 0.95, -1905, 0.8, 1.2, 0.8, mats.roof);
+  box("Labadi jet ski hull", 3840, 0.48, -1865, 1.1, 0.75, 2.8, mats.gold);
+  box("Labadi jet ski seat", 3840, 0.95, -1864.8, 0.55, 0.55, 1.35, mats.roof);
 
   // Coastal vegetation and a playable Labadi beach / marina approach.
-  for (let i = 0; i < 26; i++) {
-    const x = 1450 + i * 48;
-    const z = -3030 + Math.sin(i * 0.7) * 65;
+  for (let i = 0; i < 16; i++) {
+    const x = 3400 + i * 30;
+    const z = -1760 + Math.sin(i * 0.7) * 40;
     cylinder("Labadi palm trunk", x, 4.2, z, 0.34, 8.4, mats.roof);
     cylinder("Labadi palm crown", x, 8.9, z, 2.2, 1.4, mats.palm);
   }
-  box("Labadi beach kiosk", 2150, 1.5, -3180, 9, 3, 7, mats.red, 0, true);
-  box("Labadi lifeguard hut", 2350, 2, -3210, 6, 4, 6, mats.lightConcrete, 0, true);
-  box("Labadi marina jetty", 2800, 0.22, -3900, 7, 0.44, 150, mats.roof);
-  box("Marina service building", 2800, 5, -3800, 35, 10, 28, mats.concrete, 0, true);
+  box("Labadi beach kiosk", 3500, 1.5, -1700, 9, 3, 7, mats.red, 0, true);
+  box("Labadi lifeguard hut", 3700, 2, -1750, 6, 4, 6, mats.lightConcrete, 0, true);
+  box("Labadi marina jetty", 3900, 0.22, -1900, 7, 0.44, 150, mats.roof);
+  box("Marina service building", 3900, 5, -1800, 35, 10, 28, mats.concrete, 0, true);
 
   captureDistrictVisuals = true;
 
@@ -596,34 +614,34 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   };
   const strips=[
     // Keep the commercial frontage beside, not on top of, the Ring Road / Osu connector.
-    {name:"Osu Oxford Street",x:1580,z:-1180,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
+    {name:"Osu Oxford Street",x:698,z:-2508,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
     // Makola's shop row sits north of the Circle approach, leaving the junction open.
-    {name:"Makola Market",x:-400,z:610,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
-    {name:"East Legon Shops",x:4300,z:1100,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
-    {name:"Madina Market",x:4900,z:2150,shops:["PROVISIONS","FOOD","FABRICS","PHONE SHOP","BARBER"]},
-    {name:"Spintex Shops",x:5600,z:-1450,shops:["AUTO PARTS","FUEL","WAREHOUSE","SUPERMARKET","ELECTRICAL"]},
-    {name:"Tema Community",x:7900,z:300,shops:["SHOP","PHARMACY","FOOD","MOBILE MONEY","BAKERY"]}
+    {name:"Makola Market",x:-654,z:-2470,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
+    {name:"East Legon Shops",x:2100,z:2882,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
+    {name:"Madina Market",x:1736,z:6006,shops:["PROVISIONS","FOOD","FABRICS","PHONE SHOP","BARBER"]},
+    {name:"Spintex Shops",x:6458,z:2475,shops:["AUTO PARTS","FUEL","WAREHOUSE","SUPERMARKET","ELECTRICAL"]},
+    {name:"Tema Community",x:11363,z:4359,shops:["SHOP","PHARMACY","FOOD","MOBILE MONEY","BAKERY"]}
   ];
   for(const strip of strips){
     strip.shops.forEach((label,i)=>storefront(strip.name+" "+label,strip.x+(i-2)*15,strip.z,12.5,10,4.2+(i%2)*0.6,i%3===0?mats.market:mats.residential));
     box(strip.name+" paved frontage",strip.x,0.02,strip.z+13,90,0.1,8,mats.lightConcrete);
     for(let i=0;i<3;i++)box(strip.name+" planter",strip.x+(i-1)*28,0.28,strip.z+20,3.4,0.56,3.4,mats.green);
   }
-  marketStalls("Makola covered market", -620, 650);
-  marketStalls("Madina market extension", 5140, 2350);
+  marketStalls("Makola covered market", -654, -2470);
+  marketStalls("Madina market extension", 1900, 6200);
   const housing=[
-    {name:"Nima compounds",x:-950,z:1100},{name:"Dansoman homes",x:-2800,z:-500},
-    {name:"East Legon residences",x:4450,z:1500},{name:"Adenta homes",x:6100,z:2500},
-    {name:"Tema community homes",x:8050,z:600}
+    {name:"Nima compounds",x:-157,z:-391},{name:"Dansoman homes",x:-4380,z:-2667},
+    {name:"East Legon residences",x:2100,z:2882},{name:"Adenta homes",x:2559,z:7700},
+    {name:"Tema community homes",x:11363,z:4359}
   ];
   for(const c of housing)for(let i=0;i<5;i++)house(c.name,c.x+(i-2)*38,c.z+(i%2)*26,18+(i%3)*4,16,1+i%2,i%2?mats.residential:mats.lightConcrete);
-  for(const p of [{name:"Circle",x:-450,z:450},{name:"Kaneshie",x:-1800,z:300},{name:"Adenta",x:6000,z:2300},{name:"Tema",x:8000,z:0}])for(let i=0;i<3;i++){
+  for(const p of [{name:"Circle",x:-1163,z:-1175},{name:"Kaneshie",x:-2332,z:-1336},{name:"Adenta",x:2559,z:7700},{name:"Tema",x:11363,z:4359}])for(let i=0;i<3;i++){
     const x=p.x+(i-1)*12;
     box(p.name+" roadside kiosk",x,1.5,p.z+42,7.2,3,6.2,mats.market,0,true);
     box(p.name+" kiosk awning",x,3.25,p.z+42,8,0.3,7,i%2?mats.green:mats.gold);
     box(p.name+" kiosk counter",x,1,p.z+45.3,6.8,1.1,0.2,mats.roof);
   }
-  for(const lot of [{name:"Osu parking",x:1540,z:-1220},{name:"Makola loading yard",x:-730,z:580},{name:"East Legon parking",x:4480,z:1080},{name:"Tema parking",x:8140,z:250}]){
+  for(const lot of [{name:"Osu parking",x:730,z:-2500},{name:"Makola loading yard",x:-654,z:-2470},{name:"East Legon parking",x:2100,z:2882},{name:"Tema parking",x:11363,z:4359}]){
     plane(lot.name+" paved lot",lot.x,0.025,lot.z,46,32,mats.lightConcrete);
     for(let i=0;i<6;i++)box(lot.name+" bay line",lot.x-20+i*8,0.09,lot.z,0.14,0.03,12,mats.white);
     box(lot.name+" loading curb",lot.x,0.16,lot.z+16,44,0.32,1.2,mats.kerb);
@@ -653,10 +671,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Marked pedestrian crossings at the principal urban junction approaches.
   for (const crossing of [
-    { name: "Osu Oxford Street", x: 1450, z: -1350 },
-    { name: "Circle", x: -450, z: 450 },
-    { name: "Tetteh Quarshie", x: 3650, z: 1750 },
-    { name: "Spintex", x: 5600, z: -1150 }
+    { name: "Osu Oxford Street", x: 698, z: -2508 },
+    { name: "Circle", x: -1163, z: -1175 },
+    { name: "Tetteh Quarshie", x: 1411, z: 2196 },
+    { name: "Spintex", x: 6458, z: 2475 }
   ]) {
     for (let stripe = 0; stripe < 7; stripe++) {
       box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z, 1.05, 0.035, 6.5, mats.white);
@@ -666,11 +684,11 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
   for (const tree of [
-    { x: 1370, z: -1145 }, { x: 1535, z: -1145 }, { x: 1695, z: -1145 },
-    { x: -520, z: 360 }, { x: -280, z: 360 },
-    { x: 4210, z: 1010 }, { x: 4390, z: 1010 },
-    { x: 4820, z: 2070 }, { x: 5000, z: 2070 },
-    { x: 5520, z: -1535 }, { x: 5700, z: -1535 }
+    { x: 650, z: -2535 }, { x: 710, z: -2470 }, { x: 760, z: -2500 },
+    { x: -1200, z: -1200 }, { x: -1120, z: -1140 },
+    { x: 1100, z: 620 }, { x: 1250, z: 680 },
+    { x: 1650, z: 5940 }, { x: 1820, z: 6100 },
+    { x: 6380, z: 2440 }, { x: 6540, z: 2510 }
   ]) {
     cylinder("Accra roadside shade tree trunk", tree.x, 2.5, tree.z, 0.28, 5, mats.roof);
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
@@ -688,12 +706,13 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     blockers,
     districtVisuals,
     streetLights,
+    roadTiles: districtRoadTiles,
     spawn: { x: OSU_PLAYER_SPAWN.x, z: OSU_PLAYER_SPAWN.z },
     taxiSpawn: { x: OSU_TAXI_SPAWN.x, z: OSU_TAXI_SPAWN.z },
     interactables: [
-      { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
-      { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },
-      { id: "labadi-bus-stop-bench", label: "USE BENCH", x: 2260, z: -2378.8, radius: 2.8 }
+      { id: "osu-bus-stop-bench", label: "USE BENCH", x: 720, z: -2488.8, radius: 2.8 },
+      { id: "circle-bus-stop-bench", label: "USE BENCH", x: -1163, z: -1173.8, radius: 2.8 },
+      { id: "labadi-bus-stop-bench", label: "USE BENCH", x: 3547, z: -1498.8, radius: 2.8 }
     ]
   };
 }

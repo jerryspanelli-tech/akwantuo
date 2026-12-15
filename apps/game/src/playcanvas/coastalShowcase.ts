@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { getAccraGeographicControlPoint, geographicAccraPointToWorld } from "../world/geographicAccraReference";
 
 /**
  * A detailed, game-scale Labadi coastal showcase built from real 3D scene
@@ -6,6 +7,11 @@ import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
  * Water motion is lightweight and runs in the scene update loop.
  */
 export function buildAccraCoastalShowcase(app: AppBase): void {
+  const labadiControl = getAccraGeographicControlPoint("labadi-beach");
+  if (!labadiControl) throw new Error("Missing Labadi Beach geographic control point.");
+  const labadiWorld = geographicAccraPointToWorld(labadiControl);
+  const offsetX = labadiWorld.x - 2200;
+  const offsetZ = labadiWorld.z + 3250;
   const mat = (r: number, g: number, b: number) => {
     const value = new StandardMaterial();
     value.diffuse = new Color(r, g, b);
@@ -33,7 +39,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const box = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, yaw = 0, pitch = 0) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "box", material, castShadows: true, receiveShadows: true });
-    entity.setPosition(x, y, z);
+    entity.setPosition(x + offsetX, y, z + offsetZ);
     entity.setLocalScale(sx, sy, sz);
     entity.setEulerAngles(pitch, yaw, 0);
     app.root.addChild(entity);
@@ -42,7 +48,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const plane = (name: string, x: number, y: number, z: number, width: number, depth: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material, castShadows: false, receiveShadows: true });
-    entity.setPosition(x, y, z);
+    entity.setPosition(x + offsetX, y, z + offsetZ);
     entity.setLocalScale(width, 1, depth);
     app.root.addChild(entity);
     return entity;
@@ -50,7 +56,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const cylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material, castShadows: true, receiveShadows: true });
-    entity.setPosition(x, y, z);
+    entity.setPosition(x + offsetX, y, z + offsetZ);
     entity.setLocalScale(radius * 2, height, radius * 2);
     app.root.addChild(entity);
     return entity;
@@ -60,6 +66,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   // sloping shoreline instead of one flat strip of colour.
   plane("Labadi broad dry-sand beach", 2200, -0.015, -3250, 1540, 330, sand);
   plane("Labadi damp shoreline", 2200, 0.005, -3400, 1540, 34, wetSand);
+  plane("Labadi nearshore water", 2200, -0.06, -4350, 1540, 1800, sea);
 
   // A short, fully modelled access road links the existing La Beach Road
   // corridor to the beach parking / pedestrian arrival area.
@@ -86,7 +93,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   for (let i = 0; i < 7; i++) {
     const z = -3414 - i * 13;
     const ribbon = plane(i % 2 ? "Labadi shore foam ribbon" : "Labadi incoming wave face", 2200, -0.035 + (i % 2) * 0.012, z, 1450, i % 2 ? 2.4 : 5.5, i % 2 ? foam : sea);
-    waveBands.push({ entity: ribbon, x: 2200, y: -0.035 + (i % 2) * 0.012, z, phase: i * 0.82, width: 1450, depth: i % 2 ? 2.4 : 5.5 });
+    waveBands.push({ entity: ribbon, x: 2200 + offsetX, y: -0.035 + (i % 2) * 0.012, z: z + offsetZ, phase: i * 0.82, width: 1450, depth: i % 2 ? 2.4 : 5.5 });
   }
 
   // A recognisable Ghanaian coastal palm silhouette: curved segmented trunks
@@ -152,7 +159,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const boats: Array<{ root: Entity; x: number; y: number; z: number; phase: number }> = [];
   const makeBoat = (name: string, x: number, z: number, hullMaterial: StandardMaterial, phase: number) => {
     const root = new Entity(name);
-    root.setPosition(x, 0.55, z);
+    root.setPosition(x + offsetX, 0.55, z + offsetZ);
     app.root.addChild(root);
     const part = (partName: string, px: number, py: number, pz: number, sx: number, sy: number, sz: number, material: StandardMaterial) => {
       const entity = new Entity(partName);
@@ -168,7 +175,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
     part(name + " seat", 0, 0.72, -0.55, 1.8, 0.22, 0.42, wood);
     part(name + " outboard motor", 0, -0.05, -4.1, 0.62, 1.1, 0.6, wood);
     part(name + " motor cover", 0, 0.56, -4.12, 0.7, 0.45, 0.66, red);
-    boats.push({ root, x, y: 0.55, z, phase });
+    boats.push({ root, x: x + offsetX, y: 0.55, z: z + offsetZ, phase });
   };
   makeBoat("Labadi wooden fishing canoe", 2070, -3570, paleWood, 0.4);
   makeBoat("Labadi coastal motor launch", 2540, -3710, white, 1.8);

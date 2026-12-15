@@ -1,3 +1,8 @@
+import {
+  getAccraGeographicControlPoint,
+  geographicAccraPointToWorld
+} from "./geographicAccraReference.ts";
+
 export interface LandmarkFootprint {
   readonly x: number;
   readonly z: number;
@@ -7,130 +12,45 @@ export interface LandmarkFootprint {
   readonly maxX: number;
   readonly minZ: number;
   readonly maxZ: number;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly sourceUrl: string;
 }
 
-/** World-space bounds measured from the existing landmark builder coordinates. */
-export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
-  {
-    "id": "villaggio-vista",
-    "label": "Villaggio Vista",
-    "x": 650,
-    "z": 1770,
-    "minX": 580,
-    "maxX": 720,
-    "minZ": 1710,
-    "maxZ": 1830
-  },
-  {
-    "id": "the-signature",
-    "label": "The Signature",
-    "x": 3750,
-    "z": 2260,
-    "minX": 3680,
-    "maxX": 3820,
-    "minZ": 2190,
-    "maxZ": 2340
-  },
-  {
-    "id": "accra-mall",
-    "label": "Accra Mall",
-    "x": 3290,
-    "z": 2240,
-    "minX": 3190,
-    "maxX": 3390,
-    "minZ": 2140,
-    "maxZ": 2340
-  },
-  {
-    "id": "kotoka-airport",
-    "label": "Kotoka Airport",
-    "x": 1700,
-    "z": 950,
-    "minX": 1580,
-    "maxX": 2130,
-    "minZ": 900,
-    "maxZ": 1090
-  },
-  {
-    "id": "accra-sports-stadium",
-    "label": "Accra Sports Stadium",
-    "x": -150,
-    "z": -820,
-    "minX": -260,
-    "maxX": -40,
-    "minZ": -920,
-    "maxZ": -720
-  },
-  {
-    "id": "university-of-ghana",
-    "label": "University of Ghana",
-    "x": 3350,
-    "z": 3550,
-    "minX": 3280,
-    "maxX": 3540,
-    "minZ": 3480,
-    "maxZ": 3620
-  },
-  {
-    "id": "kwame-nkrumah-memorial",
-    "label": "Kwame Nkrumah Memorial Park",
-    "x": -760,
-    "z": 160,
-    "minX": -820,
-    "maxX": -700,
-    "minZ": 100,
-    "maxZ": 220
-  },
-  {
-    "id": "national-theatre",
-    "label": "National Theatre",
-    "x": -80,
-    "z": -420,
-    "minX": -150,
-    "maxX": -10,
-    "minZ": -490,
-    "maxZ": -350
-  },
-  {
-    "id": "black-star-square",
-    "label": "Black Star Square / Independence Square",
-    "x": -250,
-    "z": -1550,
-    "minX": -330,
-    "maxX": -170,
-    "minZ": -1690,
-    "maxZ": -1610
-  },
-  {
-    "id": "jamestown-lighthouse",
-    "label": "Jamestown Lighthouse",
-    "x": -2300,
-    "z": -1850,
-    "minX": -2320,
-    "maxX": -2280,
-    "minZ": -1870,
-    "maxZ": -1830
-  },
-  {
-    "id": "osu-castle",
-    "label": "Osu Castle (Christiansborg Castle)",
-    "x": 1150,
-    "z": -2100,
-    "minX": 1070,
-    "maxX": 1230,
-    "minZ": -2160,
-    "maxZ": -2040
-  }
-  ,
-  {
-    "id": "accra-arts-centre",
-    "label": "Accra Arts Centre",
-    "x": -1250,
-    "z": 250,
-    "minX": -1280,
-    "maxX": -1220,
-    "minZ": 210,
-    "maxZ": 290
-  }
+/** Footprints preserve their authored sizes while their centres use WGS84 projection. */
+function defineFootprint(
+  id: string,
+  label: string,
+  bounds: Readonly<{ minX: number; maxX: number; minZ: number; maxZ: number }>
+): LandmarkFootprint {
+  const control = getAccraGeographicControlPoint(id);
+  if (!control) throw new Error("Missing geographic control point for landmark: " + id);
+  const point = geographicAccraPointToWorld(control);
+  return {
+    id, label,
+    x: point.x,
+    z: point.z,
+    minX: point.x + bounds.minX,
+    maxX: point.x + bounds.maxX,
+    minZ: point.z + bounds.minZ,
+    maxZ: point.z + bounds.maxZ,
+    latitude: control.latitude,
+    longitude: control.longitude,
+    sourceUrl: control.sourceUrl
+  };
+}
 
+export const GREATER_ACCRA_LANDMARK_FOOTPRINTS: readonly LandmarkFootprint[] = [
+  defineFootprint("villaggio-vista", "Villaggio Vista", { minX: -70, maxX: 70, minZ: -60, maxZ: 60 }),
+  defineFootprint("the-signature", "The Signature", { minX: -70, maxX: 70, minZ: -75, maxZ: 75 }),
+  defineFootprint("accra-mall", "Accra Mall", { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }),
+  defineFootprint("kotoka-airport", "Kotoka Airport", { minX: -120, maxX: 430, minZ: -50, maxZ: 140 }),
+  defineFootprint("accra-sports-stadium", "Accra Sports Stadium", { minX: -110, maxX: 110, minZ: -100, maxZ: 100 }),
+  defineFootprint("university-of-ghana", "University of Ghana", { minX: -70, maxX: 190, minZ: -70, maxZ: 70 }),
+  defineFootprint("kwame-nkrumah-memorial", "Kwame Nkrumah Memorial Park", { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }),
+  defineFootprint("national-theatre", "National Theatre", { minX: -70, maxX: 70, minZ: -70, maxZ: 70 }),
+  defineFootprint("black-star-square", "Black Star Square / Independence Square", { minX: -80, maxX: 80, minZ: -140, maxZ: -60 }),
+  defineFootprint("jamestown-lighthouse", "Jamestown Lighthouse", { minX: -20, maxX: 20, minZ: -20, maxZ: 20 }),
+  defineFootprint("osu-castle", "Osu Castle (Christiansborg Castle)", { minX: -80, maxX: 80, minZ: -60, maxZ: 60 }),
+  defineFootprint("accra-arts-centre", "Accra Arts Centre", { minX: -30, maxX: 30, minZ: -40, maxZ: 40 })
 ];

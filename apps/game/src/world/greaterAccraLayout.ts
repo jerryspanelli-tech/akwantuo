@@ -1,6 +1,7 @@
 import type { RoadNetworkSegment } from "@akwantuo/shared";
 import { GREATER_ACCRA_ROAD_NETWORK } from "./roadNetwork";
 import { GREATER_ACCRA_REGIONS } from "./regions";
+import { getAccraGeographicControlPoint, geographicAccraPointToWorld } from "./geographicAccraReference";
 
 /**
  * First spatial layout for the Greater Accra game world.
@@ -20,6 +21,19 @@ export type MapRoadPath = Readonly<{
   designNote: string;
 }>;
 
+
+function projectedControlPoint(controlId: string): MapPoint {
+  const control = getAccraGeographicControlPoint(controlId);
+  if (!control) throw new Error("Missing geographic map control: " + controlId);
+  return geographicAccraPointToWorld(control);
+}
+function geographicRegionAnchor(regionId: string, controlId: string): MapRegionAnchor {
+  return { regionId, ...projectedControlPoint(controlId) };
+}
+function geographicMapNode(nodeId: string, controlId: string): MapNodePosition {
+  return { nodeId, ...projectedControlPoint(controlId) };
+}
+
 export const GREATER_ACCRA_MAP_EXTENT = {
   minX: -8000,
   maxX: 13000,
@@ -33,39 +47,41 @@ export const GREATER_ACCRA_MAP_EXTENT = {
 
 /** Approximate district anchors used to organise later streets and landmarks. */
 export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = [
-  { regionId: "greater-accra", x: 2200, z: 900 },
-  { regionId: "airport-city", x: 1100, z: 350 },
-  { regionId: "east-legon", x: 3900, z: 2100 },
-  { regionId: "legon", x: 3300, z: 3400 },
-  { regionId: "madina-adenta", x: 5700, z: 1700 },
-  { regionId: "achimota", x: -1800, z: 2200 },
-  { regionId: "accra-central-makola", x: -500, z: 350 },
-  { regionId: "osu", x: 1100, z: -1250 },
-  { regionId: "labadi", x: 2550, z: -1950 },
-  { regionId: "dansoman", x: -5100, z: -850 },
-  { regionId: "kaneshie", x: -2800, z: -250 },
-  { regionId: "spintex", x: 5400, z: -1200 },
-  { regionId: "tema", x: 8700, z: -850 }
+  geographicRegionAnchor("greater-accra", "kotoka-airport"),
+  geographicRegionAnchor("airport-city", "airport-city"),
+  geographicRegionAnchor("east-legon", "east-legon"),
+  geographicRegionAnchor("legon", "university-of-ghana"),
+  geographicRegionAnchor("madina-adenta", "madina"),
+  geographicRegionAnchor("achimota", "achimota"),
+  geographicRegionAnchor("accra-central-makola", "makola-market"),
+  geographicRegionAnchor("osu", "osu-castle"),
+  geographicRegionAnchor("labadi", "labadi-beach"),
+  geographicRegionAnchor("dansoman", "dansoman"),
+  geographicRegionAnchor("kaneshie", "kaneshie"),
+  geographicRegionAnchor("nima", "nima"),
+  geographicRegionAnchor("spintex", "spintex"),
+  geographicRegionAnchor("tema", "tema")
 ] as const;
 
 /** Major road-network nodes positioned in the same local coordinate system. */
 export const GREATER_ACCRA_MAP_NODES: readonly MapNodePosition[] = [
-  { nodeId: "mallam-junction", x: -6100, z: -700 },
-  { nodeId: "kaneshie-interchange", x: -2850, z: -250 },
-  { nodeId: "circle-junction", x: -450, z: 450 },
-  { nodeId: "37-junction", x: 1250, z: -350 },
-  { nodeId: "airport-city-anchor", x: 1050, z: 850 },
-  { nodeId: "tetteh-quarshie-interchange", x: 3650, z: 1750 },
-  { nodeId: "achimota-interchange", x: -1750, z: 2100 },
-  { nodeId: "ofankor-junction", x: -2150, z: 3950 },
+  geographicMapNode("mallam-junction", "mallam-junction"),
+  geographicMapNode("kaneshie-interchange", "kaneshie"),
+  geographicMapNode("circle-junction", "kwame-nkrumah-circle"),
+  geographicMapNode("37-junction", "37-military-hospital"),
+  geographicMapNode("airport-city-anchor", "airport-city"),
+  geographicMapNode("tetteh-quarshie-interchange", "tetteh-quarshie-interchange"),
+  geographicMapNode("achimota-interchange", "achimota"),
+  geographicMapNode("ofankor-junction", "ofankor"),
   { nodeId: "nsawam-expansion-gateway", x: -2550, z: 7200 },
-  { nodeId: "madina-junction", x: 5000, z: 1750 },
-  { nodeId: "adenta-gateway", x: 6550, z: 950 },
-  { nodeId: "osu-junction", x: 1450, z: -1350 },
-  { nodeId: "labadi-anchor", x: 2750, z: -2100 },
-  { nodeId: "spintex-junction", x: 5600, z: -1150 },
-  { nodeId: "tema-motorway-junction", x: 9000, z: -750 },
-  { nodeId: "prampram-expansion-gateway", x: 12200, z: -350 }
+  geographicMapNode("madina-junction", "madina"),
+  geographicMapNode("adenta-gateway", "adenta"),
+  geographicMapNode("nima-junction", "nima"),
+  geographicMapNode("osu-junction", "osu-castle"),
+  geographicMapNode("labadi-anchor", "labadi-beach"),
+  geographicMapNode("spintex-junction", "spintex"),
+  geographicMapNode("tema-motorway-junction", "tema"),
+  { nodeId: "prampram-expansion-gateway", x: 14000, z: 4500 }
 ] as const;
 
 /**
