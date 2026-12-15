@@ -17,14 +17,16 @@ This rules out literal duplicate line segments inside the approved-road array. I
 
 The paths intentionally meet at shared junction coordinates. Shared endpoints are not treated as duplicate roads.
 
-### 2. The approved SVG-to-world transform is illustrative, not geographic
+### 2. Approved SVG-to-world transform and gameplay bounds
 
-`approvedMapPointToWorld` currently:
+`approvedMapPointToWorld` now:
 - applies the SVG group transform `translate(-53.125 -37.5) scale(1.125)`;
-- uses a uniform scale of 26 metres per transformed map unit;
-- anchors map point (300, 261) to world coordinate (1450, -1350), the Osu playable junction.
+- uses a uniform 24 metres per transformed map unit as a gameplay scale only;
+- anchors map point (380, 455), the Osu coastal junction shared by the approved coastal arterial and central-coast connector, to `OSU_TAXI_SPAWN` at (1450, -1350).
 
-This preserves the drawing's proportions and places it in the playable world. It does not georeference the map to WGS84. A visually correct transform cannot be inferred from this anchor alone.
+The corrected transform places all 82 authored road points from the 21 approved paths inside the current gameplay bounds: X -7,433m to 7,390m and Z -2,025m to 7,830m. The approved road centreline shapes are unchanged; only their world-space placement has been corrected.
+
+This remains a gameplay transform, not a WGS84 georeference. The SVG explicitly labels its scale illustrative and uncalibrated.
 
 ### 3. Existing Greater Accra layout is also described as stylised
 
@@ -45,11 +47,11 @@ Do not use these candidate points to automatically move production landmarks or 
 
 ### 5. The approved map source exists on main, and the current world anchor conflicts with its labels
 
-The exact editable approved map is `docs/maps/akwantuo-accra-approved-layout.svg` on the repository's `main` branch (merged via PR #49). It defines a 12.5% footprint expansion, five game districts, 17 neighbourhood areas and 26 named landmark pins. Its description explicitly says the boundaries and landmark placements are illustrative, not surveyed GIS coordinates; the scale key also says there is no distance calibration.
+The exact editable approved map is `docs/maps/akwantuo-accra-approved-layout.svg` on the repository's `main` branch (merged via PR #49) and has now been copied unchanged into this review branch. It defines a 12.5% footprint expansion, five game districts, 17 neighbourhood areas and 26 named landmark pins. Its description explicitly says the boundaries and landmark placements are illustrative, not surveyed GIS coordinates; the scale key also says there is no distance calibration.
 
-The approved SVG labels map point (300, 261) as landmark #23, Kotoka International Airport. The current `approvedMapPointToWorld` transform maps that exact point to world coordinate (1450, -1350), which is also the Osu player/taxi spawn. The existing world landmark footprint data separately places Kotoka Airport at (1700, 950). This is a semantic anchor mismatch, not proof of an exact GPS error: the SVG itself is schematic and uncalibrated.
+The approved SVG labels map point (300, 261) as landmark #23, Kotoka International Airport. The earlier transform incorrectly mapped that airport pin to world coordinate (1450, -1350), which is the Osu player/taxi spawn. This branch corrects the anchor to the Osu coastal road junction at map point (380, 455), leaving the Osu spawn values unchanged. This is a semantic gameplay-anchor correction, not proof of exact GPS placement: the SVG itself is schematic and uncalibrated.
 
-The SVG source is on `main` but is absent from the older `feat/approved-map-roads` base branch used by this draft PR. The source must be brought into the integration branch before a final visual comparison. Do not silently change the anchor or scale: the current spawn/road-centreline tests depend on the existing mapping, and moving it affects the entire road network and playable bounds.
+The SVG source was on `main` but absent from the older `feat/approved-map-roads` base branch used by this draft PR; it has now been copied unchanged into this review branch. The corrected transform is covered by the Osu anchor and taxi-on-coastal-road regression tests.
 
 ## Required next alignment pass
 
@@ -63,4 +65,4 @@ The SVG source is on `main` but is absent from the older `feat/approved-map-road
 
 ## Safety decision
 
-No map-to-world coordinate migration is approved by this audit. Existing roads, landmarks, spawns, terrain and gameplay coordinates remain unchanged.
+A limited gameplay-anchor correction is applied in this branch: the approved SVG road shapes are unchanged, the Osu spawn values are unchanged, and the world-space road placement now anchors at the Osu coastal junction. Existing landmark footprints and terrain have not been migrated. No WGS84/geographic coordinate migration is approved by this audit.
