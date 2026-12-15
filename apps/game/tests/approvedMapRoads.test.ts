@@ -11,7 +11,7 @@ import {
   OSU_TAXI_SPAWN,
   getOverpassRampPlan
 } from "../src/world/approvedMapRoads.ts";
-import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
+import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
 
 test("approved map roads retain a primary, collector and local street hierarchy", () => {
   const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
