@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadOSMRoadTile } from "../src/playcanvas/osmRoadTileLoader.ts";
+import { loadOSMRoadTile, loadOSMRoadTilesForPoints } from "../src/playcanvas/osmRoadTileLoader.ts";
 
 const validTile = {
   tile: [2, -1], chunk_size: 600,
@@ -44,4 +44,19 @@ test("rejects malformed road segment coordinates", async () => {
     () => loadOSMRoadTile("2:-1", async () => new Response(JSON.stringify(invalid), { status: 200 })),
     /finite/
   );
+});
+
+test("loads only unique road tiles intersecting district-clearance bounds", async () => {
+  const urls: string[] = [];
+  const tiles = await loadOSMRoadTilesForPoints(
+    [{ x: 590, z: 10 }, { x: 595, z: 15 }],
+    20,
+    async (url) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify(validTile), { status: 200 });
+    }
+  );
+  assert.equal(urls.length, 4);
+  assert.equal(new Set(urls).size, 4);
+  assert.equal(tiles.length, 4);
 });
