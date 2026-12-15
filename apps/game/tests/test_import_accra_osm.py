@@ -33,6 +33,30 @@ class AccraOsmImportTests(unittest.TestCase):
         }
         self.assertIsNone(MODULE.transform_feature(feature))
 
+    def test_clipped_line_keeps_disconnected_inside_pieces_separate(self):
+        line = [[-0.2, 5.6], [-0.5, 5.6], [-0.2, 5.61]]
+        pieces = MODULE.clip_line(line)
+        self.assertEqual(len(pieces), 2)
+        self.assertEqual(pieces[0][-1][0], MODULE.BOUNDS[0])
+        self.assertEqual(pieces[1][0][0], MODULE.BOUNDS[0])
+
+    def test_multiline_feature_does_not_join_disconnected_parts(self):
+        feature = {
+            "type": "Feature",
+            "id": "way/789",
+            "properties": {"@id": "way/789", "tags": {"highway": "secondary"}},
+            "geometry": {
+                "type": "MultiLineString",
+                "coordinates": [
+                    [[-0.2, 5.6], [-0.5, 5.6], [-0.2, 5.61]],
+                    [[-0.1, 5.6], [-0.09, 5.61]],
+                ],
+            },
+        }
+        result = MODULE.transform_feature(feature)
+        self.assertEqual(result["geometry"]["type"], "MultiLineString")
+        self.assertEqual(len(result["geometry"]["coordinates"]), 3)
+
     def test_road_retains_osm_identity_and_tags(self):
         feature = {
             "type": "Feature",
