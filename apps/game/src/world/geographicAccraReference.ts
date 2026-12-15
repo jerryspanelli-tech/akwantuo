@@ -232,6 +232,68 @@ export const ACCRA_GEOGRAPHIC_CONTROL_POINTS: readonly GeographicAccraPoint[] = 
     sourceUrl: "https://evendo.com/locations/ghana/greater-accra-region/attraction/accra-arts-centre"
   },
   {
+    id: "achimota",
+    label: "Achimota",
+    latitude: 5.6242,
+    longitude: -0.22768,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/16957770",
+    osmId: "node/373425495"
+  },
+  {
+    id: "madina",
+    label: "Madina",
+    latitude: 5.6865,
+    longitude: -0.1677,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/16942338",
+    osmId: "node/4509337287"
+  },
+  {
+    id: "adenta",
+    label: "Adenta",
+    latitude: 5.71417,
+    longitude: -0.15418,
+    source: "GeoNames",
+    sourceUrl: "https://www.geonames.org/7648641/adenta.html"
+  },
+  {
+    id: "dansoman",
+    label: "Dansoman",
+    latitude: 5.54485,
+    longitude: -0.26807,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/16945754",
+    osmId: "node/132395712"
+  },
+  {
+    id: "kaneshie",
+    label: "Kaneshie",
+    latitude: 5.56658,
+    longitude: -0.23446,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/29260090",
+    osmId: "node/132399025"
+  },
+  {
+    id: "spintex",
+    label: "Spintex Road",
+    latitude: 5.62883,
+    longitude: -0.0902,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/29259668",
+    osmId: "node/6614171807"
+  },
+  {
+    id: "ofankor",
+    label: "Ofankor",
+    latitude: 5.66365,
+    longitude: -0.26523,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/16938586",
+    osmId: "node/8768636604"
+  },
+  {
     id: "tema-port",
     label: "Port of Tema",
     latitude: 5.63333,
