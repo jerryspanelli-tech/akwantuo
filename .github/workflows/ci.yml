@@ -127,6 +127,8 @@ jobs:
           git add apps/game/public/data/accra-osm-tiles
           if ! git diff --cached --quiet; then
             git commit -m "data(map): publish streamed Greater Accra OSM roads [skip ci]"
+            git fetch origin feat/accra-geographic-calibration
+            git rebase origin/feat/accra-geographic-calibration
             git push origin HEAD:feat/accra-geographic-calibration
           else
             echo "Imported road tiles are unchanged."
