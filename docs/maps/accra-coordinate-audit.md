@@ -42,9 +42,18 @@ In particular:
 
 Do not use these candidate points to automatically move production landmarks or roads.
 
+
+### 5. The approved map source exists on main, and the current world anchor conflicts with its labels
+
+The exact editable approved map is `docs/maps/akwantuo-accra-approved-layout.svg` on the repository's `main` branch (merged via PR #49). It defines a 12.5% footprint expansion, five game districts, 17 neighbourhood areas and 26 named landmark pins. Its description explicitly says the boundaries and landmark placements are illustrative, not surveyed GIS coordinates; the scale key also says there is no distance calibration.
+
+The approved SVG labels map point (300, 261) as landmark #23, Kotoka International Airport. The current `approvedMapPointToWorld` transform maps that exact point to world coordinate (1450, -1350), which is also the Osu player/taxi spawn. The existing world landmark footprint data separately places Kotoka Airport at (1700, 950). This is a semantic anchor mismatch, not proof of an exact GPS error: the SVG itself is schematic and uncalibrated.
+
+The SVG source is on `main` but is absent from the older `feat/approved-map-roads` base branch used by this draft PR. The source must be brought into the integration branch before a final visual comparison. Do not silently change the anchor or scale: the current spawn/road-centreline tests depend on the existing mapping, and moving it affects the entire road network and playable bounds.
+
 ## Required next alignment pass
 
-1. Obtain the exact approved map SVG/source image and identify its original control-point pixel coordinates.
+1. Bring the exact approved SVG from main into the map-integration review context and record its control-point pixel coordinates, landmark pin IDs and named district boundaries.
 2. Fetch and retain source OSM geometry (nodes, ways and relevant relation boundaries) for named landmarks, road corridors and shoreline.
 3. Match at least four well-distributed, unambiguous map controls to their WGS84 locations.
 4. Fit and report a transform with per-control residuals; reject it if errors exceed the agreed visual/gameplay tolerance.
