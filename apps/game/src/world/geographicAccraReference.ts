@@ -12,7 +12,7 @@ export type GeographicAccraPoint = Readonly<{
   label: string;
   latitude: number;
   longitude: number;
-  source: "OpenStreetMap" | "Overture Maps" | "Ghana Ports and Harbours Authority" | "Wikidata" | "WorldPlaces" | "Third-party location directory";
+  source: "OpenStreetMap" | "Overture Maps" | "Ghana Ports and Harbours Authority" | "Wikidata" | "WorldPlaces" | "Third-party location directory" | "GeoNames";
   sourceUrl: string;
   osmId?: string;
 }>;
