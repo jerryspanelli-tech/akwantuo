@@ -24,7 +24,7 @@ export function buildRoadMeshData(
   const indices: number[] = [];
 
   for (const road of roads) {
-    const halfWidth = Math.max(2.5, Math.min(14, road.width)) / 2;
+    const halfWidth = Math.max(0.1, Math.min(30, road.width)) / 2;
     for (const [ax, az, bx, bz] of road.segments) {
       const dx = bx - ax;
       const dz = bz - az;
