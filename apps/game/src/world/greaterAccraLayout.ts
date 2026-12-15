@@ -34,18 +34,33 @@ export const GREATER_ACCRA_MAP_EXTENT = {
 /** Approximate district anchors used to organise later streets and landmarks. */
 export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = [
   { regionId: "greater-accra", x: 2200, z: 900 },
-  { regionId: "airport-city", x: 1100, z: 350 },
-  { regionId: "east-legon", x: 3900, z: 2100 },
-  { regionId: "legon", x: 3300, z: 3400 },
-  { regionId: "madina-adenta", x: 5700, z: 1700 },
-  { regionId: "achimota", x: -1800, z: 2200 },
-  { regionId: "accra-central-makola", x: -500, z: 350 },
-  { regionId: "osu", x: 1100, z: -1250 },
-  { regionId: "labadi", x: 2550, z: -1950 },
-  { regionId: "dansoman", x: -5100, z: -850 },
-  { regionId: "kaneshie", x: -2800, z: -250 },
-  { regionId: "spintex", x: 5400, z: -1200 },
-  { regionId: "tema", x: 8700, z: -850 }
+
+  // Five district anchors are used for map/UI grouping, not building clusters.
+  { regionId: "westhaven-district", x: -6349, z: 2699 },
+  { regionId: "northridge-district", x: -511, z: 7426 },
+  { regionId: "crown-city-district", x: -879, z: 162 },
+  { regionId: "golden-heights-district", x: 1222, z: 4199 },
+  { regionId: "azure-coast-district", x: 2856, z: -584 },
+
+  // Seventeen neighbourhood anchors derived from the approved SVG polygon
+  // centroids, then passed through the same map-to-world transform as roads.
+  { regionId: "kaneshie", x: -6183, z: 4438 },
+  { regionId: "dansoman", x: -6380, z: 608 },
+  { regionId: "west-coast", x: -7900, z: -1410 },
+  { regionId: "achimota", x: -5452, z: 7957 },
+  { regionId: "legon", x: -1165, z: 8444 },
+  { regionId: "madina-adenta", x: 3576, z: 7517 },
+  { regionId: "nima-mamobi", x: -2828, z: 3044 },
+  { regionId: "accra-central-makola", x: -1872, z: 236 },
+  { regionId: "osu", x: 1188, z: -165 },
+  { regionId: "osu-oxford-environs", x: 2147, z: -70 },
+  { regionId: "osu-colonial-township", x: 2890, z: 107 },
+  { regionId: "airport-city", x: -1056, z: 4406 },
+  { regionId: "east-legon", x: 4374, z: 3914 },
+  { regionId: "spintex", x: 5856, z: 626 },
+  { regionId: "tema", x: 7692, z: -1259 },
+  { regionId: "labadi", x: -4854, z: -1893 },
+  { regionId: "nungua", x: 255, z: -1870 }
 ] as const;
 
 /** Major road-network nodes positioned in the same local coordinate system. */
