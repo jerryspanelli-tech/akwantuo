@@ -7,11 +7,8 @@ import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-// The terrain plane is at -0.22m. Keep the asphalt slab almost flush with it;
-// the previous +0.18m centre placed the entire road 0.29m above the ground.
-export const ROAD_GROUND_Y = -0.22;
-export const ROAD_SURFACE_CENTER_Y = -0.13;
-export const ROAD_SURFACE_THICKNESS = 0.16;
+import { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
+export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 const ROAD_MARKING_Y = -0.035;
 const ROAD_KERB_Y = -0.02;
 

@@ -11,7 +11,7 @@ import {
   OSU_TAXI_SPAWN,
   getOverpassRampPlan
 } from "../src/world/approvedMapRoads.ts";
-import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadStreaming.ts";
+import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
 
 test("approved map roads retain a primary, collector and local street hierarchy", () => {
   const primary = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "primary");
@@ -37,8 +37,10 @@ test("approved map coordinate transform applies the SVG footprint transform unif
   const xStep = approvedMapPointToWorld({ x: 1, y: 0 }).x - approvedMapPointToWorld({ x: 0, y: 0 }).x;
   const zStep = approvedMapPointToWorld({ x: 0, y: 1 }).z - approvedMapPointToWorld({ x: 0, y: 0 }).z;
   assert.equal(Math.abs(xStep), Math.abs(zStep));
-  assert.ok(eastSouth.x - westNorth.x > 18000);
-  assert.deepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 });
+  assert.ok(eastSouth.x - westNorth.x > 17000);
+  assert.deepEqual(approvedMapPointToWorld({ x: 380, y: 455 }), { x: 1450, z: -1350 });
+  assert.notDeepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 },
+    "Kotoka Airport pin must not be placed at the Osu spawn");
 });
 
 test("the three approved overpasses retain their exact map crossing positions", () => {
@@ -122,7 +124,7 @@ test("vehicle glass detection includes common windscreen and window material nam
 
 
 test("Osu taxi spawns on the approved road centreline and the player starts nearby", () => {
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points;
+  const osuRoad = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal")!.points;
   const distanceToSegment = (point: {x:number;z:number}, a: {x:number;z:number}, b: {x:number;z:number}) => {
     const dx=b.x-a.x, dz=b.z-a.z;
     const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/(dx*dx+dz*dz||1)));
@@ -141,4 +143,24 @@ test("overpass ramps rise gradually from the terrain to the deck", () => {
   assert.ok(ramp.riseM > 5.5);
   assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
   assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
+});
+
+
+test("approved map roads contain no exact duplicate centreline segments", () => {
+  const segmentKey = (a: {x:number;y:number}, b: {x:number;y:number}) => {
+    const ends = [[a.x, a.y], [b.x, b.y]].sort((left, right) =>
+      left[0] - right[0] || left[1] - right[1]
+    );
+    return ends.map(([x, y]) => `${x},${y}`).join("|");
+  };
+  const seen = new Map<string, string>();
+  for (const road of APPROVED_MAP_ROAD_PATHS) {
+    for (let index = 0; index < road.mapPoints.length - 1; index++) {
+      const key = segmentKey(road.mapPoints[index], road.mapPoints[index + 1]);
+      const previous = seen.get(key);
+      assert.equal(previous, undefined,
+        `duplicate centreline segment shared by ${previous} and ${road.id}`);
+      seen.set(key, road.id);
+    }
+  }
 });

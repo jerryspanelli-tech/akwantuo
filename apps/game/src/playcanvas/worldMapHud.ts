@@ -16,18 +16,28 @@ type Options = {
 
 const regionLabels: Record<string, string> = {
   "greater-accra": "GREATER ACCRA",
+  "westhaven-district": "WESTHAVEN DISTRICT",
+  "northridge-district": "NORTHRIDGE DISTRICT",
+  "crown-city-district": "CROWN CITY DISTRICT",
+  "golden-heights-district": "GOLDEN HEIGHTS DISTRICT",
+  "azure-coast-district": "AZURE COAST DISTRICT",
   "airport-city": "AIRPORT CITY",
   "east-legon": "EAST LEGON",
   legon: "LEGON",
   "madina-adenta": "MADINA / ADENTA",
   achimota: "ACHIMOTA",
-  "accra-central-makola": "MAKOLA / ACCRA CENTRAL",
-  osu: "OSU",
+  "accra-central-makola": "ACCRA CENTRAL / MAKOLA",
+  osu: "OSU — WEST OF OXFORD STREET",
+  "osu-oxford-environs": "OSU — OXFORD STREET",
+  "osu-colonial-township": "OSU COLONIAL TOWNSHIP",
   labadi: "LABADI",
   dansoman: "DANSOMAN",
   kaneshie: "KANESHIE",
+  "west-coast": "WEST COAST",
+  "nima-mamobi": "NIMA / MAMOBI",
   spintex: "SPINTEX",
-  tema: "TEMA"
+  tema: "TEMA",
+  nungua: "NUNGUA"
 };
 
 export function attachGreaterAccraWorldMap(options: Options): { update: (dt: number) => void } {

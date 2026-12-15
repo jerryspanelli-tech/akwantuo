@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_REGIONS } from "../world/regions";
 import { APPROVED_MAP_ROAD_PATHS, OSU_PLAYER_SPAWN, OSU_TAXI_SPAWN } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import type { WorldBlocker } from "../world/worldBlocker";
@@ -269,15 +270,20 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   };
 
   // District identity: sign structures and distinctive building clusters around real place anchors.
+  const neighbourhoodRegionIds = new Set(
+    GREATER_ACCRA_REGIONS.filter((region) => region.kind === "neighbourhood").map((region) => region.id)
+  );
   const districtNames: Record<string, string> = {
     "accra-central-makola": "ACCRA CENTRAL · MAKOLA", "airport-city": "AIRPORT CITY",
     "east-legon": "EAST LEGON", "legon": "LEGON", "madina-adenta": "MADINA · ADENTA",
     "achimota": "ACHIMOTA", "osu": "OSU", "labadi": "LABADI",
-    "dansoman": "DANSOMAN", "kaneshie": "KANESHIE", "spintex": "SPINTEX", "tema": "TEMA"
+    "dansoman": "DANSOMAN", "kaneshie": "KANESHIE", "spintex": "SPINTEX", "tema": "TEMA",
+    "west-coast": "WEST COAST", "nima-mamobi": "NIMA · MAMOBI",
+    "osu-oxford-environs": "OSU · OXFORD STREET", "osu-colonial-township": "OSU · COLONIAL TOWNSHIP", "nungua": "NUNGUA"
   };
   captureDistrictVisuals = true;
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
-    if (anchor.regionId === "greater-accra") continue;
+    if (!neighbourhoodRegionIds.has(anchor.regionId)) continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
     const isModern = anchor.regionId === "airport-city" || anchor.regionId === "east-legon" || anchor.regionId === "tema";
     const facade = isMarket ? mats.market : isModern ? mats.modern : mats.residential;

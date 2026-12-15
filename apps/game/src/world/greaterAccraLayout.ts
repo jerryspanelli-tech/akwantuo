@@ -1,6 +1,9 @@
 import type { RoadNetworkSegment } from "@akwantuo/shared";
 import { GREATER_ACCRA_ROAD_NETWORK } from "./roadNetwork";
 import { GREATER_ACCRA_REGIONS } from "./regions";
+import { APPROVED_MAP_REGION_ANCHORS } from "./approvedMapRegionAnchors";
+import type { MapRegionAnchor } from "./approvedMapRegionAnchors";
+export type { MapRegionAnchor } from "./approvedMapRegionAnchors";
 
 /**
  * First spatial layout for the Greater Accra game world.
@@ -11,7 +14,6 @@ import { GREATER_ACCRA_REGIONS } from "./regions";
  */
 export type MapPoint = Readonly<{ x: number; z: number }>;
 export type MapNodePosition = Readonly<MapPoint & { nodeId: string }>;
-export type MapRegionAnchor = Readonly<MapPoint & { regionId: string }>;
 export type CoastlinePoint = Readonly<MapPoint & { order: number }>;
 export type MapRoadPath = Readonly<{
   roadSegmentId: string;
@@ -31,22 +33,8 @@ export const GREATER_ACCRA_MAP_EXTENT = {
   orientation: { east: "+X", north: "+Z", south: "coastline / Gulf of Guinea" }
 } as const;
 
-/** Approximate district anchors used to organise later streets and landmarks. */
-export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = [
-  { regionId: "greater-accra", x: 2200, z: 900 },
-  { regionId: "airport-city", x: 1100, z: 350 },
-  { regionId: "east-legon", x: 3900, z: 2100 },
-  { regionId: "legon", x: 3300, z: 3400 },
-  { regionId: "madina-adenta", x: 5700, z: 1700 },
-  { regionId: "achimota", x: -1800, z: 2200 },
-  { regionId: "accra-central-makola", x: -500, z: 350 },
-  { regionId: "osu", x: 1100, z: -1250 },
-  { regionId: "labadi", x: 2550, z: -1950 },
-  { regionId: "dansoman", x: -5100, z: -850 },
-  { regionId: "kaneshie", x: -2800, z: -250 },
-  { regionId: "spintex", x: 5400, z: -1200 },
-  { regionId: "tema", x: 8700, z: -850 }
-] as const;
+/** Approved district and neighbourhood anchors shared with the game map HUD. */
+export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = APPROVED_MAP_REGION_ANCHORS;
 
 /** Major road-network nodes positioned in the same local coordinate system. */
 export const GREATER_ACCRA_MAP_NODES: readonly MapNodePosition[] = [
