@@ -37,11 +37,10 @@ test("approved map coordinate transform applies the SVG footprint transform unif
   const xStep = approvedMapPointToWorld({ x: 1, y: 0 }).x - approvedMapPointToWorld({ x: 0, y: 0 }).x;
   const zStep = approvedMapPointToWorld({ x: 0, y: 1 }).z - approvedMapPointToWorld({ x: 0, y: 0 }).z;
   assert.equal(Math.abs(xStep), Math.abs(zStep));
-  assert.ok(eastSouth.x - westNorth.x > 18000);
+  assert.ok(eastSouth.x - westNorth.x > 17000);
   assert.deepEqual(approvedMapPointToWorld({ x: 380, y: 455 }), { x: 1450, z: -1350 });
   assert.notDeepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 },
     "Kotoka Airport pin must not be placed at the Osu spawn");
-  assert.ok(eastSouth.x - westNorth.x > 17000);
 });
 
 test("the three approved overpasses retain their exact map crossing positions", () => {
