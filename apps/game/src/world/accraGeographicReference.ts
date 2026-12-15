@@ -139,18 +139,6 @@ export const ACCRA_OSM_CONTROL_POINTS: readonly GeographicControlPoint[] = [
     note: "OSM place=town node; separate from the full University of Ghana campus boundary."
   },
   {
-    id: "tema-harbour",
-    name: "Tema Harbour",
-    latitude: 5.63333,
-    longitude: 0.01667,
-    osmType: "node",
-    osmId: 0,
-    osmUrl: "https://www.openstreetmap.org/",
-    sourceUrl: "https://mapcarta.com/16935074",
-    confidence: "medium",
-    note: "Mapcarta identifies this as a GeoNames harbour point, not a verified OSM element. Do not use as an OSM geometry control until the harbour polygon is fetched."
-  },
-  {
     id: "makola",
     name: "Makola Shopping Mall / Market area",
     latitude: 5.54695,
