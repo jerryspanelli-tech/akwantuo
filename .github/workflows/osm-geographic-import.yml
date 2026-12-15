@@ -1,0 +1,78 @@
+name: AKWANTUO Accra OSM geographic import
+
+on:
+  push:
+    branches: [feat/accra-geographic-calibration]
+    paths:
+      - ".github/workflows/osm-geographic-import.yml"
+      - "apps/game/scripts/import-accra-osm.py"
+      - "apps/game/tests/test_import_accra_osm.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import-ghana-osm:
+    name: Download, clip and project Greater Accra OSM roads
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out calibration branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install OSM tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes osmium-tool
+
+      - name: Download current Geofabrik Ghana extract
+        run: |
+          curl --fail --location --retry 3 --retry-all-errors \
+            --connect-timeout 30 --max-time 900 \
+            https://download.geofabrik.de/africa/ghana-latest.osm.pbf \
+            --output /tmp/ghana-latest.osm.pbf
+          test -s /tmp/ghana-latest.osm.pbf
+          sha256sum /tmp/ghana-latest.osm.pbf | tee /tmp/ghana-extract.sha256
+          ls -lh /tmp/ghana-latest.osm.pbf
+
+      - name: Import Accra road, waterway and coastline geometry
+        run: |
+          python3 apps/game/scripts/import-accra-osm.py \
+            /tmp/ghana-latest.osm.pbf \
+            --output /tmp/accra-osm-network.geojson
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("/tmp/accra-osm-network.geojson")
+          data = json.loads(p.read_text())
+          features = data["features"]
+          summary = {
+              "feature_count": len(features),
+              "road_count": sum(bool(f["properties"].get("highway")) for f in features),
+              "waterway_count": sum(bool(f["properties"].get("waterway")) for f in features),
+              "coastline_count": sum(f["properties"].get("natural") == "coastline" for f in features),
+              "unique_osm_ids": len({f["properties"]["osm_id"] for f in features}),
+              "attribution": data["attribution"],
+              "copyright_url": data["copyright_url"],
+              "license": data["license"],
+              "source_extract_sha256": Path("/tmp/ghana-extract.sha256").read_text().split()[0],
+              "output_bytes": p.stat().st_size
+          }
+          assert summary["feature_count"] > 0
+          assert summary["feature_count"] == summary["unique_osm_ids"]
+          assert summary["road_count"] > 0
+          Path("/tmp/accra-osm-import-summary.json").write_text(json.dumps(summary, indent=2) + "\\n")
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Upload imported geometry for review
+        uses: actions/upload-artifact@ea0b6cc1e9e2e6e3a9f5a6a0e9a4a4f5b3b4d6a9 # v4.6.2
+        with:
+          name: akwantuo-accra-osm-geographic-import
+          path: |
+            /tmp/accra-osm-network.geojson
+            /tmp/accra-osm-import-summary.json
+            /tmp/ghana-extract.sha256
+          if-no-files-found: error
+          retention-days: 14
