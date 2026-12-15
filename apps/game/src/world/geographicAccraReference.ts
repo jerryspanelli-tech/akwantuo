@@ -119,6 +119,14 @@ export const ACCRA_GEOGRAPHIC_CONTROL_POINTS: readonly GeographicAccraPoint[] = 
     osmId: "way/11949352"
   },
   {
+    id: "university-of-ghana",
+    label: "University of Ghana, Legon",
+    latitude: 5.64942,
+    longitude: -0.18674,
+    source: "Overture Maps",
+    sourceUrl: "https://exploreghanaguide.com/directory/universities/accra/university-of-ghana-legon"
+  },
+  {
     id: "east-legon",
     label: "East Legon",
     latitude: 5.63548,
