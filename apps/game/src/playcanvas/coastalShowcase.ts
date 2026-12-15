@@ -48,7 +48,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const plane = (name: string, x: number, y: number, z: number, width: number, depth: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "plane", material, castShadows: false, receiveShadows: true });
-    entity.setPosition(x, y, z);
+    entity.setPosition(x + offsetX, y, z + offsetZ);
     entity.setLocalScale(width, 1, depth);
     app.root.addChild(entity);
     return entity;
@@ -56,7 +56,7 @@ export function buildAccraCoastalShowcase(app: AppBase): void {
   const cylinder = (name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterial) => {
     const entity = new Entity(name);
     entity.addComponent("render", { type: "cylinder", material, castShadows: true, receiveShadows: true });
-    entity.setPosition(x, y, z);
+    entity.setPosition(x + offsetX, y, z + offsetZ);
     entity.setLocalScale(radius * 2, height, radius * 2);
     app.root.addChild(entity);
     return entity;
