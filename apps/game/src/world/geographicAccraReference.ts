@@ -285,6 +285,15 @@ export const ACCRA_GEOGRAPHIC_CONTROL_POINTS: readonly GeographicAccraPoint[] = 
     osmId: "node/6614171807"
   },
   {
+    id: "nima",
+    label: "Nima",
+    latitude: 5.58203,
+    longitude: -0.19877,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/16940438",
+    osmId: "node/105938734"
+  },
+  {
     id: "ofankor",
     label: "Ofankor",
     latitude: 5.66365,
