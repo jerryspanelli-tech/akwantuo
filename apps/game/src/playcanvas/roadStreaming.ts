@@ -2,7 +2,7 @@ import { AppBase, Color, Entity, StandardMaterial, Mesh, MeshInstance } from "pl
 import { ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { buildRoadMeshData } from "./roadMeshGeometry";
+import { buildRoadMeshData, buildRoadMarkingSegments } from "./roadMeshGeometry";
 import { loadOSMRoadTile } from "./osmRoadTileLoader";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
@@ -55,6 +55,8 @@ export type RoadStreaming = {
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
   const asphalt = makeMaterial(0.23, 0.24, 0.25);
+  const yellowMarking = makeMaterial(0.92, 0.76, 0.28);
+  const whiteMarking = makeMaterial(0.88, 0.88, 0.82);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const setRoadWetness = (wetness: number) => {
@@ -161,25 +163,42 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         const [tileX, tileZ] = key.split(":").map(Number);
         const osmTile = await loadOSMRoadTile(key);
         if (osmTile?.roads.length) {
-          const geometry = buildRoadMeshData(
-            osmTile.roads,
-            ROAD_SURFACE_CENTER_Y,
-            { x: tileX * 600, z: tileZ * 600 }
-          );
-          if (geometry.indices.length > 0) {
+          const origin = { x: tileX * 600, z: tileZ * 600 };
+          const addBatchedRoadLayer = (
+            roads: Parameters<typeof buildRoadMeshData>[0],
+            material: StandardMaterial,
+            name: string,
+            y: number
+          ) => {
+            const geometry = buildRoadMeshData(roads, y, origin);
+            if (geometry.indices.length === 0) return false;
             const mesh = new Mesh(app.graphicsDevice);
             mesh.setPositions(geometry.positions);
             mesh.setNormals(geometry.normals);
             mesh.setIndices(geometry.indices);
             mesh.update();
-            const roadEntity = new Entity("OpenStreetMap roads " + key);
-            roadEntity.addComponent("render", {
-              meshInstances: [new MeshInstance(mesh, asphalt)],
+            const entity = new Entity(name + " " + key);
+            entity.addComponent("render", {
+              meshInstances: [new MeshInstance(mesh, material)],
               castShadows: false,
               receiveShadows: true
             });
-            roadEntity.setPosition(tileX * 600, 0, tileZ * 600);
-            root.addChild(roadEntity);
+            entity.setPosition(origin.x, 0, origin.z);
+            root.addChild(entity);
+            return true;
+          };
+
+          if (addBatchedRoadLayer(osmTile.roads, asphalt, "OpenStreetMap asphalt", ROAD_SURFACE_CENTER_Y)) {
+            await yieldAfterEntity();
+          }
+          const markings = buildRoadMarkingSegments(osmTile.roads);
+          if (addBatchedRoadLayer(markings.yellowCentre, yellowMarking, "OSM yellow centre markings", -0.035)) {
+            await yieldAfterEntity();
+          }
+          if (addBatchedRoadLayer(markings.whiteCentre, whiteMarking, "OSM white centre markings", -0.035)) {
+            await yieldAfterEntity();
+          }
+          if (addBatchedRoadLayer(markings.whiteEdges, whiteMarking, "OSM white edge markings", -0.035)) {
             await yieldAfterEntity();
           }
         }
@@ -261,6 +280,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       disposed = true;
       manager.dispose();
       asphalt.destroy();
+      yellowMarking.destroy();
+      whiteMarking.destroy();
       median.destroy();
       sand.destroy();
       sleeperMaterial.destroy();
