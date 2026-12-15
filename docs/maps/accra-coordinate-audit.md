@@ -24,7 +24,7 @@ The paths intentionally meet at shared junction coordinates. Shared endpoints ar
 - uses a uniform 24 metres per transformed map unit as a gameplay scale only;
 - anchors map point (380, 455), the Osu coastal junction shared by the approved coastal arterial and central-coast connector, to `OSU_TAXI_SPAWN` at (1450, -1350).
 
-The corrected transform places all 82 authored road points from the 21 approved paths inside the current gameplay bounds: X -7,433m to 7,390m and Z -2,025m to 7,830m. The approved road centreline shapes are unchanged; only their world-space placement has been corrected.
+The corrected transform places all 82 authored road points from the 21 approved paths inside the current gameplay bounds: X -7,433m to 7,390m and Z -2,025m to 7,830m. The approved road centreline shapes are unchanged; only their world-space placement has been corrected. The same transform is used for the 11 existing 3D landmark pins and the 17 neighbourhood polygon-centroid anchors.
 
 This remains a gameplay transform, not a WGS84 georeference. The SVG explicitly labels its scale illustrative and uncalibrated.
 
@@ -65,4 +65,6 @@ The SVG source was on `main` but absent from the older `feat/approved-map-roads`
 
 ## Safety decision
 
-A limited gameplay-anchor correction is applied in this branch: the approved SVG road shapes are unchanged, the Osu spawn values are unchanged, and the world-space road placement now anchors at the Osu coastal junction. Eleven existing 3D landmark footprints are now aligned to their matching approved SVG pins: Villaggio Vista, The Signature, Accra Mall, Kotoka Airport, University of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Black Star Square, Jamestown Lighthouse, Osu Castle and Accra Arts Centre. Their collision footprints were translated without changing their dimensions. The other 15 SVG pins do not yet have corresponding 3D landmark footprints in this branch. Terrain and district-region boundaries have not been migrated. No WGS84/geographic coordinate migration is approved by this audit.
+A limited gameplay-anchor correction is applied in this branch: the approved SVG road shapes are unchanged, the Osu spawn values are unchanged, and the world-space road placement now anchors at the Osu coastal junction. The five game districts and 17 neighbourhood areas are now represented in the region hierarchy. Their anchors are derived from the approved SVG polygon centroids, with district anchors reserved for map/UI grouping and neighbourhood anchors used for procedural building clusters.
+
+Eleven existing 3D landmark footprints are now aligned to their matching approved SVG pins: Villaggio Vista, The Signature, Accra Mall, Kotoka Airport, University of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Black Star Square, Jamestown Lighthouse, Osu Castle and Accra Arts Centre. Their collision footprints were translated without changing their dimensions. The other 15 SVG pins do not yet have corresponding 3D landmark footprints in this branch. Terrain has not been migrated. The five district and 17 neighbourhood hierarchy/anchors are now aligned to the approved SVG, but polygon boundary meshes are not yet rendered as in-game district boundaries. No WGS84/geographic coordinate migration is approved by this audit.
