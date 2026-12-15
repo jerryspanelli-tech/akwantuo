@@ -61,5 +61,26 @@ class AccraOsmTileTests(unittest.TestCase):
         self.assertEqual(MODULE.road_width("residential"), 8.0)
 
 
+
+    def test_duplicate_service_segment_is_removed_when_it_overlays_a_residential_road(self):
+        segments = [
+            {"id": "w-residential", "highway": "residential", "segment": [0, 0, 40, 0]},
+            {"id": "w-service", "highway": "service", "segment": [40, 0, 0, 0]},
+        ]
+        kept, removed = MODULE.deduplicate_tile_segments(segments)
+        self.assertEqual(removed, 1)
+        self.assertEqual([item["id"] for item in kept], ["w-residential"])
+
+    def test_crossings_and_separated_carriageways_are_not_deduplicated(self):
+        segments = [
+            {"id": "w-horizontal", "highway": "primary", "segment": [0, 0, 40, 0]},
+            {"id": "w-crossing", "highway": "secondary", "segment": [20, -20, 20, 20]},
+            {"id": "w-parallel", "highway": "service", "segment": [0, 2.5, 40, 2.5]},
+            {"id": "w-bridge", "highway": "primary", "bridge": "yes", "segment": [0, 0, 40, 0]},
+        ]
+        kept, removed = MODULE.deduplicate_tile_segments(segments)
+        self.assertEqual(removed, 0)
+        self.assertEqual(len(kept), 4)
+
 if __name__ == "__main__":
     unittest.main()
