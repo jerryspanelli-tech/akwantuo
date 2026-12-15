@@ -130,7 +130,7 @@ async function boot() {
   };
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
-  const world = createGreaterAccraWorld(app);
+  const world = await createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
