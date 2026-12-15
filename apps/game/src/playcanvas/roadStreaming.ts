@@ -67,6 +67,7 @@ function roadWidth(roadId: string): number {
 
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
+  isChunkLoadedAt(x: number, z: number): boolean;
   setRoadWetness(wetness: number): void;
   dispose(): void;
 };
@@ -179,11 +180,27 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     loadRadius: 850,
     unloadRadius: 1250,
     maxConcurrentLoads: 1,
-    loadChunk: (key) => {
+    onChunkError: (key, error) => {
+      console.warn(
+        `[AKWANTUO] World chunk ${key} failed on attempt ${manager.getChunkFailureCount(key)}.`,
+        error
+      );
+    },
+    loadChunk: async (key) => {
       if (disposed) return;
       const root = new Entity("Greater Accra road chunk " + key);
+      // Keep partial batches hidden; publish visuals only when the chunk is complete.
+      root.enabled = false;
       app.root.addChild(root);
-      const addBox = (
+      let createdEntities = 0;
+      const yieldAfterEntity = async () => {
+        createdEntities += 1;
+        if (createdEntities % 24 === 0) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          if (disposed) throw new Error("World chunk construction cancelled during disposal.");
+        }
+      };
+      const addBox = async (
         name: string, x: number, y: number, z: number,
         sx: number, sy: number, sz: number,
         material: StandardMaterial, yaw: number, castShadows = false
@@ -196,6 +213,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         entity.setLocalScale(sx, sy, sz);
         entity.setEulerAngles(0, yaw, 0);
         root.addChild(entity);
+        await yieldAfterEntity();
       };
 
       try {
@@ -203,7 +221,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
           if (visual.kind === "box") {
-            addBox(visual.name, visual.x, visual.y, visual.z,
+            await addBox(visual.name, visual.x, visual.y, visual.z,
               visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
           } else {
             const entity = new Entity(visual.name);
@@ -214,6 +232,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             entity.setPosition(visual.x, visual.y, visual.z);
             entity.setLocalScale(visual.sx, visual.sy, visual.sz);
             root.addChild(entity);
+            await yieldAfterEntity();
           }
         }
 
@@ -231,28 +250,28 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             if (motorway) {
               const carriageWidth = width * 0.42;
               const offset = width * 0.255;
-              addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
-              addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
+              await addBox(roadSegmentId + " west carriageway", x - nx * offset, 0.045, z - nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " east carriageway", x + nx * offset, 0.045, z + nz * offset, carriageWidth, 0.18, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
               for (const side of [-1, 1]) {
                 const edgeOffset = offset + carriageWidth / 2 - 0.35;
-                addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
+                await addBox("Motorway edge marking", x + nx * side * edgeOffset, 0.15, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
+              await addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
               for (let mark = 12; mark < length - 4; mark += 34) {
                 const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
               }
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 - 0.28);
-                addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                await addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
               }
             }
             if (!motorway && width <= 14) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
-                addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
+                await addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
               }
             }
         }
@@ -265,15 +284,15 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           const nx = Math.cos(yaw * Math.PI / 180), nz = -Math.sin(yaw * Math.PI / 180);
           for (const side of [-1, 1]) {
-            addBox("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, railMaterial, yaw);
+            await addBox("Cape gauge rail", mx + nx * side * 0.72, 0.24, mz + nz * side * 0.72, 0.16, 0.18, length + 1, railMaterial, yaw);
           }
         }
         for (const point of railSleepersByChunk.get(key) ?? []) {
-          addBox("Rail sleeper", point.x, 0.14, point.z, 2.1, 0.16, 0.34, sleeperMaterial, point.yaw);
+          await addBox("Rail sleeper", point.x, 0.14, point.z, 2.1, 0.16, 0.34, sleeperMaterial, point.yaw);
         }
         for (const node of stationsByChunk.get(key) ?? []) {
-          addBox(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, railMaterial, 0);
-          addBox(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, median, 0);
+          await addBox(node.name + " platform", node.position.x, 0.32, node.position.z, 85, 0.65, 12, railMaterial, 0);
+          await addBox(node.name + " canopy", node.position.x, 5.2, node.position.z, 48, 0.35, 8, median, 0);
         }
 
         // Coastline berm segments are owned by their midpoint to avoid duplicates.
@@ -281,7 +300,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
           if (length < 1) continue;
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-          addBox("Coastal sand berm", x, 0.08, z, 7, 0.16, length, sand, Math.atan2(dx, dz) * 180 / Math.PI);
+          await addBox("Coastal sand berm", x, 0.08, z, 7, 0.16, length, sand, Math.atan2(dx, dz) * 180 / Math.PI);
         }
 
 
@@ -293,14 +312,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           if (length < 2) continue;
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-          addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          await addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
+          await addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
           if (width >= 12) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
               const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-              addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
+              await addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
             }
           }
           if (/market|Oxford|beach/i.test(name)) {
@@ -308,7 +327,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               const offset = side * (width / 2 + 0.18);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
               const nz = -Math.sin(yaw * Math.PI / 180) * offset;
-              addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
+              await addBox(name + " kerb", x + nx, 0.16, z + nz, 0.28, 0.24, length * 0.98, concrete, yaw);
             }
           }
         }
@@ -317,6 +336,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         throw error;
       }
 
+      root.enabled = true;
       return { dispose() { root.destroy(); } };
     }
   });
@@ -324,6 +344,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   return {
     update(position) {
       if (!disposed) manager.update(position);
+    },
+    isChunkLoadedAt(x, z) {
+      return manager.isChunkLoaded(chunkKey(x, z));
     },
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);

@@ -30,6 +30,12 @@ export interface ChunkManagerOptions {
   unloadRadius?: number;
   /** Limit simultaneous geometry construction to protect mobile devices. */
   maxConcurrentLoads?: number;
+  /** Maximum total attempts for one chunk, including its first load. */
+  maxLoadAttempts?: number;
+  /** Base delay before retrying a failed chunk; subsequent delays double. */
+  retryBaseDelayMs?: number;
+  /** Injectable clock for deterministic retry tests. */
+  now?: () => number;
   /** Called once when a chunk enters the load radius. */
   loadChunk: (key: string, bounds: ChunkBounds) => ChunkHandle | void | Promise<ChunkHandle | void>;
   /** Optional notification hooks for diagnostics and loading UI. */
@@ -90,12 +96,17 @@ export class WorldChunkManager {
   private readonly loadRadius: number;
   private readonly unloadRadius: number;
   private readonly maxConcurrentLoads: number;
+  private readonly maxLoadAttempts: number;
+  private readonly retryBaseDelayMs: number;
+  private readonly now: () => number;
   private readonly loadChunk: ChunkManagerOptions["loadChunk"];
   private readonly onChunkLoaded?: ChunkManagerOptions["onChunkLoaded"];
   private readonly onChunkUnloaded?: ChunkManagerOptions["onChunkUnloaded"];
   private readonly onChunkError?: ChunkManagerOptions["onChunkError"];
   private readonly loaded = new Map<string, ChunkHandle | void>();
   private readonly pending = new Set<string>();
+  private readonly failures = new Map<string, number>();
+  private readonly retryAfter = new Map<string, number>();
   private readonly queued = new Map<string, ChunkRecord>();
   private desired = new Map<string, ChunkRecord>();
   private activeLoads = 0;
@@ -106,6 +117,9 @@ export class WorldChunkManager {
     this.loadRadius = options.loadRadius ?? 850;
     this.unloadRadius = options.unloadRadius ?? Math.max(this.loadRadius + this.chunkSize, 1250);
     this.maxConcurrentLoads = Math.max(1, Math.floor(options.maxConcurrentLoads ?? 1));
+    this.maxLoadAttempts = Math.max(1, Math.floor(options.maxLoadAttempts ?? 3));
+    this.retryBaseDelayMs = options.retryBaseDelayMs ?? 500;
+    this.now = options.now ?? Date.now;
     this.loadChunk = options.loadChunk;
     this.onChunkLoaded = options.onChunkLoaded;
     this.onChunkUnloaded = options.onChunkUnloaded;
@@ -119,6 +133,9 @@ export class WorldChunkManager {
     }
     if (!Number.isFinite(this.unloadRadius) || this.unloadRadius < this.loadRadius) {
       throw new RangeError("unloadRadius must be finite and >= loadRadius");
+    }
+    if (!Number.isFinite(this.retryBaseDelayMs) || this.retryBaseDelayMs < 0) {
+      throw new RangeError("retryBaseDelayMs must be a non-negative finite number");
     }
   }
 
@@ -147,7 +164,10 @@ export class WorldChunkManager {
     // nearest destination after a fast turn or vehicle movement.
     this.queued.clear();
     for (const record of nextDesired.values()) {
-      if (!this.loaded.has(record.key) && !this.pending.has(record.key)) {
+      const attempts = this.failures.get(record.key) ?? 0;
+      const retryAt = this.retryAfter.get(record.key) ?? 0;
+      if (!this.loaded.has(record.key) && !this.pending.has(record.key)
+        && attempts < this.maxLoadAttempts && this.now() >= retryAt) {
         this.queued.set(record.key, record);
       }
     }
@@ -170,8 +190,16 @@ export class WorldChunkManager {
     return [...this.loaded.keys()];
   }
 
+  isChunkLoaded(key: string): boolean {
+    return this.loaded.has(key);
+  }
+
   getPendingChunkKeys(): string[] {
     return [...this.pending];
+  }
+
+  getChunkFailureCount(key: string): number {
+    return this.failures.get(key) ?? 0;
   }
 
   private collectWithinRadius(position: WorldPosition, radius: number): Map<string, ChunkRecord> {
@@ -216,11 +244,22 @@ export class WorldChunkManager {
       if (this.disposed || !this.desired.has(key)) {
         await this.disposeHandle(key, handle);
       } else {
+        this.failures.delete(key);
+        this.retryAfter.delete(key);
         this.loaded.set(key, handle);
         this.onChunkLoaded?.(key);
       }
     } catch (error) {
-      this.onChunkError?.(key, error);
+      if (!this.disposed) {
+        const attempts = (this.failures.get(key) ?? 0) + 1;
+        this.failures.set(key, attempts);
+        if (attempts < this.maxLoadAttempts) {
+          this.retryAfter.set(key, this.now() + this.retryBaseDelayMs * (2 ** (attempts - 1)));
+        } else {
+          this.retryAfter.delete(key);
+        }
+        this.onChunkError?.(key, error);
+      }
     } finally {
       this.pending.delete(key);
       this.activeLoads = Math.max(0, this.activeLoads - 1);
