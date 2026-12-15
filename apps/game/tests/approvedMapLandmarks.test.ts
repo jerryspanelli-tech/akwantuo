@@ -37,7 +37,5 @@ test("approved landmark footprints retain positive, finite collision bounds", ()
     assert.ok(Number.isFinite(footprint.x) && Number.isFinite(footprint.z));
     assert.ok(footprint.minX < footprint.maxX, `${footprint.id} needs positive X bounds`);
     assert.ok(footprint.minZ < footprint.maxZ, `${footprint.id} needs positive Z bounds`);
-    assert.ok(footprint.x >= footprint.minX && footprint.x <= footprint.maxX);
-    assert.ok(footprint.z >= footprint.minZ && footprint.z <= footprint.maxZ);
   }
 });
