@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
-import type { OSMRoadTile, OSMRoadTileRoad } from "./osmRoadTileLoader";
+import type { OSMRoadTile } from "./osmRoadTileLoader";
+import { findNearestOSMRoadPath, offsetOSMRoadPath } from "./osmRoadRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -104,89 +105,18 @@ export function createAmbientLife(app: AppBase, roadTiles: readonly OSMRoadTile[
   }
 
   // Ambient traffic and pedestrians follow actual OSM road centrelines.
-  const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-  const buildContinuousPaths = (segments: readonly (readonly [number, number, number, number])[]): Point[][] => {
-    const remaining = segments.map((segment) => [
-      { x: segment[0], z: segment[1] },
-      { x: segment[2], z: segment[3] }
-    ] as [Point, Point]);
-    const paths: Point[][] = [];
-    while (remaining.length) {
-      const first = remaining.pop()!;
-      const path = [first[0], first[1]];
-      let extended = true;
-      while (extended) {
-        extended = false;
-        const tail = path[path.length - 1];
-        const head = path[0];
-        for (let index = 0; index < remaining.length; index++) {
-          const [a, b] = remaining[index];
-          if (distance(a, tail) < 0.8) {
-            path.push(b); remaining.splice(index, 1); extended = true; break;
-          }
-          if (distance(b, tail) < 0.8) {
-            path.push(a); remaining.splice(index, 1); extended = true; break;
-          }
-          if (distance(b, head) < 0.8) {
-            path.unshift(a); remaining.splice(index, 1); extended = true; break;
-          }
-          if (distance(a, head) < 0.8) {
-            path.unshift(b); remaining.splice(index, 1); extended = true; break;
-          }
-        }
-      }
-      if (path.length >= 2) paths.push(path);
-    }
-    return paths;
-  };
-  const findRoadPath = (name: string, target: Point, fallback: Point[]): Point[] => {
-    const roads = new Map<string, OSMRoadTileRoad>();
-    for (const tile of roadTiles) for (const road of tile.roads) {
-      if (road.name !== name) continue;
-      const existing = roads.get(road.id);
-      roads.set(road.id, existing
-        ? { ...existing, segments: [...existing.segments, ...road.segments] }
-        : road);
-    }
-    const candidates = [...roads.values()].flatMap((road) => buildContinuousPaths(road.segments));
-    let bestPath: Point[] | null = null;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    for (const path of candidates) {
-      let nearest = Number.POSITIVE_INFINITY;
-      for (let index = 1; index < path.length; index++) {
-        const a = path[index - 1], b = path[index];
-        const dx = b.x - a.x, dz = b.z - a.z;
-        const lengthSquared = dx * dx + dz * dz || 1;
-        const t = Math.max(0, Math.min(1, ((target.x - a.x) * dx + (target.z - a.z) * dz) / lengthSquared));
-        nearest = Math.min(nearest, distance(target, { x: a.x + dx * t, z: a.z + dz * t }));
-      }
-      if (nearest < bestDistance && path.length >= 2) {
-        bestDistance = nearest;
-        bestPath = path;
-      }
-    }
-    return bestPath ?? fallback;
-  };
-  const offsetRoadPath = (path: Point[], offset: number): Point[] => {
-    const first = path[0], last = path[path.length - 1];
-    const dx = last.x - first.x, dz = last.z - first.z;
-    const length = Math.hypot(dx, dz) || 1;
-    const nx = dz / length, nz = -dx / length;
-    return path.map((point) => ({ x: point.x + nx * offset, z: point.z + nz * offset }));
-  };
-
-  const osuRoad = findRoadPath("Castle Drive", { x: 698, z: -2508 }, [
+  const osuRoad = findNearestOSMRoadPath(roadTiles, "Castle Drive", { x: 698, z: -2508 }, [
     { x: 686, z: -2515 }, { x: 702, z: -2489 }, { x: 727, z: -2525 }
-  ]);
-  const beachRoad = findRoadPath("La Road", { x: 3547, z: -1500 }, [
+  ])!;
+  const beachRoad = findNearestOSMRoadPath(roadTiles, "La Road", { x: 3547, z: -1500 }, [
     { x: 3509, z: -1469 }, { x: 3543, z: -1461 }, { x: 3596, z: -1447 }
-  ]);
-  const makolaRoad = findRoadPath("Kojo Thompson Avenue", { x: -654, z: -2470 }, [
+  ])!;
+  const makolaRoad = findNearestOSMRoadPath(roadTiles, "Kojo Thompson Avenue", { x: -654, z: -2470 }, [
     { x: -666, z: -2495 }, { x: -673, z: -2468 }, { x: -679, z: -2439 }
-  ]);
-  const osuWalkway = offsetRoadPath(osuRoad, 4.5);
-  const labadiWalkway = offsetRoadPath(beachRoad, 5);
-  const makolaWalkway = offsetRoadPath(makolaRoad, 5);
+  ])!;
+  const osuWalkway = offsetOSMRoadPath(osuRoad, 4.5);
+  const labadiWalkway = offsetOSMRoadPath(beachRoad, 5);
+  const makolaWalkway = offsetOSMRoadPath(makolaRoad, 5);
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: osuRoad, segment: 0, progress: 0.22, speed: 7.2, lane: -2.1 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: osuRoad.slice().reverse(), segment: 0, progress: 0.62, speed: 5.6, lane: 2.1 },
