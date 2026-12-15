@@ -7,6 +7,7 @@ import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import { loadOSMRoadTilesForPoints } from "./osmRoadTileLoader";
 
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
@@ -67,7 +68,11 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   return value;
 };
 
-export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
+export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccraWorld> {
+  const districtRoadTiles = await loadOSMRoadTilesForPoints(
+    GREATER_ACCRA_REGION_ANCHORS.filter((anchor) => anchor.regionId !== "greater-accra"),
+    220
+  );
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   const streetLights: Entity[] = [];
@@ -208,13 +213,17 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Precompute the same smoothed road segments used by the renderer. This
   // keeps building clearance aligned with the visible carriageways and avoids
   // repeatedly resampling every road while searching for safe building sites.
-  const roadCorridors = APPROVED_MAP_ROAD_PATHS
-    .flatMap((path) => {
-      const points = path.points;
-      return points.slice(0, -1).map((a, index) => ({
-        a, b: points[index + 1], halfRoad: path.widthM / 2
-      }));
-    });
+  const roadCorridors = districtRoadTiles.length > 0
+    ? districtRoadTiles.flatMap((tile) => tile.roads.flatMap((road) =>
+        road.segments.map(([ax, az, bx, bz]) => ({
+          a: { x: ax, z: az }, b: { x: bx, z: bz }, halfRoad: road.width / 2
+        }))
+      ))
+    : APPROVED_MAP_ROAD_PATHS.flatMap((path) =>
+        path.points.slice(0, -1).map((a, index) => ({
+          a, b: path.points[index + 1], halfRoad: path.widthM / 2
+        }))
+      );
   // Road-clearance queries run repeatedly while placing procedural district
   // buildings. Index the corridor segments spatially so each candidate only
   // tests nearby roads instead of rescanning the complete Greater Accra network.
