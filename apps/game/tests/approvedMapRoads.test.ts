@@ -142,3 +142,56 @@ test("overpass ramps rise gradually from the terrain to the deck", () => {
   assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
   assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
 });
+
+
+test("road network contains no duplicate or near-identical overlapping centreline segments", () => {
+  const roads = APPROVED_MAP_ROAD_PATHS;
+  const duplicatePairs: string[] = [];
+  const minOverlap = 18;
+  const parallelTolerance = 0.012;
+  const lateralTolerance = 1.5;
+
+  const segments = roads.flatMap((road) => road.mapPoints.slice(0, -1).map((a, index) => ({
+    roadId: road.id,
+    a,
+    b: road.mapPoints[index + 1]
+  })));
+
+  for (let firstIndex = 0; firstIndex < segments.length; firstIndex++) {
+    const first = segments[firstIndex];
+    const ax = first.b.x - first.a.x;
+    const ay = first.b.y - first.a.y;
+    const firstLength = Math.hypot(ax, ay);
+    if (firstLength < 1) continue;
+    const ux = ax / firstLength;
+    const uy = ay / firstLength;
+
+    for (let secondIndex = firstIndex + 1; secondIndex < segments.length; secondIndex++) {
+      const second = segments[secondIndex];
+      if (first.roadId === second.roadId) continue;
+      const bx = second.b.x - second.a.x;
+      const by = second.b.y - second.a.y;
+      const secondLength = Math.hypot(bx, by);
+      if (secondLength < 1) continue;
+
+      const cross = Math.abs(ux * (by / secondLength) - uy * (bx / secondLength));
+      if (cross > parallelTolerance) continue;
+
+      const lateralDistance = Math.abs(
+        (second.a.x - first.a.x) * uy - (second.a.y - first.a.y) * ux
+      );
+      if (lateralDistance > lateralTolerance) continue;
+
+      const secondStart = (second.a.x - first.a.x) * ux + (second.a.y - first.a.y) * uy;
+      const secondEnd = (second.b.x - first.a.x) * ux + (second.b.y - first.a.y) * uy;
+      const overlap = Math.min(firstLength, Math.max(secondStart, secondEnd))
+        - Math.max(0, Math.min(secondStart, secondEnd));
+      if (overlap >= minOverlap) {
+        duplicatePairs.push(first.roadId + " overlaps " + second.roadId
+          + " by " + overlap.toFixed(1) + " map units");
+      }
+    }
+  }
+
+  assert.deepEqual(duplicatePairs, [], "remove duplicate road alignments; preserve point intersections and separated carriageways");
+});
