@@ -269,9 +269,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       disposed = true;
       manager.dispose();
       asphalt.destroy();
-      yellow.destroy();
-      white.destroy();
-      concrete.destroy();
       median.destroy();
       sand.destroy();
       sleeperMaterial.destroy();
