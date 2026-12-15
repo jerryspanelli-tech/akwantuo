@@ -614,34 +614,34 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
   };
   const strips=[
     // Keep the commercial frontage beside, not on top of, the Ring Road / Osu connector.
-    {name:"Osu Oxford Street",x:1580,z:-1180,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
+    {name:"Osu Oxford Street",x:698,z:-2508,shops:["MOBILE MONEY","PHARMACY","GROCERY","CHOP BAR","SALON"]},
     // Makola's shop row sits north of the Circle approach, leaving the junction open.
-    {name:"Makola Market",x:-400,z:610,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
-    {name:"East Legon Shops",x:4300,z:1100,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
+    {name:"Makola Market",x:-654,z:-2470,shops:["FABRICS","PROVISIONS","FRUITS","FOOD","HARDWARE"]},
+    {name:"East Legon Shops",x:2100,z:2882,shops:["CAFE","SUPERMARKET","PHARMACY","FASHION","RESTAURANT"]},
     {name:"Madina Market",x:1736,z:6006,shops:["PROVISIONS","FOOD","FABRICS","PHONE SHOP","BARBER"]},
     {name:"Spintex Shops",x:6458,z:2475,shops:["AUTO PARTS","FUEL","WAREHOUSE","SUPERMARKET","ELECTRICAL"]},
-    {name:"Tema Community",x:7900,z:300,shops:["SHOP","PHARMACY","FOOD","MOBILE MONEY","BAKERY"]}
+    {name:"Tema Community",x:11363,z:4359,shops:["SHOP","PHARMACY","FOOD","MOBILE MONEY","BAKERY"]}
   ];
   for(const strip of strips){
     strip.shops.forEach((label,i)=>storefront(strip.name+" "+label,strip.x+(i-2)*15,strip.z,12.5,10,4.2+(i%2)*0.6,i%3===0?mats.market:mats.residential));
     box(strip.name+" paved frontage",strip.x,0.02,strip.z+13,90,0.1,8,mats.lightConcrete);
     for(let i=0;i<3;i++)box(strip.name+" planter",strip.x+(i-1)*28,0.28,strip.z+20,3.4,0.56,3.4,mats.green);
   }
-  marketStalls("Makola covered market", -620, 650);
+  marketStalls("Makola covered market", -654, -2470);
   marketStalls("Madina market extension", 1900, 6200);
   const housing=[
     {name:"Nima compounds",x:-157,z:-391},{name:"Dansoman homes",x:-4380,z:-2667},
-    {name:"East Legon residences",x:4450,z:1500},{name:"Adenta homes",x:6100,z:2500},
-    {name:"Tema community homes",x:8050,z:600}
+    {name:"East Legon residences",x:2100,z:2882},{name:"Adenta homes",x:2559,z:7700},
+    {name:"Tema community homes",x:11363,z:4359}
   ];
   for(const c of housing)for(let i=0;i<5;i++)house(c.name,c.x+(i-2)*38,c.z+(i%2)*26,18+(i%3)*4,16,1+i%2,i%2?mats.residential:mats.lightConcrete);
-  for(const p of [{name:"Circle",x:-450,z:450},{name:"Kaneshie",x:-1800,z:300},{name:"Adenta",x:6000,z:2300},{name:"Tema",x:8000,z:0}])for(let i=0;i<3;i++){
+  for(const p of [{name:"Circle",x:-1163,z:-1175},{name:"Kaneshie",x:-2332,z:-1336},{name:"Adenta",x:2559,z:7700},{name:"Tema",x:11363,z:4359}])for(let i=0;i<3;i++){
     const x=p.x+(i-1)*12;
     box(p.name+" roadside kiosk",x,1.5,p.z+42,7.2,3,6.2,mats.market,0,true);
     box(p.name+" kiosk awning",x,3.25,p.z+42,8,0.3,7,i%2?mats.green:mats.gold);
     box(p.name+" kiosk counter",x,1,p.z+45.3,6.8,1.1,0.2,mats.roof);
   }
-  for(const lot of [{name:"Osu parking",x:1540,z:-1220},{name:"Makola loading yard",x:-730,z:580},{name:"East Legon parking",x:4480,z:1080},{name:"Tema parking",x:8140,z:250}]){
+  for(const lot of [{name:"Osu parking",x:730,z:-2500},{name:"Makola loading yard",x:-654,z:-2470},{name:"East Legon parking",x:2100,z:2882},{name:"Tema parking",x:11363,z:4359}]){
     plane(lot.name+" paved lot",lot.x,0.025,lot.z,46,32,mats.lightConcrete);
     for(let i=0;i<6;i++)box(lot.name+" bay line",lot.x-20+i*8,0.09,lot.z,0.14,0.03,12,mats.white);
     box(lot.name+" loading curb",lot.x,0.16,lot.z+16,44,0.32,1.2,mats.kerb);
@@ -672,7 +672,7 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
   // Marked pedestrian crossings at the principal urban junction approaches.
   for (const crossing of [
     { name: "Osu Oxford Street", x: 698, z: -2508 },
-    { name: "Circle", x: -450, z: 450 },
+    { name: "Circle", x: -1163, z: -1175 },
     { name: "Tetteh Quarshie", x: 1411, z: 2196 },
     { name: "Spintex", x: 6458, z: 2475 }
   ]) {
@@ -684,11 +684,11 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
   for (const tree of [
-    { x: 1370, z: -1145 }, { x: 1535, z: -1145 }, { x: 1695, z: -1145 },
-    { x: -520, z: 360 }, { x: -280, z: 360 },
-    { x: 4210, z: 1010 }, { x: 4390, z: 1010 },
-    { x: 4820, z: 2070 }, { x: 5000, z: 2070 },
-    { x: 5520, z: -1535 }, { x: 5700, z: -1535 }
+    { x: 650, z: -2535 }, { x: 710, z: -2470 }, { x: 760, z: -2500 },
+    { x: -1200, z: -1200 }, { x: -1120, z: -1140 },
+    { x: 1100, z: 620 }, { x: 1250, z: 680 },
+    { x: 1650, z: 5940 }, { x: 1820, z: 6100 },
+    { x: 6380, z: 2440 }, { x: 6540, z: 2510 }
   ]) {
     cylinder("Accra roadside shade tree trunk", tree.x, 2.5, tree.z, 0.28, 5, mats.roof);
     cylinder("Accra roadside shade tree canopy", tree.x, 5.8, tree.z, 2.3, 2.8, mats.green);
