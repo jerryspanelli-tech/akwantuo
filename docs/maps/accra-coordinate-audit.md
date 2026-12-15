@@ -1,7 +1,7 @@
 # AKWANTUO Accra coordinate and duplicate-road audit
 
 Date: 2026-12-15  
-Scope: read-only audit of the approved-road branch. No production coordinates or road geometry were changed.
+Scope: static audit and limited gameplay-anchor correction on the approved-road branch. SVG road centreline shapes and Osu spawn values are preserved; their world-space road placement changes under the corrected transform.
 
 ## Findings
 
@@ -34,7 +34,7 @@ This remains a gameplay transform, not a WGS84 georeference. The SVG explicitly 
 
 ### 4. Geographic controls need source-geometry verification
 
-The geographic reference layer records candidate point coordinates and OSM element identifiers, with source links to Mapcarta pages that reference OSM. These are useful starting controls, but the current layer does not contain downloaded OSM way/node geometry, verified district boundaries, or the approved map's original SVG source file.
+The geographic reference layer records candidate point coordinates and OSM element identifiers, with source links to Mapcarta pages that reference OSM. These are useful starting controls, but the current layer does not contain downloaded OSM way/node geometry, verified district boundaries, or full OSM source geometry for the approved map's named features.
 
 In particular:
 - the Labadi point is a nearby mapped feature, not a surveyed beach shoreline;
@@ -45,7 +45,7 @@ In particular:
 Do not use these candidate points to automatically move production landmarks or roads.
 
 
-### 5. The approved map source exists on main, and the current world anchor conflicts with its labels
+### 5. The approved map source and former world-anchor mismatch
 
 The exact editable approved map is `docs/maps/akwantuo-accra-approved-layout.svg` on the repository's `main` branch (merged via PR #49) and has now been copied unchanged into this review branch. It defines a 12.5% footprint expansion, five game districts, 17 neighbourhood areas and 26 named landmark pins. Its description explicitly says the boundaries and landmark placements are illustrative, not surveyed GIS coordinates; the scale key also says there is no distance calibration.
 
@@ -55,7 +55,7 @@ The SVG source was on `main` but absent from the older `feat/approved-map-roads`
 
 ## Required next alignment pass
 
-1. Bring the exact approved SVG from main into the map-integration review context and record its control-point pixel coordinates, landmark pin IDs and named district boundaries.
+1. Extract the approved SVG's 26 landmark pin coordinates, five district footprints, 17 neighbourhood areas and road paths into a structured comparison against the game-world data.
 2. Fetch and retain source OSM geometry (nodes, ways and relevant relation boundaries) for named landmarks, road corridors and shoreline.
 3. Match at least four well-distributed, unambiguous map controls to their WGS84 locations.
 4. Fit and report a transform with per-control residuals; reject it if errors exceed the agreed visual/gameplay tolerance.
