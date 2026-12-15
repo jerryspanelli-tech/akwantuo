@@ -38,7 +38,10 @@ test("approved map coordinate transform applies the SVG footprint transform unif
   const zStep = approvedMapPointToWorld({ x: 0, y: 1 }).z - approvedMapPointToWorld({ x: 0, y: 0 }).z;
   assert.equal(Math.abs(xStep), Math.abs(zStep));
   assert.ok(eastSouth.x - westNorth.x > 18000);
-  assert.deepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 });
+  assert.deepEqual(approvedMapPointToWorld({ x: 380, y: 455 }), { x: 1450, z: -1350 });
+  assert.notDeepEqual(approvedMapPointToWorld({ x: 300, y: 261 }), { x: 1450, z: -1350 },
+    "Kotoka Airport pin must not be placed at the Osu spawn");
+  assert.ok(eastSouth.x - westNorth.x > 17000);
 });
 
 test("the three approved overpasses retain their exact map crossing positions", () => {
@@ -122,7 +125,7 @@ test("vehicle glass detection includes common windscreen and window material nam
 
 
 test("Osu taxi spawns on the approved road centreline and the player starts nearby", () => {
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points;
+  const osuRoad = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal")!.points;
   const distanceToSegment = (point: {x:number;z:number}, a: {x:number;z:number}, b: {x:number;z:number}) => {
     const dx=b.x-a.x, dz=b.z-a.z;
     const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/(dx*dx+dz*dz||1)));
