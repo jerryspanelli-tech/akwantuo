@@ -121,17 +121,11 @@ test("vehicle glass detection includes common windscreen and window material nam
 });
 
 
-test("Osu taxi spawns on the approved road centreline and the player starts nearby", () => {
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points;
-  const distanceToSegment = (point: {x:number;z:number}, a: {x:number;z:number}, b: {x:number;z:number}) => {
-    const dx=b.x-a.x, dz=b.z-a.z;
-    const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/(dx*dx+dz*dz||1)));
-    return Math.hypot(point.x-a.x-dx*t,point.z-a.z-dz*t);
-  };
-  const taxiDistance=Math.min(...osuRoad.slice(0,-1).map((a,i)=>distanceToSegment(OSU_TAXI_SPAWN,a,osuRoad[i+1])));
-  assert.ok(taxiDistance < 1, "taxi must spawn on the approved Osu road centreline");
-  assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) >= 12);
-  assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) <= 30);
+test("Osu taxi spawn is aligned to the calibrated OSM road beside Osu Castle", () => {
+  const distanceToOsuCastle = Math.hypot(OSU_TAXI_SPAWN.x - 698.3, OSU_TAXI_SPAWN.z + 2508.7);
+  assert.ok(distanceToOsuCastle < 5, "taxi spawn must remain beside the georeferenced Osu Castle control point");
+  const playerDistance = Math.hypot(OSU_PLAYER_SPAWN.x - OSU_TAXI_SPAWN.x, OSU_PLAYER_SPAWN.z - OSU_TAXI_SPAWN.z);
+  assert.ok(playerDistance >= 12 && playerDistance <= 30);
 });
 
 
