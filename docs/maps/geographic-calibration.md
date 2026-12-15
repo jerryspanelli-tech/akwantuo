@@ -50,6 +50,18 @@ The regression tests assert the following real-world relationships:
 
 These checks specifically prevent the prior schematic map from being treated as a geographically valid coordinate plane.
 
+## Repeatable OSM import pipeline
+
+The repository now includes `apps/game/scripts/import-accra-osm.py`. It uses the locally installed `osmium-tool` to filter road, waterway and coastline ways from a Geofabrik Ghana `.osm.pbf` extract, exports GeoJSON Text Sequences, clips line segments to the Greater Accra working bounds, and projects the retained geometry with the same Kotoka anchor and 0.55 world scale as the TypeScript control-point layer. Each output feature retains its OSM source ID, selected road/water tags, source and ODbL licence metadata. The output collection includes the attribution text and copyright URL.
+
+Run it from the repository root after downloading the Ghana extract:
+
+```bash
+python3 apps/game/scripts/import-accra-osm.py /path/to/ghana-latest.osm.pbf
+```
+
+The default output is `apps/game/public/data/accra-osm-network.geojson`; pass `--output` to choose another destination. The script has no network access and does not download data. Its standard-library unit tests run in CI. This is an import-preparation tool only: it does not yet replace `roadStreaming.ts`, rebuild the road graph, or move landmark footprints.
+
 ## Next integration stages
 
 1. Extract the Greater Accra road and water geometry from the public Ghana OpenStreetMap extract.
@@ -80,7 +92,9 @@ Do not use the public Nominatim endpoint for bulk geocoding or repeated backgrou
 - [x] Regression tests added for key east/west and north/south relationships.
 - [x] Duplicate-centreline audit added for the currently authored road paths; it checks near-parallel overlapping segments across different road IDs while allowing point intersections and separated carriageways.
 - [x] Duplicate-centreline test passed in CI on the calibration branch.
-- [ ] Complete CI build confirmation for the latest audit commit.
+- [x] Complete CI build confirmation for the latest duplicate-audit commit.
+- [x] Add a reproducible OSM extraction, clipping and projection script with standard-library regression tests.
+- [ ] Run the import pipeline against the real Geofabrik Ghana extract.
 - [ ] Repeat duplicate and connectivity checks after importing the real Greater Accra road network.
 - [ ] Import full Greater Accra road/water geometry from the public Ghana extract.
 - [ ] Replace the schematic road geometry and reposition all dependent world systems.
