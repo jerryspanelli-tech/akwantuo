@@ -49,12 +49,79 @@ def split_segment(a: list[float], b: list[float], max_length: float = MAX_SEGMEN
         )
 
 
+
+HIGHWAY_PRIORITY = {
+    "motorway": 18, "trunk": 17, "primary": 16, "secondary": 15,
+    "tertiary": 14, "unclassified": 13, "residential": 12,
+    "living_street": 11, "service": 10, "raceway": 9,
+    "motorway_link": 8, "trunk_link": 8, "primary_link": 8,
+    "secondary_link": 8, "tertiary_link": 8, "rest_area": 7,
+    "services": 7, "road": 7,
+}
+
+
+def _segment_duplicate(first: dict, second: dict, lateral_tolerance: float = 1.5,
+                       parallel_tolerance: float = 0.012) -> bool:
+    if first["id"] == second["id"]:
+        return False
+    if bool(first.get("bridge")) != bool(second.get("bridge")):
+        return False
+    if bool(first.get("tunnel")) != bool(second.get("tunnel")):
+        return False
+    ax, az, bx, bz = first["segment"]
+    cx, cz, dx, dz = second["segment"]
+    first_length = math.hypot(bx - ax, bz - az)
+    second_length = math.hypot(dx - cx, dz - cz)
+    if min(first_length, second_length) < 18:
+        return False
+    ux, uz = (bx - ax) / first_length, (bz - az) / first_length
+    cross = abs(ux * (dz - cz) / second_length - uz * (dx - cx) / second_length)
+    if cross > parallel_tolerance:
+        return False
+    lateral = abs((cx - ax) * uz - (cz - az) * ux)
+    if lateral > lateral_tolerance:
+        return False
+    second_start = (cx - ax) * ux + (cz - az) * uz
+    second_end = (dx - ax) * ux + (dz - az) * uz
+    overlap = min(first_length, max(second_start, second_end)) - max(0, min(second_start, second_end))
+    return overlap >= max(18, min(first_length, second_length) * 0.8)
+
+
+def deduplicate_tile_segments(segments: list[dict], cell_size: float = 50.0):
+    """Remove near-identical same-level centrelines, preferring higher road classes."""
+    ordered = sorted(
+        segments,
+        key=lambda item: (-HIGHWAY_PRIORITY.get(item["highway"], 0), item["id"]),
+    )
+    cells = defaultdict(list)
+    kept = []
+    removed = 0
+    for segment in ordered:
+        ax, az, bx, bz = segment["segment"]
+        mid_x, mid_z = (ax + bx) / 2, (az + bz) / 2
+        cell_x, cell_z = math.floor(mid_x / cell_size), math.floor(mid_z / cell_size)
+        duplicate = False
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for existing in cells.get((cell_x + dx, cell_z + dz), []):
+                    if _segment_duplicate(existing, segment):
+                        duplicate = True
+                        break
+                if duplicate:
+                    break
+            if duplicate:
+                break
+        if duplicate:
+            removed += 1
+            continue
+        kept.append(segment)
+        cells[(cell_x, cell_z)].append(segment)
+    return kept, removed
+
 def build_tiles(document: dict, output_dir: Path, chunk_size: float = CHUNK_SIZE,
                 max_segment_length: float = MAX_SEGMENT_LENGTH) -> dict:
     """Write one JSON tile per 600m chunk; every segment has one midpoint owner."""
-    buckets = defaultdict(dict)
-    feature_count = 0
-    segment_count = 0
+    segments_by_tile = defaultdict(list)
     for feature in document.get("features", []):
         props = feature.get("properties") or {}
         highway = props.get("highway")
@@ -72,24 +139,42 @@ def build_tiles(document: dict, output_dir: Path, chunk_size: float = CHUNK_SIZE
                     tile_x = math.floor(mid_x / chunk_size)
                     tile_z = math.floor(mid_z / chunk_size)
                     tile_key = f"{tile_x}_{tile_z}"
-                    roads = buckets[tile_key]
-                    road = roads.get(osm_id)
-                    if road is None:
-                        road = {
-                            "id": osm_id, "name": props.get("name"),
-                            "highway": highway, "width": width,
-                            "oneway": props.get("oneway"),
-                            "bridge": props.get("bridge"),
-                            "tunnel": props.get("tunnel"),
-                            "lanes": props.get("lanes"), "segments": [],
-                        }
-                        roads[osm_id] = road
-                        feature_count += 1
-                    road["segments"].append([
-                        round(start[0], 2), round(start[1], 2),
-                        round(end[0], 2), round(end[1], 2),
-                    ])
-                    segment_count += 1
+                    segments_by_tile[tile_key].append({
+                        "id": osm_id, "name": props.get("name"),
+                        "highway": highway, "width": width,
+                        "oneway": props.get("oneway"),
+                        "bridge": props.get("bridge"),
+                        "tunnel": props.get("tunnel"),
+                        "lanes": props.get("lanes"),
+                        "segment": [
+                            round(start[0], 2), round(start[1], 2),
+                            round(end[0], 2), round(end[1], 2),
+                        ],
+                    })
+
+    buckets = {}
+    feature_count = 0
+    segment_count = 0
+    duplicate_segments_removed = 0
+    for tile_key, tile_segments in segments_by_tile.items():
+        kept_segments, removed = deduplicate_tile_segments(tile_segments)
+        duplicate_segments_removed += removed
+        roads_by_id = {}
+        for item in kept_segments:
+            road = roads_by_id.get(item["id"])
+            if road is None:
+                road = {
+                    "id": item["id"], "name": item["name"],
+                    "highway": item["highway"], "width": item["width"],
+                    "oneway": item["oneway"], "bridge": item["bridge"],
+                    "tunnel": item["tunnel"], "lanes": item["lanes"],
+                    "segments": [],
+                }
+                roads_by_id[item["id"]] = road
+                feature_count += 1
+            road["segments"].append(item["segment"])
+            segment_count += 1
+        buckets[tile_key] = roads_by_id
 
     if output_dir.exists():
         shutil.rmtree(output_dir)
@@ -108,7 +193,7 @@ def build_tiles(document: dict, output_dir: Path, chunk_size: float = CHUNK_SIZE
         )
     return {
         "tile_count": len(buckets), "road_feature_tile_count": feature_count,
-        "segment_count": segment_count, "chunk_size": chunk_size,
+        "segment_count": segment_count, "duplicate_segments_removed": duplicate_segments_removed, "chunk_size": chunk_size,
         "max_segment_length": max_segment_length,
     }
 
