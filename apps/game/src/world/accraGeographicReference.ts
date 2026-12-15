@@ -38,7 +38,7 @@ export const ACCRA_GEO_REFERENCE_ORIGIN = {
 } as const;
 
 /**
- * Verified named geographic controls, not district boundaries.
+ * Candidate named geographic controls, not district boundaries. Verify each source element before using it to move game geometry.
  * Coordinates are WGS84 latitude/longitude in decimal degrees.
  */
 export const ACCRA_OSM_CONTROL_POINTS: readonly GeographicControlPoint[] = [
