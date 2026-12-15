@@ -18,7 +18,7 @@ class AccraOsmTileTests(unittest.TestCase):
             "license": "ODbL-1.0",
             "features": [{
                 "id": "w1", "properties": {"osm_id": "w1", "highway": "primary", "lanes": "2"},
-                "geometry": {"type": "MultiLineString", "coordinates": [[[590, 10], [810, 10]]]},
+                "geometry": {"type": "MultiLineString", "coordinates": [[[500, 10], [800, 10]]]},
             }],
         }
         with tempfile.TemporaryDirectory() as directory:
