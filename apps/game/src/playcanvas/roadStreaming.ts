@@ -1,8 +1,9 @@
-import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { AppBase, Color, Entity, StandardMaterial, Mesh, MeshInstance, Model, GraphNode } from "playcanvas";
 import { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
+import { buildRoadMeshData } from "./roadMeshGeometry";
+import { loadOSMRoadTile } from "./osmRoadTileLoader";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
@@ -78,7 +79,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const railSleepersByChunk = new Map<string, Array<RoadPoint & { yaw: number }>>();
   const stationsByChunk = new Map<string, typeof GREATER_ACCRA_RAIL_NODES[number][]>();
   const coastSegmentsByChunk = new Map<string, Segment[]>();
-  const overpassesByChunk = new Map<string, typeof APPROVED_MAP_OVERPASSES[number][]>();
+
   const addToBucket = <T,>(map: Map<string, T[]>, key: string, value: T) => {
     const bucket = map.get(key);
     if (bucket) bucket.push(value); else map.set(key, [value]);
@@ -111,35 +112,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     const a = coast[index], b = coast[index + 1], mid = midpoint(a, b);
     addToBucket(coastSegmentsByChunk, chunkKey(mid.x, mid.z), { a, b });
   }
-  // Prepare immutable segment descriptors once, then let each chunk visit only
-  // the geometry it owns. This avoids rescanning the full arterial network on
-  // every chunk load while preserving the same half-open midpoint ownership.
-  type ArterialSegment = {
-    roadSegmentId: string; motorway: boolean; roadClass: "primary" | "collector" | "local"; width: number;
-    a: RoadPoint; b: RoadPoint;
-  };
-  const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
-  for (const path of APPROVED_MAP_ROAD_PATHS) {
-    const motorway = false;
-    const width = path.widthM;
-    // Split long authored spans before assigning chunk ownership. Without this,
-    // a multi-kilometre route segment is assigned only to its midpoint chunk,
-    // leaving the same road invisible in every other chunk it crosses.
-    const points = subdividePolyline(path.points, 100);
-    for (let index = 0; index < points.length - 1; index++) {
-      const a = points[index], b = points[index + 1];
-      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-      const key = chunkKey(x, z);
-      const segment = { roadSegmentId: path.id, motorway, roadClass: path.class, width, a, b };
-      const bucket = arterialSegmentsByChunk.get(key);
-      if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
-    }
-  }
-
-  for (const overpass of APPROVED_MAP_OVERPASSES) {
-    addToBucket(overpassesByChunk, chunkKey(overpass.center.x, overpass.center.z), overpass);
-  }
-
   const districtVisualsByChunk = new Map<string, DistrictVisualDescriptor[]>();
   for (const visual of districtVisuals) {
     const key = `${Math.floor(visual.x / 600)}:${Math.floor(visual.z / 600)}`;
@@ -166,6 +138,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       root.enabled = false;
       app.root.addChild(root);
       let createdEntities = 0;
+      const chunkMeshes: Mesh[] = [];
       const yieldAfterEntity = async () => {
         createdEntities += 1;
         if (createdEntities % 24 === 0) {
@@ -190,6 +163,39 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       };
 
       try {
+        // Real Greater Accra road geometry is fetched one 600m tile at a time.
+        // One batched mesh per tile avoids creating tens of thousands of road entities.
+        const [tileX, tileZ] = key.split(":").map(Number);
+        const osmTile = await loadOSMRoadTile(key);
+        if (osmTile?.roads.length) {
+          const geometry = buildRoadMeshData(
+            osmTile.roads,
+            ROAD_SURFACE_CENTER_Y,
+            { x: tileX * 600, z: tileZ * 600 }
+          );
+          if (geometry.indices.length > 0) {
+            const mesh = new Mesh(app.graphicsDevice);
+            mesh.setPositions(geometry.positions);
+            mesh.setNormals(geometry.normals);
+            mesh.setIndices(geometry.indices);
+            mesh.update();
+            const graph = new GraphNode();
+            const meshInstance = new MeshInstance(mesh, asphalt, graph);
+            meshInstance.castShadow = false;
+            meshInstance.receiveShadow = true;
+            const model = new Model();
+            model.graph = graph;
+            model.meshInstances = [meshInstance];
+            const roadEntity = new Entity("OpenStreetMap roads " + key);
+            roadEntity.addComponent("model");
+            roadEntity.model.model = model;
+            roadEntity.setPosition(tileX * 600, 0, tileZ * 600);
+            root.addChild(roadEntity);
+            chunkMeshes.push(mesh);
+            await yieldAfterEntity();
+          }
+        }
+
         // District building visuals share this manager's queue with roads.
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
@@ -207,51 +213,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             root.addChild(entity);
             await yieldAfterEntity();
           }
-        }
-
-        // Main arterial network: preserve divided motorway carriageways,
-        // planted medians, broken urban centre lines and roadside kerbs.
-        for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
-            const { roadSegmentId, motorway, roadClass, width, a, b } = segment;
-            const dx = b.x - a.x, dz = b.z - a.z;
-            const length = Math.hypot(dx, dz);
-            if (length < 1) continue;
-            const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-            const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
-            const radians = yaw * Math.PI / 180;
-            const nx = Math.cos(radians), nz = -Math.sin(radians);
-            if (motorway) {
-              const carriageWidth = width * 0.42;
-              const offset = width * 0.255;
-              await addBox(roadSegmentId + " west carriageway", x - nx * offset, ROAD_SURFACE_CENTER_Y, z - nz * offset, carriageWidth, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
-              await addBox(roadSegmentId + " east carriageway", x + nx * offset, ROAD_SURFACE_CENTER_Y, z + nz * offset, carriageWidth, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
-              await addBox(roadSegmentId + " planted median", x, 0.12, z, 2.3, 0.34, length + 1, median, yaw);
-              for (const side of [-1, 1]) {
-                const edgeOffset = offset + carriageWidth / 2 - 0.35;
-                await addBox("Motorway edge marking", x + nx * side * edgeOffset, ROAD_MARKING_Y, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
-              }
-            } else {
-              await addBox(roadSegmentId + " road surface", x, ROAD_SURFACE_CENTER_Y, z, width, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
-              const markingPlan = getRoadMarkingPlan(roadClass);
-              if (markingPlan.centerLine) {
-                for (let mark = 12; mark < length - 4; mark += 34) {
-                  const t = mark / length;
-                  await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, ROAD_MARKING_Y, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
-                }
-              }
-              if (markingPlan.edgeLines) {
-                for (const side of [-1, 1]) {
-                  const offset = side * (width / 2 - 0.28);
-                  await addBox("Urban road edge marking", x + nx * offset, ROAD_MARKING_Y, z + nz * offset, 0.12, 0.025, length, white, yaw);
-                }
-              }
-            }
-            if (!motorway && width <= 14) {
-              for (const side of [-1, 1]) {
-                const offset = side * (width / 2 + 0.18);
-                await addBox("Roadside kerb", x + nx * offset, ROAD_KERB_Y, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
-              }
-            }
         }
 
         // Stream the schematic Cape-gauge corridor in the shared road chunks.
@@ -282,55 +243,20 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         }
 
 
-        // Grade-separated crossings are placed at the three approved map symbols.
-        for (const bridge of overpassesByChunk.get(key) ?? []) {
-          const deckY = bridge.deckHeightM;
-          await addBox(bridge.name + " elevated deck", bridge.center.x, deckY, bridge.center.z,
-            bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, true);
-          // Four-lane style approach ramps connect the elevated deck to the
-          // carriageway. The paired slopes use the same heading but reverse
-          // orientation at the far end so both rise toward the deck.
-          const ramp = getOverpassRampPlan(deckY, ROAD_GROUND_Y, 45);
-          const headingRadians = bridge.headingDegrees * Math.PI / 180;
-          const directionX = Math.sin(headingRadians);
-          const directionZ = Math.cos(headingRadians);
-          for (const end of [-1, 1]) {
-            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
-            const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
-            const rampYaw = bridge.headingDegrees + (end > 0 ? 180 : 0);
-            await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
-              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampYaw, true, -ramp.pitchDegrees);
-            for (const side of [-1, 1]) {
-              const offset = side * (bridge.deckWidthM / 2 - 0.35);
-              const radians = rampYaw * Math.PI / 180;
-              await addBox(bridge.name + " ramp safety barrier",
-                rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
-                rampCenterZ - Math.sin(radians) * offset,
-                0.4, 1.35, ramp.lengthM, median, rampYaw, true, -ramp.pitchDegrees);
-            }
-          }
-          for (const side of [-1, 1]) {
-            const offset = side * (bridge.deckWidthM / 2 - 0.35);
-            const radians = bridge.headingDegrees * Math.PI / 180;
-            const nx = Math.cos(radians) * offset;
-            const nz = -Math.sin(radians) * offset;
-            await addBox(bridge.name + " safety barrier", bridge.center.x + nx, deckY + 0.65,
-              bridge.center.z + nz, 0.45, 1.3, bridge.deckLengthM, median, bridge.headingDegrees);
-          }
-          for (const along of [-0.34, 0.34]) {
-            const radians = bridge.headingDegrees * Math.PI / 180;
-            const px = bridge.center.x + Math.sin(radians) * bridge.deckLengthM * along;
-            const pz = bridge.center.z + Math.cos(radians) * bridge.deckLengthM * along;
-            await addBox(bridge.name + " support pier", px, deckY / 2, pz, 2.2, deckY, 2.2, concrete, 0, true);
-          }
-        }
+
       } catch (error) {
         root.destroy();
+        for (const mesh of chunkMeshes) mesh.destroy();
         throw error;
       }
 
       root.enabled = true;
-      return { dispose() { root.destroy(); } };
+      return {
+        dispose() {
+          root.destroy();
+          for (const mesh of chunkMeshes) mesh.destroy();
+        }
+      };
     }
   });
 
