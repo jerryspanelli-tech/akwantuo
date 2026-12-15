@@ -1,4 +1,4 @@
-import { AppBase, Entity } from "playcanvas";
+import { AppBase } from "playcanvas";
 import type { WorldBlocker } from "./world";
 
 type BuildingAsset = {
@@ -44,7 +44,7 @@ type Bounds = {
   maxZ: number;
 };
 
-function readBounds(root: Entity): Bounds | null {
+function readBounds(root: any): Bounds | null {
   const bounds: Bounds = {
     minX: Number.POSITIVE_INFINITY,
     minY: Number.POSITIVE_INFINITY,
@@ -55,7 +55,7 @@ function readBounds(root: Entity): Bounds | null {
   };
   let meshes = 0;
 
-  const visit = (node: Entity) => {
+  const visit = (node: any) => {
     node.enabled = true;
     for (const mesh of (node as any).render?.meshInstances ?? []) {
       const aabb = mesh.aabb;
@@ -93,7 +93,7 @@ export function loadApprovedBuildingAssets(app: AppBase, blockers: WorldBlocker[
         return;
       }
 
-      let model: Entity | null = null;
+      let model: any = null;
       try {
         const container = asset.resource as any;
         if (!Array.isArray(container.renders) || container.renders.length === 0) {
