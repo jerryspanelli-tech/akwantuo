@@ -1,7 +1,7 @@
 import {
   getAccraGeographicControlPoint,
   geographicAccraPointToWorld
-} from "./geographicAccraReference";
+} from "./geographicAccraReference.ts";
 
 export interface LandmarkFootprint {
   readonly x: number;
