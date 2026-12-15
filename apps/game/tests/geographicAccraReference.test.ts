@@ -45,3 +45,11 @@ test("the control set has unique IDs, valid WGS84 coordinates and documented OSM
     point.sourceUrl.startsWith("https://")
   ));
 });
+
+test("the Azure Coast anchors keep Labadi west of Nungua and Nungua west of Tema", () => {
+  const labadi = geographicAccraPointToWorld({ latitude: 5.56391, longitude: -0.13797 });
+  const nungua = geographicAccraPointToWorld({ latitude: 5.6011, longitude: -0.0704 });
+  const tema = geographicAccraPointToWorld({ latitude: 5.6596, longitude: -0.0097 });
+  assert.ok(labadi.x < nungua.x);
+  assert.ok(nungua.x < tema.x);
+});
