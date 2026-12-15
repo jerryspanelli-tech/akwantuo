@@ -29,7 +29,7 @@ The projection and all point records are implemented in `apps/game/src/world/geo
 | Makola Market | 5.54807 | -0.20693 | OpenStreetMap node 7514623108 |
 | Jamestown Lighthouse | 5.53309 | -0.21213 | OpenStreetMap way 316143859 |
 | Labadi Beach | 5.56391 | -0.13797 | OpenStreetMap way 11949352 |
-| East Legon | 5.63548 | -0.16172 | OpenStreetMap node 373823745 |
+| University of Ghana, Legon | 5.64942 | -0.18674 | Overture Maps record |\n| East Legon | 5.63548 | -0.16172 | OpenStreetMap node 373823745 |
 | Tetteh Quarshie Interchange | 5.62427 | -0.17304 | OpenStreetMap node 1014251583 |
 | Jubilee House | 5.57975 | -0.18845 | OpenStreetMap way 33912638 |
 | Nungua | 5.60110 | -0.07040 | OpenStreetMap node 2629102452 |
