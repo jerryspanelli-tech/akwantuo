@@ -133,7 +133,7 @@ async function boot() {
   const world = await createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app);
+  const upgradeAmbientPedestrians = createAmbientLife(app, world.roadTiles);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
