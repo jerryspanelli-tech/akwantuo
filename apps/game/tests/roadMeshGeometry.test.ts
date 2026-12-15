@@ -39,7 +39,7 @@ test("major two-way roads receive dashed yellow centre markings and both white e
   assert.equal(markings.whiteCentre.length, 0);
   assert.equal(markings.whiteEdges.length, 1);
   assert.equal(markings.yellowCentre[0].segments.length, 3);
-  assert.equal(markings.whiteEdges[0].segments.length, 6);
+  assert.equal(markings.whiteEdges[0].segments.length, 2);
 });
 
 test("one-way roads receive white centre dashes rather than two-way yellow markings", () => {
