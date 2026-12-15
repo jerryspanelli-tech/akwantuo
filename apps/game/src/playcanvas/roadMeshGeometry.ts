@@ -63,3 +63,58 @@ export function buildRoadMeshData(
     indices: new Uint32Array(indices)
   };
 }
+
+export type OSMRoadMarkingSet = Readonly<{
+  yellowCentre: readonly OSMRoadSegment[];
+  whiteCentre: readonly OSMRoadSegment[];
+  whiteEdges: readonly OSMRoadSegment[];
+}>;
+
+/** Generate simple painted markings for major roads only; local streets stay unmarked. */
+export function buildRoadMarkingSegments(
+  roads: readonly (OSMRoadSegment & Readonly<{ highway: string; oneway?: string | null }>)[],
+  dashLength = 5,
+  dashGap = 8
+): OSMRoadMarkingSet {
+  const markedHighways = new Set([
+    "motorway", "motorway_link", "trunk", "trunk_link",
+    "primary", "primary_link", "secondary", "secondary_link",
+    "tertiary", "tertiary_link"
+  ]);
+  const yellowCentre: OSMRoadSegment[] = [];
+  const whiteCentre: OSMRoadSegment[] = [];
+  const whiteEdges: OSMRoadSegment[] = [];
+
+  for (const road of roads) {
+    if (!markedHighways.has(road.highway)) continue;
+    const centreSegments: Array<readonly [number, number, number, number]> = [];
+    const edgeSegments: Array<readonly [number, number, number, number]> = [];
+    for (const [ax, az, bx, bz] of road.segments) {
+      const dx = bx - ax, dz = bz - az;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.05) continue;
+      const ux = dx / length, uz = dz / length;
+      const nx = -uz, nz = ux;
+      for (let start = 0; start < length; start += dashLength + dashGap) {
+        const end = Math.min(length, start + dashLength);
+        centreSegments.push([
+          ax + ux * start, az + uz * start,
+          ax + ux * end, az + uz * end
+        ]);
+      }
+      const edgeOffset = Math.max(0.5, road.width / 2 - 0.45);
+      for (const side of [-1, 1]) {
+        const ox = nx * edgeOffset * side, oz = nz * edgeOffset * side;
+        edgeSegments.push([ax + ox, az + oz, bx + ox, bz + oz]);
+      }
+    }
+    if (centreSegments.length) {
+      (road.oneway === "yes" ? whiteCentre : yellowCentre).push({
+        width: 0.18, segments: centreSegments
+      });
+    }
+    if (edgeSegments.length) whiteEdges.push({ width: 0.12, segments: edgeSegments });
+  }
+
+  return { yellowCentre, whiteCentre, whiteEdges };
+}
