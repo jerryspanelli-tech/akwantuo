@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRoadMeshData } from "../src/playcanvas/roadMeshGeometry.ts";
+import { buildRoadMeshData, buildRoadMarkingSegments } from "../src/playcanvas/roadMeshGeometry.ts";
 
 test("road mesh emits one four-vertex quad per centreline segment", () => {
   const mesh = buildRoadMeshData([{ width: 8, segments: [[0, 0, 0, 10]] }], -0.13);
@@ -28,4 +28,36 @@ test("road mesh keeps all vertices local to the supplied chunk origin", () => {
   const mesh = buildRoadMeshData([{ width: 8, segments: [[1202, 1804, 1212, 1804]] }], -0.13, { x: 1200, z: 1800 });
   assert.ok(mesh.positions.every((value, index) => index % 3 !== 0 || Math.abs(value) < 20));
   assert.ok(mesh.positions.every((value, index) => index % 3 !== 2 || Math.abs(value) < 20));
+});
+
+test("major two-way roads receive dashed yellow centre markings and both white edges", () => {
+  const markings = buildRoadMarkingSegments([{
+    id: "w-primary", highway: "primary", width: 18,
+    segments: [[0, 0, 30, 0]]
+  }]);
+  assert.equal(markings.yellowCentre.length, 1);
+  assert.equal(markings.whiteCentre.length, 0);
+  assert.equal(markings.whiteEdges.length, 1);
+  assert.equal(markings.yellowCentre[0].segments.length, 3);
+  assert.equal(markings.whiteEdges[0].segments.length, 6);
+});
+
+test("one-way roads receive white centre dashes rather than two-way yellow markings", () => {
+  const markings = buildRoadMarkingSegments([{
+    id: "w-oneway", highway: "secondary", width: 14, oneway: "yes",
+    segments: [[0, 0, 30, 0]]
+  }]);
+  assert.equal(markings.yellowCentre.length, 0);
+  assert.equal(markings.whiteCentre.length, 1);
+  assert.equal(markings.whiteCentre[0].segments.length, 3);
+});
+
+test("local residential streets do not receive unnecessary painted centre lines", () => {
+  const markings = buildRoadMarkingSegments([{
+    id: "w-local", highway: "residential", width: 8,
+    segments: [[0, 0, 30, 0]]
+  }]);
+  assert.equal(markings.yellowCentre.length, 0);
+  assert.equal(markings.whiteCentre.length, 0);
+  assert.equal(markings.whiteEdges.length, 0);
 });
