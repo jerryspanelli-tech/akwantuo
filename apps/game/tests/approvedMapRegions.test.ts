@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GREATER_ACCRA_REGIONS } from "../src/world/regions.ts";
+import { APPROVED_MAP_REGION_ANCHORS } from "../src/world/approvedMapRegionAnchors.ts";
 
 test("approved Accra hierarchy contains five game districts and 17 neighbourhoods", () => {
   const districts = GREATER_ACCRA_REGIONS.filter((region) => region.kind === "district");
@@ -24,5 +25,23 @@ test("all five approved game districts belong directly to Greater Accra", () => 
   assert.ok(districts.every((region) => region.parentId === "greater-accra"));
   assert.ok(GREATER_ACCRA_REGIONS.some((region) =>
     region.id === "greater-accra" && region.kind === "metropolitan_area" && region.parentId === null
+  ));
+});
+
+
+test("all 23 approved district and neighbourhood anchors have unique region references", () => {
+  const regionIds = new Set(GREATER_ACCRA_REGIONS.map((region) => region.id));
+  const anchorIds = APPROVED_MAP_REGION_ANCHORS.map((anchor) => anchor.regionId);
+  assert.equal(APPROVED_MAP_REGION_ANCHORS.length, GREATER_ACCRA_REGIONS.length);
+  assert.equal(new Set(anchorIds).size, anchorIds.length);
+  assert.deepEqual([...anchorIds].sort(), [...regionIds].sort());
+});
+
+test("approved region anchors remain inside the current playable world bounds", () => {
+  assert.ok(APPROVED_MAP_REGION_ANCHORS.every((anchor) =>
+    Number.isFinite(anchor.x) &&
+    Number.isFinite(anchor.z) &&
+    anchor.x >= -8000 && anchor.x <= 13000 &&
+    anchor.z >= -5000 && anchor.z <= 8500
   ));
 });
