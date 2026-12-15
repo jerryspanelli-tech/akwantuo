@@ -45,19 +45,26 @@ export type ApprovedMapOverpass = Readonly<{
 /**
  * The approved SVG's road geometry is inside:
  * translate(-53.125 -37.5) scale(1.125)
- * The map is illustrative, so a uniform 26 m/map-unit scale is used to
- * preserve its drawn proportions in the existing playable world bounds.
+ *
+ * The SVG explicitly marks its scale as illustrative, not distance-calibrated.
+ * Use a uniform 24 m per transformed map unit as a gameplay scale; this keeps
+ * the approved road corridors inside the current Greater Accra playable bounds.
+ *
+ * Map point (380,455) is the Osu coastal junction where the approved coastal
+ * arterial and central-coast connector meet. Anchor that junction to the
+ * existing Osu taxi spawn. Point (300,261) is the Kotoka Airport pin, not Osu.
  */
+export const APPROVED_MAP_METRES_PER_UNIT = 24;
+export const APPROVED_MAP_OSU_ANCHOR: ApprovedMapPoint = { x: 380, y: 455 };
+
 export function approvedMapPointToWorld(point: ApprovedMapPoint): WorldRoadPoint {
   const expandedX = point.x * 1.125 - 53.125;
   const expandedY = point.y * 1.125 - 37.5;
-  // Anchor the approved map's central junction to the existing Osu playable
-  // world so streamed roads load around the player instead of kilometres away.
-  const anchorX = 300 * 1.125 - 53.125;
-  const anchorY = 261 * 1.125 - 37.5;
+  const anchorX = APPROVED_MAP_OSU_ANCHOR.x * 1.125 - 53.125;
+  const anchorY = APPROVED_MAP_OSU_ANCHOR.y * 1.125 - 37.5;
   return {
-    x: 1450 + (expandedX - anchorX) * 26,
-    z: -1350 - (expandedY - anchorY) * 26
+    x: OSU_TAXI_SPAWN.x + (expandedX - anchorX) * APPROVED_MAP_METRES_PER_UNIT,
+    z: OSU_TAXI_SPAWN.z - (expandedY - anchorY) * APPROVED_MAP_METRES_PER_UNIT
   };
 }
 
