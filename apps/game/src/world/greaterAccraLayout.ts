@@ -58,6 +58,7 @@ export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = [
   geographicRegionAnchor("labadi", "labadi-beach"),
   geographicRegionAnchor("dansoman", "dansoman"),
   geographicRegionAnchor("kaneshie", "kaneshie"),
+  geographicRegionAnchor("nima", "nima"),
   geographicRegionAnchor("spintex", "spintex"),
   geographicRegionAnchor("tema", "tema")
 ] as const;
@@ -75,6 +76,7 @@ export const GREATER_ACCRA_MAP_NODES: readonly MapNodePosition[] = [
   { nodeId: "nsawam-expansion-gateway", x: -2550, z: 7200 },
   geographicMapNode("madina-junction", "madina"),
   geographicMapNode("adenta-gateway", "adenta"),
+  geographicMapNode("nima-junction", "nima"),
   geographicMapNode("osu-junction", "osu-castle"),
   geographicMapNode("labadi-anchor", "labadi-beach"),
   geographicMapNode("spintex-junction", "spintex"),
