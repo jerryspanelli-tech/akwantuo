@@ -19,6 +19,35 @@ export type OSMRoadTile = Readonly<{
   roads: readonly OSMRoadTileRoad[];
 }>;
 
+export async function loadOSMRoadTilesForPoints(
+  points: readonly Readonly<{ x: number; z: number }>[],
+  radius = 220,
+  fetcher: typeof fetch = fetch
+): Promise<OSMRoadTile[]> {
+  if (!Number.isFinite(radius) || radius < 0 || radius > 1200) {
+    throw new RangeError("OSM road clearance radius must be between 0 and 1200 metres.");
+  }
+  const chunkSize = 600;
+  const chunkKeys = new Set<string>();
+  for (const point of points) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) {
+      throw new Error("OSM road clearance points must be finite.");
+    }
+    const minX = Math.floor((point.x - radius) / chunkSize);
+    const maxX = Math.floor((point.x + radius) / chunkSize);
+    const minZ = Math.floor((point.z - radius) / chunkSize);
+    const maxZ = Math.floor((point.z + radius) / chunkSize);
+    for (let tileX = minX; tileX <= maxX; tileX += 1) {
+      for (let tileZ = minZ; tileZ <= maxZ; tileZ += 1) {
+        chunkKeys.add(`${tileX}:${tileZ}`);
+      }
+    }
+  }
+  const keys = [...chunkKeys].sort();
+  const tiles = await Promise.all(keys.map((key) => loadOSMRoadTile(key, fetcher)));
+  return tiles.filter((tile): tile is OSMRoadTile => tile !== null);
+}
+
 export async function loadOSMRoadTile(
   chunkKey: string,
   fetcher: typeof fetch = fetch
@@ -37,6 +66,10 @@ export async function loadOSMRoadTile(
   }
 
   const tile = await response.json() as Partial<OSMRoadTile>;
+  if (!Array.isArray(tile.tile) || tile.tile[0] !== tileX || tile.tile[1] !== tileZ ||
+      tile.chunk_size !== 600) {
+    throw new Error(`OSM road tile ${chunkKey} has mismatched tile coordinates or chunk size`);
+  }
   if (tile.license !== "ODbL-1.0") {
     throw new Error(`OSM road tile ${chunkKey} is missing its ODbL-1.0 license metadata`);
   }
