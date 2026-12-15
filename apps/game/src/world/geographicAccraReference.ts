@@ -12,7 +12,7 @@ export type GeographicAccraPoint = Readonly<{
   label: string;
   latitude: number;
   longitude: number;
-  source: "OpenStreetMap" | "Overture Maps" | "Ghana Ports and Harbours Authority" | "Wikidata";
+  source: "OpenStreetMap" | "Overture Maps" | "Ghana Ports and Harbours Authority" | "Wikidata" | "WorldPlaces" | "Third-party location directory";
   sourceUrl: string;
   osmId?: string;
 }>;
@@ -170,6 +170,66 @@ export const ACCRA_GEOGRAPHIC_CONTROL_POINTS: readonly GeographicAccraPoint[] = 
     source: "OpenStreetMap",
     sourceUrl: "https://mapcarta.com/Tema",
     osmId: "node/735505132"
+  },
+  {
+    id: "villaggio-vista",
+    label: "Villaggio Vista",
+    latitude: 5.6205,
+    longitude: -0.17809,
+    source: "WorldPlaces",
+    sourceUrl: "https://ghana.worldplaces.me/real-estate-agents-in-accra/39249518-villaggio-vista.html"
+  },
+  {
+    id: "the-signature",
+    label: "The Signature Apartments",
+    latitude: 5.635828,
+    longitude: -0.161359,
+    source: "Third-party location directory",
+    sourceUrl: "https://www.ehotelsreviews.com/the-signature-12250158-en"
+  },
+  {
+    id: "accra-sports-stadium",
+    label: "Accra Sports Stadium",
+    latitude: 5.55145,
+    longitude: -0.19234,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/25585136",
+    osmId: "way/11526929"
+  },
+  {
+    id: "kwame-nkrumah-memorial",
+    label: "Kwame Nkrumah Memorial Park",
+    latitude: 5.54459,
+    longitude: -0.20287,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/W13787230",
+    osmId: "way/13787230"
+  },
+  {
+    id: "national-theatre",
+    label: "National Theatre of Ghana",
+    latitude: 5.55367,
+    longitude: -0.20059,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/N107538150",
+    osmId: "node/107538150"
+  },
+  {
+    id: "black-star-square",
+    label: "Black Star Square",
+    latitude: 5.54745,
+    longitude: -0.19257,
+    source: "OpenStreetMap",
+    sourceUrl: "https://mapcarta.com/25585134",
+    osmId: "way/11529315"
+  },
+  {
+    id: "accra-arts-centre",
+    label: "Accra Arts Centre",
+    latitude: 5.545627,
+    longitude: -0.2014851,
+    source: "Third-party location directory",
+    sourceUrl: "https://evendo.com/locations/ghana/greater-accra-region/attraction/accra-arts-centre"
   },
   {
     id: "tema-port",
