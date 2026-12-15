@@ -49,6 +49,8 @@ jobs:
     name: Import Greater Accra roads from Geofabrik
     if: github.ref == 'refs/heads/feat/accra-geographic-calibration'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 30
     steps:
       - name: Check out calibration branch
@@ -95,6 +97,36 @@ jobs:
           Path("/tmp/accra-osm-import-summary.json").write_text(json.dumps(summary, indent=2) + "\\n")
           print(json.dumps(summary, indent=2))
           PY
+      - name: Build mobile-sized streamed road tiles
+        run: |
+          python3 apps/game/scripts/build-accra-osm-tiles.py \
+            /tmp/accra-osm-network.geojson \
+            --output-dir apps/game/public/data/accra-osm-tiles
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          tiles = list(Path("apps/game/public/data/accra-osm-tiles").glob("*.json"))
+          assert tiles, "No streamed road tiles were generated"
+          segment_count = 0
+          for path in tiles:
+              tile = json.loads(path.read_text())
+              assert tile["license"] == "ODbL-1.0"
+              assert tile["attribution"] == "© OpenStreetMap contributors"
+              segment_count += sum(len(road["segments"]) for road in tile["roads"])
+          assert segment_count > 0
+          print(f"Validated {len(tiles)} road tiles containing {segment_count} streamed segments")
+          PY
+      - name: Publish imported road tiles to calibration branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/game/public/data/accra-osm-tiles
+          if ! git diff --cached --quiet; then
+            git commit -m "data(map): publish streamed Greater Accra OSM roads [skip ci]"
+            git push origin HEAD:feat/accra-geographic-calibration
+          else
+            echo "Imported road tiles are unchanged."
+          fi
       - name: Upload imported geometry for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
