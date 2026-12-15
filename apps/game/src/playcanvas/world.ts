@@ -7,7 +7,7 @@ import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
-import { loadOSMRoadTilesForPoints } from "./osmRoadTileLoader";
+import { loadOSMRoadTilesForPoints, type OSMRoadTile } from "./osmRoadTileLoader";
 
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
@@ -58,6 +58,7 @@ export type GreaterAccraWorld = {
   interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
   districtVisuals: DistrictVisualDescriptor[];
   streetLights: Entity[];
+  roadTiles: readonly OSMRoadTile[];
 };
 
 const material = (r: number, g: number, b: number): StandardMaterial => {
@@ -697,6 +698,7 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
     blockers,
     districtVisuals,
     streetLights,
+    roadTiles: districtRoadTiles,
     spawn: { x: OSU_PLAYER_SPAWN.x, z: OSU_PLAYER_SPAWN.z },
     taxiSpawn: { x: OSU_TAXI_SPAWN.x, z: OSU_TAXI_SPAWN.z },
     interactables: [
