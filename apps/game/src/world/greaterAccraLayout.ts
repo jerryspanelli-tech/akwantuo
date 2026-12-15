@@ -1,6 +1,9 @@
 import type { RoadNetworkSegment } from "@akwantuo/shared";
 import { GREATER_ACCRA_ROAD_NETWORK } from "./roadNetwork";
 import { GREATER_ACCRA_REGIONS } from "./regions";
+import { APPROVED_MAP_REGION_ANCHORS } from "./approvedMapRegionAnchors";
+import type { MapRegionAnchor } from "./approvedMapRegionAnchors";
+export type { MapRegionAnchor } from "./approvedMapRegionAnchors";
 
 /**
  * First spatial layout for the Greater Accra game world.
@@ -11,7 +14,6 @@ import { GREATER_ACCRA_REGIONS } from "./regions";
  */
 export type MapPoint = Readonly<{ x: number; z: number }>;
 export type MapNodePosition = Readonly<MapPoint & { nodeId: string }>;
-export type MapRegionAnchor = Readonly<MapPoint & { regionId: string }>;
 export type CoastlinePoint = Readonly<MapPoint & { order: number }>;
 export type MapRoadPath = Readonly<{
   roadSegmentId: string;
@@ -31,37 +33,8 @@ export const GREATER_ACCRA_MAP_EXTENT = {
   orientation: { east: "+X", north: "+Z", south: "coastline / Gulf of Guinea" }
 } as const;
 
-/** Approximate district anchors used to organise later streets and landmarks. */
-export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = [
-  { regionId: "greater-accra", x: 2200, z: 900 },
-
-  // Five district anchors are used for map/UI grouping, not building clusters.
-  { regionId: "westhaven-district", x: -6349, z: 2699 },
-  { regionId: "northridge-district", x: -511, z: 7426 },
-  { regionId: "crown-city-district", x: -879, z: 162 },
-  { regionId: "golden-heights-district", x: 1222, z: 4199 },
-  { regionId: "azure-coast-district", x: 2856, z: -584 },
-
-  // Seventeen neighbourhood anchors derived from the approved SVG polygon
-  // centroids, then passed through the same map-to-world transform as roads.
-  { regionId: "kaneshie", x: -6183, z: 4438 },
-  { regionId: "dansoman", x: -6380, z: 608 },
-  { regionId: "west-coast", x: -7900, z: -1410 },
-  { regionId: "achimota", x: -5452, z: 7957 },
-  { regionId: "legon", x: -1165, z: 8444 },
-  { regionId: "madina-adenta", x: 3576, z: 7517 },
-  { regionId: "nima-mamobi", x: -2828, z: 3044 },
-  { regionId: "accra-central-makola", x: -1872, z: 236 },
-  { regionId: "osu", x: 1188, z: -165 },
-  { regionId: "osu-oxford-environs", x: 2147, z: -70 },
-  { regionId: "osu-colonial-township", x: 2890, z: 107 },
-  { regionId: "airport-city", x: -1056, z: 4406 },
-  { regionId: "east-legon", x: 4374, z: 3914 },
-  { regionId: "spintex", x: 5856, z: 626 },
-  { regionId: "tema", x: 7692, z: -1259 },
-  { regionId: "labadi", x: -4854, z: -1893 },
-  { regionId: "nungua", x: 255, z: -1870 }
-] as const;
+/** Approved district and neighbourhood anchors shared with the game map HUD. */
+export const GREATER_ACCRA_REGION_ANCHORS: readonly MapRegionAnchor[] = APPROVED_MAP_REGION_ANCHORS;
 
 /** Major road-network nodes positioned in the same local coordinate system. */
 export const GREATER_ACCRA_MAP_NODES: readonly MapNodePosition[] = [
