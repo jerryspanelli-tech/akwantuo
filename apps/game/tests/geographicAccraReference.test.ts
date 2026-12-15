@@ -8,6 +8,7 @@ import {
   getAccraGeographicControlPoint
 } from "../src/world/geographicAccraReference.ts";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../src/world/greaterAccraLandmarkData.ts";
+import { GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_MAP_NODES } from "../src/world/greaterAccraLayout.ts";
 
 test("geographic reference keeps Kotoka Airport at the chosen legacy anchor", () => {
   assert.deepEqual(geographicAccraPointToWorld({ latitude: 5.60392, longitude: -0.16829 }), {
@@ -71,5 +72,57 @@ test("major landmark footprints use their geographically calibrated control poin
     const expected = geographicAccraPointToWorld(control);
     assert.ok(Math.abs(footprint.x - expected.x) < 0.01, `${id} must use projected longitude`);
     assert.ok(Math.abs(footprint.z - expected.z) < 0.01, `${id} must use projected latitude`);
+  }
+});
+
+test("district anchors use their real geographic neighbourhood controls", () => {
+  const mappings = [
+    ["airport-city", "airport-city"],
+    ["east-legon", "east-legon"],
+    ["legon", "university-of-ghana"],
+    ["madina-adenta", "madina"],
+    ["achimota", "achimota"],
+    ["accra-central-makola", "makola-market"],
+    ["osu", "osu-castle"],
+    ["labadi", "labadi-beach"],
+    ["dansoman", "dansoman"],
+    ["kaneshie", "kaneshie"],
+    ["spintex", "spintex"],
+    ["tema", "tema"]
+  ] as const;
+  for (const [regionId, controlId] of mappings) {
+    const control = getAccraGeographicControlPoint(controlId);
+    const anchor = GREATER_ACCRA_REGION_ANCHORS.find((item) => item.regionId === regionId);
+    assert.ok(control && anchor, `missing calibrated district anchor: ${regionId}`);
+    const expected = geographicAccraPointToWorld(control);
+    assert.ok(Math.abs(anchor.x - expected.x) < 0.01, `${regionId} longitude is not calibrated`);
+    assert.ok(Math.abs(anchor.z - expected.z) < 0.01, `${regionId} latitude is not calibrated`);
+  }
+});
+
+test("major junction markers use real geographic controls rather than schematic coordinates", () => {
+  const mappings = [
+    ["mallam-junction", "mallam-junction"],
+    ["kaneshie-interchange", "kaneshie"],
+    ["circle-junction", "kwame-nkrumah-circle"],
+    ["37-junction", "37-military-hospital"],
+    ["airport-city-anchor", "airport-city"],
+    ["tetteh-quarshie-interchange", "tetteh-quarshie-interchange"],
+    ["achimota-interchange", "achimota"],
+    ["ofankor-junction", "ofankor"],
+    ["madina-junction", "madina"],
+    ["adenta-gateway", "adenta"],
+    ["osu-junction", "osu-castle"],
+    ["labadi-anchor", "labadi-beach"],
+    ["spintex-junction", "spintex"],
+    ["tema-motorway-junction", "tema"]
+  ] as const;
+  for (const [nodeId, controlId] of mappings) {
+    const control = getAccraGeographicControlPoint(controlId);
+    const node = GREATER_ACCRA_MAP_NODES.find((item) => item.nodeId === nodeId);
+    assert.ok(control && node, `missing calibrated junction marker: ${nodeId}`);
+    const expected = geographicAccraPointToWorld(control);
+    assert.ok(Math.abs(node.x - expected.x) < 0.01, `${nodeId} longitude is not calibrated`);
+    assert.ok(Math.abs(node.z - expected.z) < 0.01, `${nodeId} latitude is not calibrated`);
   }
 });
