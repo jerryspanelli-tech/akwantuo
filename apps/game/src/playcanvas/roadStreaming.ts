@@ -1,4 +1,4 @@
-import { AppBase, Color, Entity, StandardMaterial, Mesh, MeshInstance, Model, GraphNode } from "playcanvas";
+import { AppBase, Color, Entity, StandardMaterial, Mesh, MeshInstance } from "playcanvas";
 import { ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
@@ -132,7 +132,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       root.enabled = false;
       app.root.addChild(root);
       let createdEntities = 0;
-      const chunkMeshes: Mesh[] = [];
       const yieldAfterEntity = async () => {
         createdEntities += 1;
         if (createdEntities % 24 === 0) {
@@ -173,19 +172,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             mesh.setNormals(geometry.normals);
             mesh.setIndices(geometry.indices);
             mesh.update();
-            const graph = new GraphNode();
-            const meshInstance = new MeshInstance(mesh, asphalt, graph);
-            meshInstance.castShadow = false;
-            meshInstance.receiveShadow = true;
-            const model = new Model();
-            model.graph = graph;
-            model.meshInstances = [meshInstance];
             const roadEntity = new Entity("OpenStreetMap roads " + key);
-            roadEntity.addComponent("model");
-            roadEntity.model.model = model;
+            roadEntity.addComponent("render", {
+              meshInstances: [new MeshInstance(mesh, asphalt)],
+              castShadows: false,
+              receiveShadows: true
+            });
             roadEntity.setPosition(tileX * 600, 0, tileZ * 600);
             root.addChild(roadEntity);
-            chunkMeshes.push(mesh);
             await yieldAfterEntity();
           }
         }
@@ -240,7 +234,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
 
       } catch (error) {
         root.destroy();
-        for (const mesh of chunkMeshes) mesh.destroy();
         throw error;
       }
 
@@ -248,7 +241,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       return {
         dispose() {
           root.destroy();
-          for (const mesh of chunkMeshes) mesh.destroy();
         }
       };
     }
