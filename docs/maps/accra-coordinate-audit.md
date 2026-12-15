@@ -59,10 +59,10 @@ The SVG source was on `main` but absent from the older `feat/approved-map-roads`
 2. Fetch and retain source OSM geometry (nodes, ways and relevant relation boundaries) for named landmarks, road corridors and shoreline.
 3. Match at least four well-distributed, unambiguous map controls to their WGS84 locations.
 4. Fit and report a transform with per-control residuals; reject it if errors exceed the agreed visual/gameplay tolerance.
-5. Check district boundaries, road junctions, duplicate/near-duplicate road corridors and landmark footprints against the transformed source.
+5. Check district boundaries, road junctions, duplicate/near-duplicate road corridors and the remaining 15 landmark pins against the transformed source.
 6. Inspect the full PlayCanvas scene to ensure only one road-rendering layer is active in each area.
 7. Keep any proposed coordinate migration in a separate reviewable change, with before/after screenshots and regression tests.
 
 ## Safety decision
 
-A limited gameplay-anchor correction is applied in this branch: the approved SVG road shapes are unchanged, the Osu spawn values are unchanged, and the world-space road placement now anchors at the Osu coastal junction. Existing landmark footprints and terrain have not been migrated. No WGS84/geographic coordinate migration is approved by this audit.
+A limited gameplay-anchor correction is applied in this branch: the approved SVG road shapes are unchanged, the Osu spawn values are unchanged, and the world-space road placement now anchors at the Osu coastal junction. Eleven existing 3D landmark footprints are now aligned to their matching approved SVG pins: Villaggio Vista, The Signature, Accra Mall, Kotoka Airport, University of Ghana, Kwame Nkrumah Memorial Park, National Theatre, Black Star Square, Jamestown Lighthouse, Osu Castle and Accra Arts Centre. Their collision footprints were translated without changing their dimensions. The other 15 SVG pins do not yet have corresponding 3D landmark footprints in this branch. Terrain and district-region boundaries have not been migrated. No WGS84/geographic coordinate migration is approved by this audit.
