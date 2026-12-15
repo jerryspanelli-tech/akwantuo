@@ -67,7 +67,7 @@ jobs:
           PY
 
       - name: Upload imported geometry for review
-        uses: actions/upload-artifact@ea0b6cc1e9e2e6e3a9f5a6a0e9a4a4f5b3b4d6a9 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: akwantuo-accra-osm-geographic-import
           path: |
