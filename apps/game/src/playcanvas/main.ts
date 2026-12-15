@@ -12,6 +12,7 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { loadApprovedBuildingAssets } from "./landmarkAssets";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -132,6 +133,7 @@ async function boot() {
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
+  loadApprovedBuildingAssets(app, blockers);
   const blockerIndex = createWorldBlockerIndex(blockers);
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
