@@ -12,7 +12,7 @@ export type GeographicAccraPoint = Readonly<{
   label: string;
   latitude: number;
   longitude: number;
-  source: "OpenStreetMap" | "Ghana Ports and Harbours Authority" | "Wikidata";
+  source: "OpenStreetMap" | "Overture Maps" | "Ghana Ports and Harbours Authority" | "Wikidata";
   sourceUrl: string;
   osmId?: string;
 }>;
@@ -44,7 +44,7 @@ export const ACCRA_GEOGRAPHIC_CONTROL_POINTS: readonly GeographicAccraPoint[] = 
     label: "Accra Mall",
     latitude: 5.62228,
     longitude: -0.17345,
-    source: "OpenStreetMap",
+    source: "Overture Maps",
     sourceUrl: "https://exploreghanaguide.com/directory/shopping-and-markets/accra/accra-mall-limited"
   },
   {
