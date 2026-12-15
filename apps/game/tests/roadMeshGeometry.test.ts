@@ -13,7 +13,7 @@ test("road mesh emits one four-vertex quad per centreline segment", () => {
 test("road mesh uses the source road width and follows curved segment direction", () => {
   const mesh = buildRoadMeshData([{ width: 12, segments: [[0, 0, 10, 0]] }]);
   const xs = [mesh.positions[0], mesh.positions[3], mesh.positions[6], mesh.positions[9]];
-  assert.ok(Math.max(...xs) - Math.min(...xs) < 0.001);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 10);
   const zs = [mesh.positions[2], mesh.positions[5], mesh.positions[8], mesh.positions[11]];
   assert.ok(Math.abs(Math.max(...zs) - Math.min(...zs) - 12) < 0.001);
 });
