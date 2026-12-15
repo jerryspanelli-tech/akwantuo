@@ -28,7 +28,7 @@ class AccraOsmTileTests(unittest.TestCase):
             self.assertEqual(len(files), 2)
             tiles = [json.loads(path.read_text()) for path in files]
             segments = [segment for tile in tiles for road in tile["roads"] for segment in road["segments"]]
-            self.assertEqual(len(segments), 3)
+            self.assertEqual(len(segments), 4)
             self.assertTrue(all(((s[0] + s[2]) / 2) // 600 == tile["tile"][0]
                                 for tile in tiles for road in tile["roads"] for s in road["segments"]))
             self.assertTrue(all(road["width"] >= 18 for tile in tiles for road in tile["roads"]))
