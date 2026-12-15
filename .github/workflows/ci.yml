@@ -26,6 +26,8 @@ jobs:
         run: npm run typecheck
       - name: Test game client
         run: npm run test --workspace @akwantuo/game
+      - name: Test OSM import pipeline
+        run: python3 -m unittest discover -s apps/game/tests -p 'test_*.py'
       - name: Build
         run: npm run build
 
