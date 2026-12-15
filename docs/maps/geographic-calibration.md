@@ -29,7 +29,8 @@ The projection and all point records are implemented in `apps/game/src/world/geo
 | Makola Market | 5.54807 | -0.20693 | OpenStreetMap node 7514623108 |
 | Jamestown Lighthouse | 5.53309 | -0.21213 | OpenStreetMap way 316143859 |
 | Labadi Beach | 5.56391 | -0.13797 | OpenStreetMap way 11949352 |
-| University of Ghana, Legon | 5.64942 | -0.18674 | Overture Maps record |\n| East Legon | 5.63548 | -0.16172 | OpenStreetMap node 373823745 |
+| University of Ghana, Legon | 5.64942 | -0.18674 | Overture Maps record |
+| East Legon | 5.63548 | -0.16172 | OpenStreetMap node 373823745 |
 | Tetteh Quarshie Interchange | 5.62427 | -0.17304 | OpenStreetMap node 1014251583 |
 | Jubilee House | 5.57975 | -0.18845 | OpenStreetMap way 33912638 |
 | Nungua | 5.60110 | -0.07040 | OpenStreetMap node 2629102452 |
@@ -77,10 +78,13 @@ Do not use the public Nominatim endpoint for bulk geocoding or repeated backgrou
 - [x] Separate geographic calibration branch created from the approved-map-roads draft.
 - [x] WGS84 control-point dataset and compressed local projection added.
 - [x] Regression tests added for key east/west and north/south relationships.
-- [ ] Run focused and full game tests in CI.
+- [x] Duplicate-centreline audit added for the currently authored road paths; it checks near-parallel overlapping segments across different road IDs while allowing point intersections and separated carriageways.
+- [x] Duplicate-centreline test passed in CI on the calibration branch.
+- [ ] Complete CI build confirmation for the latest audit commit.
+- [ ] Repeat duplicate and connectivity checks after importing the real Greater Accra road network.
 - [ ] Import full Greater Accra road/water geometry from the public Ghana extract.
 - [ ] Replace the schematic road geometry and reposition all dependent world systems.
 - [ ] Inspect the complete world preview.
 - [ ] User review and approval before merge.
 
-No production branch has been changed, no PR has been merged, and no manual Vercel deployment has been triggered by this calibration pass.
+The current duplicate-centreline check found no duplicate alignments in the authored schematic road paths at its configured tolerance. This is not a visual audit and does not certify the future OSM-derived network; both must be checked after geographic road geometry is imported. No production branch has been changed, no PR has been merged, and no manual Vercel deployment has been triggered by this calibration pass.
