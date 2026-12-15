@@ -142,3 +142,23 @@ test("overpass ramps rise gradually from the terrain to the deck", () => {
   assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
   assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
 });
+
+
+test("approved map roads contain no exact duplicate centreline segments", () => {
+  const segmentKey = (a: {x:number;y:number}, b: {x:number;y:number}) => {
+    const ends = [[a.x, a.y], [b.x, b.y]].sort((left, right) =>
+      left[0] - right[0] || left[1] - right[1]
+    );
+    return ends.map(([x, y]) => `${x},${y}`).join("|");
+  };
+  const seen = new Map<string, string>();
+  for (const road of APPROVED_MAP_ROAD_PATHS) {
+    for (let index = 0; index < road.mapPoints.length - 1; index++) {
+      const key = segmentKey(road.mapPoints[index], road.mapPoints[index + 1]);
+      const previous = seen.get(key);
+      assert.equal(previous, undefined,
+        `duplicate centreline segment shared by ${previous} and ${road.id}`);
+      seen.set(key, road.id);
+    }
+  }
+});
