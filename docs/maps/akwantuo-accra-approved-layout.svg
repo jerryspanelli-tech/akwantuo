@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1206" viewBox="0 0 850 603" role="img" aria-labelledby="title desc">
+  <title id="title">AKWANTUO — five named Accra game districts</title>
+  <desc id="desc">Editable vector redraw of the approved reference. The 17 neighbourhood areas are organized into five named game districts. Illustrative boundaries are not official or geographically calibrated.</desc>
+  <defs>
+    <style>
+      .land { stroke:#b8c6ad; stroke-width:1.5; stroke-linejoin:round; }
+      .north { fill:#dfe9d8; }
+      .south { fill:#efe6d2; }
+      .coast { fill:#b8e0e5; stroke:#5caeb7; stroke-width:1.5; }
+      .primary-under { fill:none; stroke:#fffdf7; stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
+      .primary { fill:none; stroke:#c58b48; stroke-width:4.2; stroke-linecap:round; stroke-linejoin:round; }
+      .local-under { fill:none; stroke:#fffdf7; stroke-width:5.5; stroke-linecap:round; stroke-linejoin:round; }
+      .local { fill:none; stroke:#c58b48; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+      .area { font:700 10.5px Arial, sans-serif; letter-spacing:.55px; fill:#34483e; }
+      .landmark { font: 8px Arial, sans-serif; fill:#9d574a; }
+      .dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.5; }
+      .legend { font:8px Arial,sans-serif; fill:#3d4b42; }
+      .small { font:7px Arial,sans-serif; fill:#42534a; }
+      .flyover-under { fill:none; stroke:#fffdf7; stroke-width:13; stroke-linecap:round; }
+      .flyover-deck { fill:none; stroke:#315f70; stroke-width:7; stroke-linecap:round; }
+      .flyover-edge { fill:none; stroke:#d7edf0; stroke-width:1.1; stroke-linecap:round; }
+      .pier { stroke:#315f70; stroke-width:2.2; stroke-linecap:round; }
+      .flyover-num { fill:#fffdf8; stroke:#315f70; stroke-width:2; }
+      .flyover-number { font:700 8px Arial,sans-serif; fill:#244b5a; text-anchor:middle; dominant-baseline:middle; }
+      .flyover-label { font:700 7.2px Arial,sans-serif; fill:#244b5a; }
+      .area-extra { font:700 7.1px Arial,sans-serif; letter-spacing:.2px; fill:#52665b; }
+      .landmark-index { font:7.2px Arial,sans-serif; fill:#33463d; }
+      .landmark-heading { font:700 10px Arial,sans-serif; fill:#263d33; }
+      .landmark-sub { font:6.8px Arial,sans-serif; fill:#65746b; }
+      .number-dot { fill:#b74e42; stroke:#fffaf0; stroke-width:1.1; }
+      .number-text { font:700 6.2px Arial,sans-serif; fill:#fff; text-anchor:middle; dominant-baseline:middle; }
+      .stream-boundary { fill:none; stroke:#647b8a; stroke-width:1.5; stroke-dasharray:5 4; opacity:.8; }
+      .stream-tag { fill:#fffdf8; stroke:#647b8a; stroke-width:1; }
+      .stream-tag-text { font:700 6px Arial,sans-serif; fill:#385363; text-anchor:middle; dominant-baseline:middle; }
+    </style>
+  </defs>
+  <rect width="850" height="603" fill="#f7f6ef"/>
+  <!-- 12.5% footprint expansion, centered to open district spacing without adding locations. -->
+  <g id="map-footprint-expanded" transform="translate(-53.125 -37.5) scale(1.125)">
+  <!-- Coastline and sea -->
+  <path class="coast" d="M0 499 C45 492 83 497 122 499 C167 502 202 493 246 499 C292 506 328 495 371 499 C414 504 455 489 497 493 C544 496 588 490 646 496 L646 603 L0 603 Z"/>
+  <!-- Rebalanced geographic footprints: north inland, central urban core, then coastal districts to the south. Illustrative, not surveyed GIS boundaries. -->
+  <g id="district-footprints" class="land">
+    <!-- Individual named game districts. Central has room for its historic landmark cluster; Osu is compact; Labadi follows the shoreline. -->
+    <path id="district-achimota" class="north" d="M30 119 L53 65 L177 35 L210 110 L170 180 L88 176 Z" data-district="Northridge District"/>
+    <path id="district-legon" class="north" d="M177 35 L335 35 L378 173 L263 142 L210 110 Z" data-district="Northridge District"/>
+    <path id="district-madina-adenta" class="north" d="M335 35 L441 47 L590 120 L557 197 L480 216 L378 173 Z" data-district="Northridge District"/>
+    <path id="district-kaneshie" class="south" d="M30 119 L88 176 L170 180 L190 235 L175 310 L118 330 L19 300 L19 211 Z" data-district="Westhaven District"/>
+    <path id="district-airport-city" class="south" d="M190 235 L263 142 L378 173 L397 235 L350 310 L285 330 L175 310 Z" data-district="Golden Heights District"/>
+    <path id="district-east-legon" class="south" d="M397 235 L378 173 L480 216 L557 197 L596 286 L520 335 L430 320 Z" data-district="Golden Heights District"/>
+    <path id="district-dansoman" class="south" d="M19 300 L118 330 L173 370 L160 430 L91 465 L35 420 L19 355 Z" data-district="Westhaven District"/>
+    <path id="district-accra-central" class="south" d="M150 350 L180 330 L285 335 L350 330 L365 390 L350 455 L286 470 L181 455 L145 410 Z" data-district="Crown City District"/>
+    <path id="district-osu-west-oxford" class="south" d="M350 390 L365 365 L390 365 L390 415 L385 455 L350 455 Z" data-district="Crown City District"/>
+    <path id="district-osu-oxford-environs" class="south" d="M390 365 L415 355 L430 390 L415 420 L425 455 L385 455 L390 415 Z" data-district="Crown City District"/>
+    <path id="district-osu-colonial-township" class="south" d="M415 355 L430 340 L455 400 L435 455 L425 455 L415 420 L430 390 Z" data-district="Crown City District"/>
+    <path id="district-spintex" class="south" d="M520 335 L596 286 L629 369 L612 440 L560 465 L500 445 L455 400 L430 340 Z" data-district="Azure Coast District"/>
+    <path id="district-tema" class="south" d="M560 465 L612 440 L629 369 L645 390 L645 488 L588 488 L535 490 Z" data-district="Azure Coast District"/>
+    <path id="district-labadi" class="south" d="M65 455 L110 452 L245 452 L245 497 L48 497 L35 478 Z" data-district="Azure Coast District"/>
+    <path id="district-west-coast" class="north" d="M19 420 L48 455 L35 478 L0 485 L0 460 Z" data-district="Westhaven District"/>
+    <path id="district-nima-mamobi" class="north" d="M165 265 L275 265 L292 295 L275 320 L175 320 L150 295 Z" data-district="Northridge District"/>
+    <path id="district-nungua" class="south" d="M245 452 L430 452 L430 465 L420 497 L245 497 Z" data-district="Azure Coast District"/>
+  </g>
+  <!-- Main road network -->
+  <g>
+    <path class="primary-under" d="M51 252 L138 244 L219 253 L300 261 L387 263 L478 307 L587 377"/>
+    <path class="primary" d="M51 252 L138 244 L219 253 L300 261 L387 263 L478 307 L587 377"/>
+    <path class="primary-under" d="M119 349 L139 244 L176 176 L252 120 L348 115 L440 149 L535 184"/>
+    <path class="primary" d="M119 349 L139 244 L176 176 L252 120 L348 115 L440 149 L535 184"/>
+    <path class="primary-under" d="M70 405 L145 410 L220 420 L300 435 L380 455 L470 465 L560 445 L600 420"/>
+    <path class="primary" d="M70 405 L145 410 L220 420 L300 435 L380 455 L470 465 L560 445 L600 420"/>
+    <path class="primary-under" d="M300 261 L275 315 L255 370 L260 420"/>
+    <path class="primary" d="M300 261 L275 315 L255 370 L260 420"/>
+  </g>
+  <!-- Local road connections -->
+  <g>
+    <path class="local-under" d="M138 244 L111 214 M219 253 L228 308 L273 342 M387 263 L440 223 L480 307 M387 263 L440 149 M397 235 L480 308 L451 398 M331 298 L350 390 L380 455 M255 370 L220 420 M470 465 L500 445 L560 445 M587 377 L600 420"/>
+    <path class="local" d="M138 244 L111 214 M219 253 L228 308 L273 342 M387 263 L440 223 L480 307 M387 263 L440 149 M397 235 L480 308 L451 398 M331 298 L350 390 L380 455 M255 370 L220 420 M470 465 L500 445 L560 445 M587 377 L600 420"/>
+  </g>
+  <!-- Existing labels only -->
+  <g class="area">
+    <text x="110" y="92">ACHIMOTA</text>
+    <text x="289" y="72">LEGON</text>
+    <text x="416" y="95">MADINA / ADENTA</text>
+    <text x="69" y="210">KANESHIE</text>
+    <text x="220" y="220">AIRPORT CITY</text>
+    <text x="427" y="252">EAST LEGON</text>
+    <text x="53" y="333">DANSOMAN</text>
+    <text x="205" y="410">ACCRA CENTRAL</text>
+    
+    <text x="509" y="345">SPINTEX</text>
+    <text x="584" y="415">TEMA</text>
+    <text x="135" y="478">LABADI</text>
+    <text x="12" y="466">WEST COAST</text>
+    <text x="184" y="290">NIMA / MAMOBI</text>
+    <text x="330" y="478">NUNGUA</text>
+    <text x="590" y="486" style="font:700 7px Arial,sans-serif;letter-spacing:.25px;fill:#34483e">TEMA PORT</text>
+  </g>
+  <!-- Existing landmarks -->
+  <g>
+    <circle class="number-dot" cx="348" cy="115" r="6"/><text class="number-text" x="348" y="115">22</text>
+    <circle class="number-dot" cx="300" cy="261" r="6"/><text class="number-text" x="300" y="261">23</text>
+    <circle class="number-dot" cx="244" cy="355" r="6"/><text class="number-text" x="244" y="355">24</text>
+    <circle class="number-dot" cx="400" cy="420" r="6"/><text class="number-text" x="400" y="420">25</text>
+    <circle class="number-dot" cx="190" cy="485" r="6"/><text class="number-text" x="190" y="485">26</text>
+    <path d="M585 440 L635 445 L646 478 L605 490 L580 470 Z" fill="#d9e8e8" stroke="#4e8991" stroke-width="1.5"/><path d="M592 448 L628 455 M588 458 L633 466 M597 471 L620 478" stroke="#4e8991" stroke-width="1.2"/><circle class="number-dot" cx="612" cy="463" r="6"/><text class="number-text" x="612" y="463">21</text>
+  </g>
+  <!-- Additional named public landmarks. Numbered dots correspond to the index panel at right.
+       Locations are schematic placements for review, not surveyed coordinates. -->
+  <g id="additional-landmarks">
+    <g><circle class="number-dot" cx="111" cy="105" r="6"/><text class="number-text" x="111" y="105">1</text></g>
+    <g><circle class="number-dot" cx="367" cy="132" r="6"/><text class="number-text" x="367" y="132">2</text></g>
+    <g><circle class="number-dot" cx="221" cy="344" r="6"/><text class="number-text" x="221" y="344">3</text></g>
+    <g><circle class="number-dot" cx="246" cy="374" r="6"/><text class="number-text" x="246" y="374">4</text></g>
+    <g><circle class="number-dot" cx="283" cy="380" r="6"/><text class="number-text" x="283" y="380">5</text></g>
+    <g><circle class="number-dot" cx="313" cy="397" r="6"/><text class="number-text" x="313" y="397">6</text></g>
+    <g><circle class="number-dot" cx="263" cy="397" r="6"/><text class="number-text" x="263" y="397">7</text></g>
+    <g><circle class="number-dot" cx="185" cy="442" r="6"/><text class="number-text" x="185" y="442">8</text></g>
+    <g><circle class="number-dot" cx="207" cy="385" r="6"/><text class="number-text" x="207" y="385">9</text></g>
+    <g><circle class="number-dot" cx="228" cy="290" r="6"/><text class="number-text" x="228" y="290">10</text></g>
+    <g><circle class="number-dot" cx="169" cy="368" r="6"/><text class="number-text" x="169" y="368">11</text></g>
+    <g><circle class="number-dot" cx="466" cy="273" r="6"/><text class="number-text" x="466" y="273">12</text></g>
+    <g><circle class="number-dot" cx="150" cy="458" r="6"/><text class="number-text" x="150" y="458">13</text></g>
+    <g><circle class="number-dot" cx="490" cy="468" r="6"/><text class="number-text" x="490" y="468">14</text></g>
+    <g><circle class="number-dot" cx="550" cy="480" r="6"/></g>
+    <g><circle class="number-dot" cx="130" cy="119" r="6"/><text class="number-text" x="130" y="119">15</text></g>
+    <g><circle class="number-dot" cx="420" cy="187" r="6"/><text class="number-text" x="420" y="187">16</text></g>
+    <g><circle class="number-dot" cx="292" cy="278" r="6"/><text class="number-text" x="292" y="278">17</text></g>
+  </g>
+  <!-- New requested landmarks: separate, labelled markers; positions remain schematic pending geographic calibration. -->
+  <g id="requested-landmarks">
+    <g><circle class="number-dot" cx="321" cy="242" r="6"/><text class="number-text" x="321" y="242">18</text></g>
+    <g><circle class="number-dot" cx="438" cy="202" r="6"/><text class="number-text" x="438" y="202">19</text></g>
+    <g><circle class="number-dot" cx="265" cy="316" r="6"/><text class="number-text" x="265" y="316">20</text></g>
+  </g>
+
+  <!-- Three compact Osu subdistricts, following the Oxford Street / colonial township structure. -->
+  <g id="osu-subdistrict-labels" class="area-extra">
+    <text x="352" y="425">WEST OF</text><text x="352" y="433">OXFORD ST</text>
+    <text x="393" y="380">OXFORD ST</text><text x="393" y="388">&amp; ENVIRONS</text>
+    <text x="419" y="425">OSU</text><text x="419" y="433">COLONIAL</text>
+  </g>
+  <!-- Full landmark names are kept in the numbered key to prevent label collisions on the map. -->
+  <!-- Named road corridors to clarify the district connections. -->
+  <g class="small" style="font-size:5.8px; font-weight:700; fill:#875e31">
+    <text x="180" y="247" transform="rotate(2 180 247)">RING ROAD CORRIDOR</text>
+    <text x="267" y="290" transform="rotate(-66 267 290)">INDEPENDENCE AVENUE</text>
+    <text x="430" y="302" transform="rotate(24 430 302)">SPINTEX ROAD</text>
+    <text x="498" y="451" transform="rotate(-8 498 451)">COASTAL CONNECTION</text>
+  </g>
+
+  <!-- Proposed streaming-zone boundaries: planning overlay only, not new districts or hard gameplay borders. -->
+  <g id="streaming-zones">
+    <!-- Five adjacent, non-overlapping ownership zones for chunk planning. Boundaries are illustrative. -->
+    <path class="stream-boundary" d="M0 35 L220 35 L220 300 L0 300 Z"/>
+    <path class="stream-boundary" d="M220 35 L646 35 L646 250 L430 250 L220 190 Z"/>
+    <path class="stream-boundary" d="M0 300 L220 300 L260 603 L0 603 Z"/>
+    <path class="stream-boundary" d="M220 190 L430 250 L455 603 L260 603 L220 300 Z"/>
+    <path class="stream-boundary" d="M430 250 L646 250 L646 603 L455 603 Z"/>
+    <g><rect class="stream-tag" x="65" y="178" width="22" height="12" rx="3"/><text class="stream-tag-text" x="76" y="184">Z1</text></g>
+    <g><rect class="stream-tag" x="510" y="112" width="22" height="12" rx="3"/><text class="stream-tag-text" x="521" y="118">Z2</text></g>
+    <g><rect class="stream-tag" x="62" y="435" width="22" height="12" rx="3"/><text class="stream-tag-text" x="73" y="441">Z3</text></g>
+    <g><rect class="stream-tag" x="360" y="389" width="22" height="12" rx="3"/><text class="stream-tag-text" x="371" y="395">Z4</text></g>
+    <g><rect class="stream-tag" x="590" y="450" width="22" height="12" rx="3"/><text class="stream-tag-text" x="601" y="456">Z5</text></g>
+  </g>
+  <!-- Proposed grade-separated crossings: design overlay only; existing road geometry is retained. -->
+  <g id="proposed-overpasses">
+    <!-- 1: Kotoka Airport central junction; east-west arterial elevated over the north-south route. -->
+    <path class="flyover-under" d="M276 261 L324 261"/>
+    <path class="flyover-deck" d="M276 261 L324 261"/>
+    <path class="flyover-edge" d="M279 258 L321 258"/>
+    <path class="pier" d="M286 264 L286 271 M314 264 L314 271"/>
+    <circle class="flyover-num" cx="300" cy="241" r="9"/>
+    <text class="flyover-number" x="300" y="241">1</text>
+    <!-- 2: East Legon / Spintex road junction; elevated east-west connector. -->
+    <path class="flyover-under" d="M456 294 L503 319"/>
+    <path class="flyover-deck" d="M456 294 L503 319"/>
+    <path class="flyover-edge" d="M459 291 L500 313"/>
+    <path class="pier" d="M468 300 L465 307 M491 312 L488 319"/>
+    <circle class="flyover-num" cx="481" cy="280" r="9"/>
+    <text class="flyover-number" x="481" y="280">2</text>
+    <!-- 3: Tema approach junction; elevated arterial through the existing motorway connection. -->
+    <path class="flyover-under" d="M545 372 L566 340"/>
+    <path class="flyover-deck" d="M545 372 L566 340"/>
+    <path class="flyover-edge" d="M548 369 L563 343"/>
+    <path class="pier" d="M548 366 L542 362 M562 346 L568 350"/>
+    <circle class="flyover-num" cx="577" cy="328" r="9"/>
+    <text class="flyover-number" x="577" y="328">3</text>
+  </g>
+  </g>
+  <!-- North arrow -->
+  <g transform="translate(23 18)">
+    <path d="M0 27 L8 0 L13 27 L8 22 Z" fill="#3f594d"/>
+    <text class="small" x="6" y="38" text-anchor="middle" font-weight="bold">N</text>
+  </g>
+  <!-- Legend -->
+  <g transform="translate(441 8)">
+    <rect x="0" y="0" width="188" height="74" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
+    <path d="M12 25 H37" class="primary"/><text class="legend" x="45" y="28">Primary roads</text>
+    <path d="M12 40 H37" class="local"/><text class="legend" x="45" y="43">Local connections</text>
+    <circle class="dot" cx="24" cy="54" r="3.5"/><text class="legend" x="45" y="57">Landmark</text>
+    <path d="M108 25 H133" class="flyover-deck"/><text class="legend" x="140" y="28">Proposed overpass</text>
+    <path d="M108 43 H133" class="stream-boundary"/><text class="legend" x="140" y="46">Streaming zone</text>
+  </g>
+  <!-- Landmark index panel: all 26 named locations, with matching numbered pins. -->
+  <g transform="translate(684 70)">
+    <rect x="0" y="0" width="158" height="466" rx="6" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text class="landmark-heading" x="8" y="20">LANDMARK KEY</text>
+    <text class="landmark-sub" x="8" y="32">Match each number to its map pin</text>
+    <g class="landmark-index" style="font-size:6px">
+      <text x="12" y="52">1  Achimota Forest</text>
+      <text x="12" y="66.1">2  Legon Botanical Gardens</text>
+      <text x="12" y="80.2">3  National Museum of Ghana</text>
+      <text x="12" y="94.3">4  Kwame Nkrumah Memorial Park</text>
+      <text x="12" y="108.4">5  National Theatre</text>
+      <text x="12" y="122.5">6  Independence / Black Star Square</text>
+      <text x="12" y="136.6">7  Accra Arts Centre</text>
+      <text x="12" y="150.7">8  Jamestown Lighthouse</text>
+      <text x="12" y="164.8">9  Ussher Fort</text>
+      <text x="12" y="178.89999999999998">10 Greater Accra Regional Hospital</text>
+      <text x="12" y="193">11 Korle Bu Teaching Hospital</text>
+      <text x="12" y="207.1">12 Nubuke Foundation</text>
+      <text x="12" y="221.2">13 Artists Alliance Gallery</text>
+      <text x="12" y="235.29999999999998">14 Kane Kwei Carpentry Workshop</text>
+      
+      <text x="12" y="263.5">15 Accra Zoo</text>
+      <text x="12" y="277.6">16 Accra Mall</text>
+      <text x="12" y="291.7">17 37 Military Hospital</text>
+      <text x="12" y="305.79999999999995">18 Villaggio Vista</text>
+      <text x="12" y="319.9">19 The Signature</text>
+      <text x="12" y="334">20 Flagstaff House / Jubilee House</text>
+      <text x="12" y="348.09999999999997">21 Tema Port terminals &amp; harbour</text>
+      <text x="12" y="362.2">22 University of Ghana</text>
+      <text x="12" y="376.3">23 Kotoka International Airport</text>
+      <text x="12" y="390.4">24 Makola Market</text>
+      <text x="12" y="404.5">25 Osu Castle</text>
+      <text x="12" y="418.59999999999997">26 Labadi Beach</text>
+    </g>
+    <path d="M12 437 H146" stroke="#dedbd0"/>
+    <text class="landmark-sub" x="8" y="450">All names listed once for clarity.</text>
+    <text class="landmark-sub" x="8" y="459">District names remain on the map.</text>
+  </g>
+  <!-- Five official game districts. The existing 17 named areas remain neighbourhoods within these larger districts. -->
+  <g id="five-game-district-key">
+    <rect x="18" y="545" width="642" height="47" rx="5" fill="#fffdf8" stroke="#d2d0c5"/>
+    <text x="28" y="558" style="font:700 8px Arial,sans-serif;fill:#263d33;letter-spacing:.4px">FIVE GAME DISTRICTS</text>
+    <g style="font:700 7.2px Arial,sans-serif;fill:#34483e">
+      <text x="28" y="573">1. WESTHAVEN</text>
+      <text x="222" y="573">2. NORTHRIDGE</text>
+      <text x="416" y="573">3. CROWN CITY</text>
+      <text x="28" y="585">4. GOLDEN HEIGHTS</text>
+      <text x="330" y="585">5. AZURE COAST</text>
+    </g>
+  </g>
+  <!-- Illustrative scale retained as uncalibrated -->
+  <g transform="translate(30 526)">
+    <text class="small" x="0" y="0" font-weight="bold">ILLUSTRATIVE SCALE</text>
+    <path d="M0 13 H130 M0 9 V17 M130 9 V17" stroke="#53675d" stroke-width="1.3" fill="none"/>
+    <text class="small" x="0" y="27">0</text>
+    <text class="small" x="24" y="27">Illustrative only — no distance calibration</text>
+  </g>
+</svg>
