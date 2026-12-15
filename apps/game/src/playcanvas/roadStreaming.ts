@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial, Mesh, MeshInstance, Model, GraphNode } from "playcanvas";
-import { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
+import { ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { buildRoadMeshData } from "./roadMeshGeometry";
@@ -12,8 +12,6 @@ type RoadPoint = Readonly<{ x: number; z: number }>;
 
 // The terrain plane is at -0.22m. Keep the asphalt slab almost flush with it;
 // the previous +0.18m centre placed the entire road 0.29m above the ground.
-const ROAD_MARKING_Y = -0.035;
-const ROAD_KERB_Y = -0.02;
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -52,15 +50,11 @@ export type RoadStreaming = {
 };
 
 /**
- * One shared chunk queue streams both local streets and arterial roads. Keeping
- * both layers in one manager caps combined construction at one chunk at a time
- * on mobile instead of allowing two independent queues to spike a frame.
+ * One shared chunk queue streams OSM roads, rails and landmark visuals. A
+ * single worker prevents concurrent chunk construction from spiking mobile frames.
  */
 export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
   const asphalt = makeMaterial(0.23, 0.24, 0.25);
-  const yellow = makeMaterial(0.9, 0.72, 0.28);
-  const white = makeMaterial(0.82, 0.83, 0.79);
-  const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const setRoadWetness = (wetness: number) => {
