@@ -4,8 +4,10 @@ import {
   ACCRA_GEOGRAPHIC_CONTROL_POINTS,
   ACCRA_GEOGRAPHIC_PROJECTION,
   geographicAccraPointToWorld,
-  isAccraGeographicControlSetValid
+  isAccraGeographicControlSetValid,
+  getAccraGeographicControlPoint
 } from "../src/world/geographicAccraReference.ts";
+import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../src/world/greaterAccraLandmarkData.ts";
 
 test("geographic reference keeps Kotoka Airport at the chosen legacy anchor", () => {
   assert.deepEqual(geographicAccraPointToWorld({ latitude: 5.60392, longitude: -0.16829 }), {
@@ -52,4 +54,22 @@ test("the Azure Coast anchors keep Labadi west of Nungua and Nungua west of Tema
   const tema = geographicAccraPointToWorld({ latitude: 5.6596, longitude: -0.0097 });
   assert.ok(labadi.x < nungua.x);
   assert.ok(nungua.x < tema.x);
+});
+
+test("major landmark footprints use their geographically calibrated control points", () => {
+  const ids = [
+    "villaggio-vista", "the-signature", "accra-mall", "kotoka-airport",
+    "accra-sports-stadium", "university-of-ghana", "kwame-nkrumah-memorial",
+    "national-theatre", "black-star-square", "jamestown-lighthouse",
+    "osu-castle", "accra-arts-centre"
+  ];
+  for (const id of ids) {
+    const control = getAccraGeographicControlPoint(id);
+    const footprint = GREATER_ACCRA_LANDMARK_FOOTPRINTS.find((item) => item.id === id);
+    assert.ok(control, `missing geographic control point for ${id}`);
+    assert.ok(footprint, `missing landmark footprint for ${id}`);
+    const expected = geographicAccraPointToWorld(control);
+    assert.ok(Math.abs(footprint.x - expected.x) < 0.01, `${id} must use projected longitude`);
+    assert.ok(Math.abs(footprint.z - expected.z) < 0.01, `${id} must use projected latitude`);
+  }
 });
