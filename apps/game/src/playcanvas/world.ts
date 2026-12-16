@@ -468,7 +468,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   ]) {
     for (const signal of buildRoadsideSignalPositions({ ...junction, setbackM: 10 })) {
       box(junction.name + " traffic signal pole", signal.x, 4.2, signal.z,
-        0.22, 8.4, 0.22, mats.roof, signal.yaw);
+        0.22, 8.4, 0.22, mats.roof, signal.yaw, true);
       box(junction.name + " signal head", signal.x, 7.8, signal.z,
         0.72, 1.9, 0.6, mats.roof, signal.yaw);
       box(junction.name + " red signal", signal.x, 8.35, signal.z,
