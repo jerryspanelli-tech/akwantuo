@@ -1,11 +1,25 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_MAP_NODES, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
+
+function isSegmentNearMajorJunction(a: RoadPoint, b: RoadPoint, clearanceM = 34): boolean {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const lengthSquared = dx * dx + dz * dz;
+  return GREATER_ACCRA_MAP_NODES.some((node) => {
+    const projection = lengthSquared > 0
+      ? Math.max(0, Math.min(1, ((node.x - a.x) * dx + (node.z - a.z) * dz) / lengthSquared))
+      : 0;
+    const closestX = a.x + projection * dx;
+    const closestZ = a.z + projection * dz;
+    return Math.hypot(node.x - closestX, node.z - closestZ) < clearanceM;
+  });
+}
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -80,7 +94,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   if (!isGreaterAccraLocalStreetNetworkValid()) {
     throw new Error("Cannot stream an invalid Greater Accra local-street network.");
   }
-  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const asphalt = makeMaterial(0.14, 0.15, 0.16);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
@@ -88,7 +102,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.14 * (1 - amount * 0.14), 0.15 * (1 - amount * 0.14), 0.16 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     asphalt.gloss = 8 + amount * 48;
     asphalt.update();
@@ -240,16 +254,18 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              for (let mark = 12; mark < length - 4; mark += 34) {
-                const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
-              }
-              for (const side of [-1, 1]) {
-                const offset = side * (width / 2 - 0.28);
-                addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+              if (!isSegmentNearMajorJunction(a, b, 34)) {
+                for (let mark = 12; mark < length - 4; mark += 34) {
+                  const t = mark / length;
+                  addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                }
+                for (const side of [-1, 1]) {
+                  const offset = side * (width / 2 - 0.28);
+                  addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                }
               }
             }
-            if (!motorway && width <= 14) {
+            if (!motorway && width <= 14 && !isSegmentNearMajorJunction(a, b, 34)) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
@@ -294,8 +310,11 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
-          if (width >= 12) {
+          const junctionApproach = isSegmentNearMajorJunction(a, b, 34);
+          if (!junctionApproach) {
+            addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          }
+          if (width >= 12 && !junctionApproach) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
@@ -303,7 +322,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
             }
           }
-          if (/market|Oxford|beach/i.test(name)) {
+          if (!junctionApproach && /market|Oxford|beach/i.test(name)) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 + 0.18);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
