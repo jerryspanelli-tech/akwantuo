@@ -1,11 +1,17 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_MAP_NODES, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import { GREATER_ACCRA_LOCAL_STREETS, isGreaterAccraLocalStreetNetworkValid } from "./localStreets";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
+
+function isNearMajorJunction(point: RoadPoint, clearanceM = 34): boolean {
+  return GREATER_ACCRA_MAP_NODES.some((node) =>
+    Math.hypot(point.x - node.x, point.z - node.z) < clearanceM
+  );
+}
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -240,16 +246,18 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              for (let mark = 12; mark < length - 4; mark += 34) {
-                const t = mark / length;
-                addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
-              }
-              for (const side of [-1, 1]) {
-                const offset = side * (width / 2 - 0.28);
-                addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+              if (!isNearMajorJunction({ x, z }, 34)) {
+                for (let mark = 12; mark < length - 4; mark += 34) {
+                  const t = mark / length;
+                  addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                }
+                for (const side of [-1, 1]) {
+                  const offset = side * (width / 2 - 0.28);
+                  addBox("Urban road edge marking", x + nx * offset, 0.14, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                }
               }
             }
-            if (!motorway && width <= 14) {
+            if (!motorway && width <= 14 && !isNearMajorJunction({ x, z }, 34)) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
@@ -294,8 +302,11 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
-          if (width >= 12) {
+          const junctionApproach = isNearMajorJunction({ x, z }, 34);
+          if (!junctionApproach) {
+            addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
+          }
+          if (width >= 12 && !junctionApproach) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 - 0.32);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
@@ -303,7 +314,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               addBox(name + " edge marking", x + nx, 0.12, z + nz, 0.12, 0.025, length * 0.92, white, yaw);
             }
           }
-          if (/market|Oxford|beach/i.test(name)) {
+          if (!junctionApproach && /market|Oxford|beach/i.test(name)) {
             for (const side of [-1, 1]) {
               const offset = side * (width / 2 + 0.18);
               const nx = Math.cos(yaw * Math.PI / 180) * offset;
