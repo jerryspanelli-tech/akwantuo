@@ -3,7 +3,7 @@ import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_R
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
-import { buildPedestrianCrossing, isPedestrianCrossingGeometryValid } from "./pedestrianCrossings";
+import { buildPedestrianCrossing, buildRoadsideSignalPositions, isPedestrianCrossingGeometryValid } from "./pedestrianCrossings";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
 export type DistrictVisualDescriptor = {
@@ -459,21 +459,24 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box("Ghana flag black star", x + 1.9, 13.4, independenceSquare.z + 51.91, 0.48, 0.48, 0.08, mats.roof);
   }
 
-  // Traffic-control furniture and public-transport stops at key Accra junctions.
-  const junctions = [
-    { name: "Osu", x: 1450, z: -1350 },
-    { name: "Circle", x: -450, z: 450 },
-    { name: "Tetteh Quarshie", x: 3650, z: 1750 },
-    { name: "Spintex", x: 5600, z: -1150 }
-  ];
-  for (const junction of junctions) {
-    for (const side of [-1, 1]) {
-      const x = junction.x + side * 11;
-      box(junction.name + " traffic signal pole", x, 4.2, junction.z + 10, 0.22, 8.4, 0.22, mats.roof);
-      box(junction.name + " signal head", x, 7.8, junction.z + 10, 0.72, 1.9, 0.6, mats.roof);
-      box(junction.name + " red signal", x, 8.35, junction.z + 9.68, 0.42, 0.42, 0.08, mats.red);
-      box(junction.name + " amber signal", x, 7.8, junction.z + 9.68, 0.42, 0.42, 0.08, mats.gold);
-      box(junction.name + " green signal", x, 7.25, junction.z + 9.68, 0.42, 0.42, 0.08, mats.green);
+  // Traffic signals sit beside the selected approach, not at hard-coded world offsets.
+  for (const junction of [
+    { name: "Osu", nodeId: "osu-junction", roadSegmentId: "la-beach-road" },
+    { name: "Circle", nodeId: "circle-junction", roadSegmentId: "n1-central-approach" },
+    { name: "Tetteh Quarshie", nodeId: "tetteh-quarshie-interchange", roadSegmentId: "n4-madina-approach" },
+    { name: "Spintex", nodeId: "spintex-junction", roadSegmentId: "spintex-road" }
+  ]) {
+    for (const signal of buildRoadsideSignalPositions({ ...junction, setbackM: 10 })) {
+      box(junction.name + " traffic signal pole", signal.x, 4.2, signal.z,
+        0.22, 8.4, 0.22, mats.roof, signal.yaw);
+      box(junction.name + " signal head", signal.x, 7.8, signal.z,
+        0.72, 1.9, 0.6, mats.roof, signal.yaw);
+      box(junction.name + " red signal", signal.x, 8.35, signal.z,
+        0.42, 0.42, 0.08, mats.red, signal.yaw);
+      box(junction.name + " amber signal", signal.x, 7.8, signal.z,
+        0.42, 0.42, 0.08, mats.gold, signal.yaw);
+      box(junction.name + " green signal", signal.x, 7.25, signal.z,
+        0.42, 0.42, 0.08, mats.green, signal.yaw);
     }
   }
   for (const stop of [{ name: "Osu trotro stop", x: 1110, z: -1330 }, { name: "Circle bus stop", x: -520, z: 520 }, { name: "Labadi beach stop", x: 2260, z: -2380 }]) {
