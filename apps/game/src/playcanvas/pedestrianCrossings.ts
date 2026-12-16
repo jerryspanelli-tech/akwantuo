@@ -83,3 +83,33 @@ export function isPedestrianCrossingGeometryValid(stripes: readonly PedestrianCr
     Number.isFinite(stripe.depth) && stripe.width > stripe.depth && stripe.depth > 0
   );
 }
+
+export type RoadsideSignalPosition = Readonly<{ x: number; z: number; yaw: number }>;
+
+/** Places signal poles outside the carriageway using the same road-aligned frame. */
+export function buildRoadsideSignalPositions(
+  approach: PedestrianCrossingApproach,
+  setbackM = 10,
+  shoulderClearanceM = 1.8
+): RoadsideSignalPosition[] {
+  const node = GREATER_ACCRA_MAP_NODES.find((item) => item.nodeId === approach.nodeId);
+  const path = GREATER_ACCRA_ROAD_PATHS.find((item) => item.roadSegmentId === approach.roadSegmentId);
+  if (!node || !path || path.points.length < 2) return [];
+  const startsAtNode = path.points[0].x === node.x && path.points[0].z === node.z;
+  const endsAtNode = path.points[path.points.length - 1].x === node.x &&
+    path.points[path.points.length - 1].z === node.z;
+  if (startsAtNode === endsAtNode) return [];
+  const adjacent = startsAtNode ? path.points[1] : path.points[path.points.length - 2];
+  const dx = adjacent.x - node.x, dz = adjacent.z - node.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 0.001) return [];
+  const forwardX = dx / length, forwardZ = dz / length;
+  const lateralX = forwardZ, lateralZ = -forwardX;
+  const yaw = Math.atan2(forwardX, forwardZ) * 180 / Math.PI;
+  const lateralOffset = roadWidth(approach.roadSegmentId) / 2 + shoulderClearanceM;
+  return [-1, 1].map((side) => ({
+    x: node.x + forwardX * setbackM + lateralX * side * lateralOffset,
+    z: node.z + forwardZ * setbackM + lateralZ * side * lateralOffset,
+    yaw
+  }));
+}
