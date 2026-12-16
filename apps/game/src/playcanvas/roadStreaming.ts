@@ -7,6 +7,53 @@ import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
+type RoadPolyline = Readonly<{ id: string; points: readonly RoadPoint[] }>;
+
+/** Find road centreline crossings that are not already represented by a map node.
+ * This catches local/arterial junctions as well as intersections between primary
+ * roads, so their markings and kerbs receive the same clearance treatment. */
+function collectUnmappedRoadIntersections(): RoadPoint[] {
+  const roads: RoadPolyline[] = [
+    ...GREATER_ACCRA_ROAD_PATHS
+      .filter((path) => path.playableInFirstRelease)
+      .map((path) => ({ id: path.roadSegmentId, points: path.points })),
+    ...GREATER_ACCRA_LOCAL_STREETS
+      .map((street) => ({ id: street.name, points: street.points }))
+  ];
+  const intersections: RoadPoint[] = [];
+  for (let left = 0; left < roads.length; left++) {
+    for (let right = left + 1; right < roads.length; right++) {
+      const aRoad = roads[left], bRoad = roads[right];
+      if (aRoad.id === bRoad.id) continue;
+      for (let ai = 0; ai < aRoad.points.length - 1; ai++) {
+        const a = aRoad.points[ai], b = aRoad.points[ai + 1];
+        const dx1 = b.x - a.x, dz1 = b.z - a.z;
+        for (let bi = 0; bi < bRoad.points.length - 1; bi++) {
+          const c = bRoad.points[bi], d = bRoad.points[bi + 1];
+          const dx2 = d.x - c.x, dz2 = d.z - c.z;
+          const denominator = dx1 * dz2 - dz1 * dx2;
+          if (Math.abs(denominator) < 1e-8) continue;
+          const qx = c.x - a.x, qz = c.z - a.z;
+          const t = (qx * dz2 - qz * dx2) / denominator;
+          const u = (qx * dz1 - qz * dx1) / denominator;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const point = { x: a.x + t * dx1, z: a.z + t * dz1 };
+          if (GREATER_ACCRA_MAP_NODES.some((node) =>
+            Math.hypot(node.x - point.x, node.z - point.z) < 34
+          )) continue;
+          if (intersections.some((existing) =>
+            Math.hypot(existing.x - point.x, existing.z - point.z) < 2
+          )) continue;
+          intersections.push(point);
+        }
+      }
+    }
+  }
+  return intersections;
+}
+
+const UNMAPPED_ROAD_INTERSECTIONS = collectUnmappedRoadIntersections();
+
 function isSegmentNearMajorJunction(a: RoadPoint, b: RoadPoint, clearanceM = 34): boolean {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -18,6 +65,13 @@ function isSegmentNearMajorJunction(a: RoadPoint, b: RoadPoint, clearanceM = 34)
     const closestX = a.x + projection * dx;
     const closestZ = a.z + projection * dz;
     return Math.hypot(node.x - closestX, node.z - closestZ) < clearanceM;
+  }) || UNMAPPED_ROAD_INTERSECTIONS.some((point) => {
+    const projection = lengthSquared > 0
+      ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / lengthSquared))
+      : 0;
+    const closestX = a.x + projection * dx;
+    const closestZ = a.z + projection * dz;
+    return Math.hypot(point.x - closestX, point.z - closestZ) < clearanceM;
   });
 }
 
