@@ -3,6 +3,7 @@ import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_R
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import { buildPedestrianCrossing, isPedestrianCrossingGeometryValid } from "./pedestrianCrossings";
 
 export type WorldBlocker = { x: number; z: number; hx: number; hz: number; yaw: number };
 export type DistrictVisualDescriptor = {
@@ -660,17 +661,22 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     box(strip.name + " electrical cabinet", strip.x + 45, 0.72, strip.z - 17, 1.1, 1.44, 0.8, mats.industrial);
   }
 
-  // Marked pedestrian crossings at the principal urban junction approaches.
+  // Crossings follow each selected road approach instead of assuming an X/Z axis.
+  // The approach kerb is deliberately omitted so it cannot block the zebra crossing.
   for (const crossing of [
-    { name: "Osu Oxford Street", x: 1450, z: -1350 },
-    { name: "Circle", x: -450, z: 450 },
-    { name: "Tetteh Quarshie", x: 3650, z: 1750 },
-    { name: "Spintex", x: 5600, z: -1150 }
+    { name: "Osu Oxford Street", nodeId: "osu-junction", roadSegmentId: "la-beach-road", setbackM: 18 },
+    { name: "Circle", nodeId: "circle-junction", roadSegmentId: "n1-central-approach", setbackM: 18 },
+    { name: "Tetteh Quarshie", nodeId: "tetteh-quarshie-interchange", roadSegmentId: "n4-madina-approach", setbackM: 20 },
+    { name: "Spintex", nodeId: "spintex-junction", roadSegmentId: "spintex-road", setbackM: 18 }
   ]) {
-    for (let stripe = 0; stripe < 7; stripe++) {
-      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z - 18, 1.05, 0.035, 6.5, mats.white);
+    const stripes = buildPedestrianCrossing(crossing);
+    if (!isPedestrianCrossingGeometryValid(stripes)) {
+      throw new Error("Invalid pedestrian crossing geometry at " + crossing.name);
     }
-    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
+    for (const stripe of stripes) {
+      box(crossing.name + " zebra crossing stripe", stripe.x, 0.155, stripe.z,
+        stripe.width, 0.035, stripe.depth, mats.white, stripe.yaw);
+    }
   }
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
