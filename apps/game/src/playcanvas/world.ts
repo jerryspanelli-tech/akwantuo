@@ -89,7 +89,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   let captureDistrictVisuals = false;
   const mats = {
     earth: material(0.43, 0.37, 0.27), grass: material(0.19, 0.30, 0.19),
-    road: material(0.105, 0.12, 0.125), roadFuture: material(0.19, 0.20, 0.19),
+    road: material(0.14, 0.15, 0.16), roadFuture: material(0.19, 0.20, 0.19),
     yellow: material(0.92, 0.70, 0.22), white: material(0.82, 0.82, 0.75),
     kerb: material(0.62, 0.60, 0.53), median: material(0.43, 0.44, 0.40),
     sand: material(0.76, 0.66, 0.48), sea: material(0.035, 0.20, 0.29),
