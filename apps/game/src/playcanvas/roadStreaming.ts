@@ -86,7 +86,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   if (!isGreaterAccraLocalStreetNetworkValid()) {
     throw new Error("Cannot stream an invalid Greater Accra local-street network.");
   }
-  const asphalt = makeMaterial(0.11, 0.125, 0.13);
+  const asphalt = makeMaterial(0.14, 0.15, 0.16);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
@@ -94,7 +94,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const sand = makeMaterial(0.76, 0.66, 0.48);
   const setRoadWetness = (wetness: number) => {
     const amount = Math.max(0, Math.min(1, Number.isFinite(wetness) ? wetness : 0));
-    asphalt.diffuse = new Color(0.11 * (1 - amount * 0.14), 0.125 * (1 - amount * 0.14), 0.13 * (1 - amount * 0.14));
+    asphalt.diffuse = new Color(0.14 * (1 - amount * 0.14), 0.15 * (1 - amount * 0.14), 0.16 * (1 - amount * 0.14));
     asphalt.specular = new Color(0.035 + amount * 0.19, 0.035 + amount * 0.19, 0.035 + amount * 0.19);
     asphalt.gloss = 8 + amount * 48;
     asphalt.update();
