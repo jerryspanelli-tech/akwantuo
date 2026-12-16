@@ -166,11 +166,12 @@ async function boot() {
         if (!Array.isArray(container.renders) || container.renders.length === 0) {
           throw new Error("GLB container has no render assets.");
         }
-        model = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
-        model.name = name;
-        model.enabled = true;
-        app.root.addChild(model);
-        model.syncHierarchy();
+        const instance = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+        model = instance;
+        instance.name = name;
+        instance.enabled = true;
+        app.root.addChild(instance);
+        instance.syncHierarchy();
 
         const meshes: any[] = [];
         const collectMeshes = (node: any) => {
@@ -181,7 +182,7 @@ async function boot() {
           }
           for (const child of node.children ?? []) collectMeshes(child);
         };
-        collectMeshes(model);
+        collectMeshes(instance);
         if (!meshes.length) throw new Error("GLB produced no visible render meshes.");
 
         let minX = Infinity, maxX = -Infinity;
@@ -203,12 +204,12 @@ async function boot() {
         const fit = targetHeight / height;
         const centerX = (minX + maxX) * 0.5;
         const centerZ = (minZ + maxZ) * 0.5;
-        model.setLocalScale(fit, fit, fit);
-        model.setPosition(x - centerX * fit, -minY * fit + 0.04, z - centerZ * fit);
-        model.syncHierarchy();
+        instance.setLocalScale(fit, fit, fit);
+        instance.setPosition(x - centerX * fit, -minY * fit + 0.04, z - centerZ * fit);
+        instance.syncHierarchy();
         document.documentElement.dataset[datasetKey] = "visible";
         console.info(`[AKWANTUO] ${name} attached`, {
-          meshCount: meshes.length, fittedHeight: targetHeight, position: model.getPosition().toString()
+          meshCount: meshes.length, fittedHeight: targetHeight, position: instance.getPosition().toString()
         });
       } catch (modelError) {
         model?.destroy();
