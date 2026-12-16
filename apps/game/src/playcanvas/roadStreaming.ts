@@ -7,10 +7,18 @@ import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-function isNearMajorJunction(point: RoadPoint, clearanceM = 34): boolean {
-  return GREATER_ACCRA_MAP_NODES.some((node) =>
-    Math.hypot(point.x - node.x, point.z - node.z) < clearanceM
-  );
+function isSegmentNearMajorJunction(a: RoadPoint, b: RoadPoint, clearanceM = 34): boolean {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const lengthSquared = dx * dx + dz * dz;
+  return GREATER_ACCRA_MAP_NODES.some((node) => {
+    const projection = lengthSquared > 0
+      ? Math.max(0, Math.min(1, ((node.x - a.x) * dx + (node.z - a.z) * dz) / lengthSquared))
+      : 0;
+    const closestX = a.x + projection * dx;
+    const closestZ = a.z + projection * dz;
+    return Math.hypot(node.x - closestX, node.z - closestZ) < clearanceM;
+  });
 }
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
@@ -246,7 +254,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               addBox(roadSegmentId + " road surface", x, 0.04, z, width, 0.16, length + 1, asphalt, yaw);
-              if (!isNearMajorJunction({ x, z }, 34)) {
+              if (!isSegmentNearMajorJunction(a, b, 34)) {
                 for (let mark = 12; mark < length - 4; mark += 34) {
                   const t = mark / length;
                   addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, 0.14, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
@@ -257,7 +265,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 }
               }
             }
-            if (!motorway && width <= 14 && !isNearMajorJunction({ x, z }, 34)) {
+            if (!motorway && width <= 14 && !isSegmentNearMajorJunction(a, b, 34)) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
                 addBox("Roadside kerb", x + nx * offset, 0.13, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
@@ -302,7 +310,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
           const yaw = Math.atan2(dx, dz) * 180 / Math.PI;
           addBox(name + " asphalt", x, 0.035, z, width, 0.14, length + 1, asphalt, yaw);
-          const junctionApproach = isNearMajorJunction({ x, z }, 34);
+          const junctionApproach = isSegmentNearMajorJunction(a, b, 34);
           if (!junctionApproach) {
             addBox(name + " centre marking", x, 0.12, z, 0.16, 0.025, length * 0.88, yellow, yaw);
           }
