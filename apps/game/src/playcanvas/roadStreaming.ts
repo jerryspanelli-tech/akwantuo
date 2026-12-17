@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
 import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampCenterOffset, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
@@ -384,9 +384,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const headingRadians = bridge.headingDegrees * Math.PI / 180;
           const directionX = Math.sin(headingRadians);
           const directionZ = Math.cos(headingRadians);
+          const rampCenterOffset = getOverpassRampCenterOffset(bridge.deckLengthM, ramp.runM);
           for (const end of [-1, 1]) {
-            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.runM / 2);
-            const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
+            const rampCenterX = bridge.center.x + directionX * end * rampCenterOffset;
+            const rampCenterZ = bridge.center.z + directionZ * end * rampCenterOffset;
             const rampRotation = getOverpassRampRotation(bridge.headingDegrees, ramp.pitchDegrees, end as -1 | 1);
             await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
               bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
