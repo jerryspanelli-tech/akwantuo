@@ -79,3 +79,12 @@ test("ambient traffic stops if the same-lane gap is critically short", () => {
   );
   assert.equal(factor, 0);
 });
+
+test("opposing traffic directions occupy opposite sides of the same road", async () => {
+  const { getAmbientTrafficLanePosition } = await import("../src/vehicles/ambientTrafficRoutes.ts");
+  const forward = getAmbientTrafficLanePosition({ x: 0, z: 0 }, { x: 0, z: 1 }, -2.2);
+  const reverse = getAmbientTrafficLanePosition({ x: 0, z: 0 }, { x: 0, z: -1 }, -2.2);
+  assert.ok(forward.x * reverse.x + forward.z * reverse.z < 0);
+  assert.ok(Math.abs(Math.hypot(forward.x, forward.z) - 2.2) < 1e-6);
+  assert.ok(Math.abs(Math.hypot(reverse.x, reverse.z) - 2.2) < 1e-6);
+});
