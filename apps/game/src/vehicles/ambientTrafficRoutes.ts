@@ -191,3 +191,20 @@ export function getAmbientTrafficSpeedFactor(
   }
   return speedFactor;
 }
+
+/** Offset a vehicle from a route centreline using its travel-direction normal. */
+export function getAmbientTrafficLanePosition(
+  centrelinePosition: WorldRoadPoint,
+  heading: WorldRoadPoint,
+  laneOffsetM: number
+): WorldRoadPoint {
+  const headingLength = Math.hypot(heading.x, heading.z);
+  if (![centrelinePosition.x, centrelinePosition.z, heading.x, heading.z, laneOffsetM].every(Number.isFinite) ||
+      headingLength <= 1e-6) {
+    throw new Error("Invalid ambient traffic lane position input.");
+  }
+  return {
+    x: centrelinePosition.x + heading.z / headingLength * laneOffsetM,
+    z: centrelinePosition.z - heading.x / headingLength * laneOffsetM
+  };
+}
