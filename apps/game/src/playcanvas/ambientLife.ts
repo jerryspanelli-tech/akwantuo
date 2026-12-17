@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
-import { advanceAmbientTrafficRoute, getAmbientTrafficRoutes, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
+import { advanceAmbientTrafficRoute, getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -23,6 +23,7 @@ type TrafficUnit = {
   segment: number;
   progress: number;
   speed: number;
+  lengthM: number;
   lane: number;
   direction: 1 | -1;
 };
@@ -113,10 +114,10 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   const smoothSpawnRoad = sampleAmbientTrafficRoute(spawnRoad);
   const smoothBeachRoad = sampleAmbientTrafficRoute(beachRoad);
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: smoothSpawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2, direction: 1 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3, direction: 1 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: smoothBeachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2, direction: 1 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: [...smoothBeachRoad].reverse(), segment: 1, progress: 0.32, speed: 6.1, lane: 2.2, direction: 1 },
+    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: smoothSpawnRoad, segment: 0, progress: 0.55, speed: 7.2, lengthM: 4.1, lane: -2.2, direction: 1 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lengthM: 5.2, lane: 2.3, direction: 1 },
+    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: smoothBeachRoad, segment: 0, progress: 0.12, speed: 8.5, lengthM: 4.2, lane: -2.2, direction: 1 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: [...smoothBeachRoad].reverse(), segment: 1, progress: 0.32, speed: 6.1, lengthM: 4.8, lane: 2.2, direction: 1 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -240,8 +241,40 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
-    for (const unit of traffic) {
-      const cursor = advanceAmbientTrafficRoute(unit.route, unit, unit.speed * step);
+    const trafficPositions = traffic.map((unit) => {
+      const a = unit.route[unit.segment];
+      const b = unit.route[unit.segment + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const length = Math.max(1e-6, Math.hypot(dx, dz));
+      const headingX = dx * unit.direction / length;
+      const headingZ = dz * unit.direction / length;
+      return {
+        unit,
+        x: a.x + dx * unit.progress + headingZ * unit.lane,
+        z: a.z + dz * unit.progress - headingX * unit.lane,
+        headingX,
+        headingZ
+      };
+    });
+    for (const state of trafficPositions) {
+      const unit = state.unit;
+      const nearbyVehicles = trafficPositions
+        .filter((other) => other.unit !== unit)
+        .map((other) => ({
+          x: other.x,
+          z: other.z,
+          headingX: other.headingX,
+          headingZ: other.headingZ,
+          lengthM: other.unit.lengthM
+        }));
+      const speedFactor = getAmbientTrafficSpeedFactor(
+        { x: state.x, z: state.z },
+        { x: state.headingX, z: state.headingZ },
+        unit.lengthM,
+        nearbyVehicles
+      );
+      const cursor = advanceAmbientTrafficRoute(unit.route, unit, unit.speed * speedFactor * step);
       unit.segment = cursor.segment;
       unit.progress = cursor.progress;
       unit.direction = cursor.direction;
