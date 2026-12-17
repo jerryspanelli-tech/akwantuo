@@ -9,6 +9,7 @@ import {
   getRoadMarkingPlan,
   OSU_PLAYER_SPAWN,
   OSU_TAXI_SPAWN,
+  getOverpassRampCenterOffset,
   getOverpassRampPlan
 } from "../src/world/approvedMapRoads.ts";
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
@@ -136,6 +137,15 @@ test("Osu taxi spawns on the approved road centreline and the player starts near
   assert.ok(Math.hypot(OSU_PLAYER_SPAWN.x-OSU_TAXI_SPAWN.x,OSU_PLAYER_SPAWN.z-OSU_TAXI_SPAWN.z) <= 30);
 });
 
+
+test("overpass ramp center offset uses the same horizontal run on both axes", () => {
+  const offset = getOverpassRampCenterOffset(110, 45);
+  assert.equal(offset, 77.5);
+  const heading = 30 * Math.PI / 180;
+  const x = Math.sin(heading) * offset;
+  const z = Math.cos(heading) * offset;
+  assert.ok(Math.abs(Math.hypot(x, z) - offset) < 1e-9);
+});
 
 test("overpass ramps rise gradually from the terrain to the deck", () => {
   const ramp = getOverpassRampPlan(5.5);
