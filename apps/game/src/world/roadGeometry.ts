@@ -75,7 +75,7 @@ export function buildRoadRibbonGeometry(
 
   for (let index = 0; index < sampledPoints.length - 1; index++) {
     const left = index * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
-    indices.push(left, right, nextLeft, right, nextRight, nextLeft);
+    indices.push(left, nextLeft, right, right, nextLeft, nextRight);
   }
   return { sampledPoints, positions, indices };
 }
