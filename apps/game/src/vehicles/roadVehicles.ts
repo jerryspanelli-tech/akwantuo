@@ -5,6 +5,8 @@ export type RoadVehicleKind =
   | "city_bus"
   | "intercity_coach"
   | "motorcycle"
+  | "cargo_tricycle"
+  | "fire_engine"
   | "delivery_van"
   | "rigid_truck"
   | "articulated_truck"
@@ -22,6 +24,8 @@ export type RoadVehicleProfile = Readonly<{
   firstRelease: boolean;
   designRequirements: readonly string[];
   status: "planned";
+  /** ID in vehicleModelAssets.ts when a generated GLB source exists. */
+  modelAssetId?: string;
   designNote: string;
 }>;
 
@@ -58,7 +62,7 @@ export const GREATER_ACCRA_ROAD_VEHICLES: readonly RoadVehicleProfile[] = [
     designNote: "Shared minibus with sliding passenger access, mate/conductor position and route destination display."
   },
   {
-    id: "city-public-bus", name: "City public bus", kind: "city_bus",
+    id: "city-public-bus", name: "City public bus", kind: "city_bus", modelAssetId: "ghana-city-bus-01",
     passengerCapacity: 40, hasDriver: true, hasConductor: false, trafficRole: "public_transport",
     firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
     designNote: "High-capacity urban bus with standing and seated passenger zones; capacity is a gameplay target."
@@ -70,22 +74,36 @@ export const GREATER_ACCRA_ROAD_VEHICLES: readonly RoadVehicleProfile[] = [
     designNote: "Long-distance coach for later intercity expansion; capacity is a gameplay target."
   },
   {
-    id: "motorcycle", name: "Motorcycle", kind: "motorcycle",
+    id: "motorcycle", name: "Motorcycle", kind: "motorcycle", modelAssetId: "ghana-commuter-motorcycle-01",
     passengerCapacity: 1, hasDriver: true, hasConductor: false, trafficRole: "private",
     firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
     designNote: "Two-wheel vehicle with lean-aware handling and a distinct rider mounting animation; passenger variants require separate review."
   },
   {
-    id: "delivery-van", name: "Delivery van", kind: "delivery_van",
+    id: "delivery-van", name: "Delivery van", kind: "delivery_van", modelAssetId: "ghana-delivery-van-01",
     passengerCapacity: 2, hasDriver: true, hasConductor: false, trafficRole: "commercial",
     firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
     designNote: "Commercial light van for courier, shop supply and small-business jobs."
   },
   {
-    id: "rigid-truck", name: "Rigid goods truck", kind: "rigid_truck",
+    id: "rigid-truck", name: "Rigid goods truck", kind: "rigid_truck", modelAssetId: "ghana-dump-truck-01",
     passengerCapacity: 2, hasDriver: true, hasConductor: false, trafficRole: "commercial",
     firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
     designNote: "Medium and heavy rigid goods vehicle for deliveries, construction and industrial traffic."
+  },
+  {
+    id: "ghana-cargo-tricycle", name: "Cargo motor tricycle", kind: "cargo_tricycle",
+    passengerCapacity: 1, hasDriver: true, hasConductor: false, trafficRole: "commercial",
+    firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
+    modelAssetId: "ghana-cargo-tricycle-01",
+    designNote: "Three-wheel cargo carrier for market, shop and neighbourhood deliveries; distinct from two-wheel motorcycles."
+  },
+  {
+    id: "fire-rescue-engine", name: "Fire and rescue engine", kind: "fire_engine",
+    passengerCapacity: 3, hasDriver: true, hasConductor: false, trafficRole: "emergency",
+    firstRelease: true, designRequirements: COMMON_VEHICLE_REQUIREMENTS, status: "planned",
+    modelAssetId: "ghana-fire-engine-01",
+    designNote: "Emergency fire appliance for fire-station response and rescue gameplay; siren and water equipment behaviour require separate implementation."
   },
   {
     id: "articulated-truck", name: "Articulated heavy truck", kind: "articulated_truck",
