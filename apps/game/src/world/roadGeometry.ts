@@ -122,11 +122,16 @@ export function findRoadJunctions(paths: readonly RoadJunctionPath[]): RoadJunct
   for (let first = 0; first < paths.length; first++) {
     for (let second = first + 1; second < paths.length; second++) {
       const roadA = paths[first], roadB = paths[second];
-      for (let aIndex = 0; aIndex < roadA.points.length - 1; aIndex++) {
-        const a = roadA.points[aIndex], b = roadA.points[aIndex + 1];
+      // Junctions must be detected against the exact smoothed centreline used
+      // by buildRoadRibbonGeometry; authored control segments can miss curve
+      // crossings or report intersections that disappear after smoothing.
+      const sampledA = sampleRoadCenterline(roadA.points, 4);
+      const sampledB = sampleRoadCenterline(roadB.points, 4);
+      for (let aIndex = 0; aIndex < sampledA.length - 1; aIndex++) {
+        const a = sampledA[aIndex], b = sampledA[aIndex + 1];
         const r = { x: b.x - a.x, z: b.z - a.z };
-        for (let bIndex = 0; bIndex < roadB.points.length - 1; bIndex++) {
-          const c = roadB.points[bIndex], d = roadB.points[bIndex + 1];
+        for (let bIndex = 0; bIndex < sampledB.length - 1; bIndex++) {
+          const c = sampledB[bIndex], d = sampledB[bIndex + 1];
           const s = { x: d.x - c.x, z: d.z - c.z };
           const denominator = cross2(r, s);
           if (Math.abs(denominator) < 1e-6) continue;
