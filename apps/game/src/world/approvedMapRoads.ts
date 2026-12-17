@@ -196,3 +196,50 @@ export const APPROVED_MAP_OVERPASSES: readonly ApprovedMapOverpass[] = [
   defineOverpass("approved-overpass-3", "Tema approach junction overpass",
     { x: 545, y: 372 }, { x: 566, y: 340 }, 90, 16, 5.5)
 ];
+
+
+/**
+ * Returns the vehicle-root Y for a vehicle travelling along an authored
+ * overpass. Perpendicular traffic is deliberately excluded so underpass
+ * vehicles remain on the ground road. The returned height follows the actual
+ * ramp's upper face and the deck's upper face, with the same 0.13m wheel/base
+ * clearance as the ground-level vehicle spawn.
+ */
+export function getOverpassDrivingHeight(
+  point: WorldRoadPoint,
+  vehicleHeadingDegrees: number,
+  overpass: ApprovedMapOverpass,
+  rampRunM = 45,
+  lowerRampCenterY = -0.58
+): number | null {
+  if (![point.x, point.z, vehicleHeadingDegrees, rampRunM, lowerRampCenterY].every(Number.isFinite) ||
+      rampRunM <= 0) {
+    throw new Error("Invalid overpass driving-height query.");
+  }
+
+  const heading = overpass.headingDegrees * Math.PI / 180;
+  const vehicleHeading = vehicleHeadingDegrees * Math.PI / 180;
+  const headingAlignment = Math.abs(Math.sin(heading) * Math.sin(vehicleHeading) +
+    Math.cos(heading) * Math.cos(vehicleHeading));
+  if (headingAlignment < Math.cos(35 * Math.PI / 180)) return null;
+
+  const dx = point.x - overpass.center.x;
+  const dz = point.z - overpass.center.z;
+  const along = dx * Math.sin(heading) + dz * Math.cos(heading);
+  const across = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
+  if (across > overpass.deckWidthM / 2 + 1.5) return null;
+
+  const deckHalfLength = overpass.deckLengthM / 2;
+  const distanceAlong = Math.abs(along);
+  const wheelBaseClearance = 0.13;
+  if (distanceAlong <= deckHalfLength) {
+    return overpass.deckHeightM + 0.45 + wheelBaseClearance;
+  }
+  if (distanceAlong > deckHalfLength + rampRunM) return null;
+
+  const rampProgress = (deckHalfLength + rampRunM - distanceAlong) / rampRunM;
+  const rampSurfaceAtToe = lowerRampCenterY + 0.45;
+  const rampSurfaceAtDeck = overpass.deckHeightM + 0.45;
+  return rampSurfaceAtToe + (rampSurfaceAtDeck - rampSurfaceAtToe) * rampProgress +
+    wheelBaseClearance;
+}
