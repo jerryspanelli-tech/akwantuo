@@ -68,8 +68,8 @@ test("detects a perpendicular four-way junction and builds one connected plus-sh
   assert.ok(patch.indices.every(index => index >= 0 && index < patch.positions.length / 3));
   const xs = patch.positions.filter((_, index) => index % 3 === 0);
   const zs = patch.positions.filter((_, index) => index % 3 === 2);
-  assert.ok(Math.max(...xs) > 10 && Math.min(...xs) < -10);
-  assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
+  assert.ok(Math.max(...xs) > 6 && Math.min(...xs) < -6);
+  assert.ok(Math.max(...zs) > 10 && Math.min(...zs) < -10);
 });
 
 
