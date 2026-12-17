@@ -19,7 +19,7 @@ type Walker = {
 export type AmbientLifeUpgrade = ((container: any) => void) & { setNight(night: number): void };
 type TrafficUnit = {
   root: Entity;
-  route: Point[];
+  route: readonly Point[];
   segment: number;
   progress: number;
   speed: number;
