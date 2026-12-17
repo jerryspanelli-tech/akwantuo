@@ -10,7 +10,8 @@ import {
   OSU_PLAYER_SPAWN,
   OSU_TAXI_SPAWN,
   getOverpassRampCenterOffset,
-  getOverpassRampPlan
+  getOverpassRampPlan,
+  getOverpassDrivingHeight
 } from "../src/world/approvedMapRoads.ts";
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS, ROAD_GROUND_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
 
@@ -174,4 +175,39 @@ test("approved map roads contain no exact duplicate centreline segments", () => 
       seen.set(key, road.id);
     }
   }
+});
+
+
+test("overpass driving height climbs the authored ramp and reaches the elevated deck", () => {
+  const bridge = APPROVED_MAP_OVERPASSES[0];
+  const heading = bridge.headingDegrees * Math.PI / 180;
+  const pointAt = (along: number, across = 0) => ({
+    x: bridge.center.x + Math.sin(heading) * along + Math.cos(heading) * across,
+    z: bridge.center.z + Math.cos(heading) * along - Math.sin(heading) * across
+  });
+  const outer = getOverpassDrivingHeight(pointAt(-95), bridge.headingDegrees, bridge);
+  const middle = getOverpassDrivingHeight(pointAt(-72.5), bridge.headingDegrees, bridge);
+  const deck = getOverpassDrivingHeight(pointAt(0), bridge.headingDegrees, bridge);
+  const oppositeRamp = getOverpassDrivingHeight(pointAt(72.5), bridge.headingDegrees, bridge);
+  assert.ok(outer !== null && Math.abs(outer) < 1e-8, "ramp toe must meet ground-level vehicle height");
+  assert.ok(middle !== null && middle > 2 && middle < 4, "ramp midpoint must rise smoothly");
+  assert.equal(deck, bridge.deckHeightM + 0.58);
+  assert.ok(oppositeRamp !== null && Math.abs(oppositeRamp - middle) < 1e-8);
+});
+
+test("overpass height query leaves perpendicular underpass traffic at ground level", () => {
+  const bridge = APPROVED_MAP_OVERPASSES[0];
+  const perpendicularHeading = bridge.headingDegrees + 90;
+  const onDeck = { x: bridge.center.x, z: bridge.center.z };
+  assert.equal(getOverpassDrivingHeight(onDeck, perpendicularHeading, bridge), null);
+});
+
+test("overpass height query does not snap a vehicle outside the ramp or deck corridor", () => {
+  const bridge = APPROVED_MAP_OVERPASSES[0];
+  const heading = bridge.headingDegrees * Math.PI / 180;
+  const farAway = {
+    x: bridge.center.x + Math.sin(heading) * 140,
+    z: bridge.center.z + Math.cos(heading) * 140
+  };
+  assert.equal(getOverpassDrivingHeight(farAway, bridge.headingDegrees, bridge), null);
 });
