@@ -120,6 +120,30 @@ try {
     // scenarios. Keeping both GPU contexts alive can starve SwiftShader in CI.
     await page.close();
 
+    // Capture actual road corridors from deterministic map-space camera anchors.
+    // These are visual-review artifacts, not just default-spawn boot screenshots.
+    if (target.name === "desktop") {
+      for (const location of ["coastal", "eastlegon", "dansoman", "tema", "airport"]) {
+        const roadPage = await context.newPage();
+        await roadPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location, {
+          waitUntil: "domcontentloaded", timeout: 30000
+        });
+        await roadPage.waitForFunction(() =>
+          document.documentElement.dataset.akwantuoPlayCanvasReady === "true" &&
+          document.documentElement.dataset.akwantuoRoadAudit === location,
+        location, { timeout: 60000 });
+        await roadPage.waitForFunction(() =>
+          document.querySelector("#loading")?.classList.contains("done") === true,
+        undefined, { timeout: 30000 });
+        await roadPage.waitForTimeout(1200);
+        await roadPage.screenshot({
+          path: "artifacts/akwantuo-road-audit-" + location + ".png",
+          fullPage: false, timeout: 60000
+        });
+        await roadPage.close();
+      }
+    }
+
     // Capture deterministic midday and midnight states so visual coverage does
     // not depend on the real Accra time when CI happens to run.
     // Full day/night scene boots are expensive under CI SwiftShader. Run them once
