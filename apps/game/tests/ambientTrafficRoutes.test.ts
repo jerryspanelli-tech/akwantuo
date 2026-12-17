@@ -56,7 +56,7 @@ test("ambient traffic reverses at route endpoints instead of cutting directly ba
 test("ambient traffic slows for a same-lane vehicle ahead", () => {
   const factor = getAmbientTrafficSpeedFactor(
     { x: 0, z: 0 }, { x: 0, z: 1 }, 4.2,
-    [{ x: 0.4, z: 12 }, { x: 0.2, z: -8, headingX: 0, headingZ: 1, lengthM: 4.2 }]
+    [{ x: 0.4, z: 12, headingX: 0, headingZ: 1, lengthM: 4.2 }, { x: 0.2, z: -8, headingX: 0, headingZ: 1, lengthM: 4.2 }]
   );
   assert.ok(factor > 0 && factor < 1);
 });
