@@ -112,9 +112,16 @@ test("both overpass approach ramps rise toward the elevated deck", () => {
   assert.equal(near.yawDegrees, heading);
   assert.equal(far.yawDegrees, heading + 180);
   assert.equal(near.pitchDegrees, -pitch);
-  assert.equal(far.pitchDegrees, pitch);
-  // In PlayCanvas, a negative X pitch raises local +Z; reversing yaw and
-  // pitch makes local -Z rise on the far approach, toward the same deck.
-  assert.ok(near.pitchDegrees < 0);
-  assert.ok(far.pitchDegrees > 0);
+  assert.equal(far.pitchDegrees, -pitch);
+  // After yaw, each ramp's local +Z points inward toward the deck.
+  // A negative X pitch raises local +Z in PlayCanvas on both approaches.
+  const risesTowardDeck = (rotation: { yawDegrees: number; pitchDegrees: number }, inwardHeading: number) => {
+    const yaw = rotation.yawDegrees * Math.PI / 180;
+    const pitchRadians = rotation.pitchDegrees * Math.PI / 180;
+    const localPositiveZ = { x: Math.sin(yaw) * Math.cos(pitchRadians), y: -Math.sin(pitchRadians), z: Math.cos(yaw) * Math.cos(pitchRadians) };
+    const inward = { x: Math.sin(inwardHeading * Math.PI / 180), z: Math.cos(inwardHeading * Math.PI / 180) };
+    return localPositiveZ.x * inward.x + localPositiveZ.z * inward.z > 0 && localPositiveZ.y > 0;
+  };
+  assert.equal(risesTowardDeck(near, heading), true);
+  assert.equal(risesTowardDeck(far, heading + 180), true);
 });
