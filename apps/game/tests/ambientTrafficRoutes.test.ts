@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { APPROVED_MAP_ROAD_PATHS, OSU_TAXI_SPAWN } from "../src/world/approvedMapRoads.ts";
-import { getAmbientTrafficRoutes } from "../src/vehicles/ambientTrafficRoutes.ts";
+import { getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor } from "../src/vehicles/ambientTrafficRoutes.ts";
 
 test("ambient traffic uses the approved coastal arterial through the Osu taxi spawn", () => {
   const coastal = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal");
@@ -51,4 +51,31 @@ test("ambient traffic reverses at route endpoints instead of cutting directly ba
   assert.deepEqual(returning, { segment: 1, progress: 0.5, direction: -1 });
   const atStart = advanceAmbientTrafficRoute(route, { segment: 0, progress: 0.1, direction: -1 }, 2);
   assert.deepEqual(atStart, { segment: 0, progress: 0.1, direction: 1 });
+});
+
+test("ambient traffic slows for a same-lane vehicle ahead", () => {
+  const factor = getAmbientTrafficSpeedFactor(
+    { x: 0, z: 0 }, { x: 0, z: 1 }, 4.2,
+    [{ x: 0.4, z: 12 }, { x: 0.2, z: -8, headingX: 0, headingZ: 1, lengthM: 4.2 }]
+  );
+  assert.ok(factor > 0 && factor < 1);
+});
+
+test("ambient traffic ignores opposing-lane and opposing-direction vehicles", () => {
+  const factor = getAmbientTrafficSpeedFactor(
+    { x: 0, z: 0 }, { x: 0, z: 1 }, 4.2,
+    [
+      { x: 4.5, z: 8, headingX: 0, headingZ: 1, lengthM: 4.2 },
+      { x: 0, z: 8, headingX: 0, headingZ: -1, lengthM: 4.2 }
+    ]
+  );
+  assert.equal(factor, 1);
+});
+
+test("ambient traffic stops if the same-lane gap is critically short", () => {
+  const factor = getAmbientTrafficSpeedFactor(
+    { x: 0, z: 0 }, { x: 0, z: 1 }, 4.2,
+    [{ x: 0, z: 4, headingX: 0, headingZ: 1, lengthM: 4.2 }]
+  );
+  assert.equal(factor, 0);
 });
