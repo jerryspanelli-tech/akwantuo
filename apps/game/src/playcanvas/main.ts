@@ -16,6 +16,7 @@ import { createRoadStreaming } from "./roadStreaming";
 import { isWorldBlockerActive } from "../world/worldBlocker";
 import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
+import { findLastSafePathPosition } from "../vehicles/vehicleCollision";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -799,9 +800,17 @@ async function boot() {
       const steeringGrip = 0.3 + Math.min(Math.abs(vehicleSpeed) / 8, 1) * 0.7;
       // Proportional analog steering: small thumb movements make gentle turns.
       vehicleYaw += steer * steeringGrip * (vehicleSpeed >= 0 ? 1 : -1) * step * 1.75;
-      const nextX = vehicle.getPosition().x + Math.sin(vehicleYaw) * vehicleSpeed * step;
-      const nextZ = vehicle.getPosition().z + Math.cos(vehicleYaw) * vehicleSpeed * step;
-      if (!overlaps(nextX, nextZ) && nextX > -8000 && nextX < 13000 && nextZ > -4050 && nextZ < 8500) vehicle.setPosition(nextX, 0, nextZ);
+      const vehiclePositionBeforeMove = vehicle.getPosition();
+      const nextX = vehiclePositionBeforeMove.x + Math.sin(vehicleYaw) * vehicleSpeed * step;
+      const nextZ = vehiclePositionBeforeMove.z + Math.cos(vehicleYaw) * vehicleSpeed * step;
+      const safeVehiclePosition = findLastSafePathPosition(
+        { x: vehiclePositionBeforeMove.x, z: vehiclePositionBeforeMove.z },
+        { x: nextX, z: nextZ },
+        0.35,
+        (point) => overlaps(point.x, point.z) ||
+          point.x <= -8000 || point.x >= 13000 || point.z <= -4050 || point.z >= 8500
+      );
+      if (safeVehiclePosition) vehicle.setPosition(safeVehiclePosition.x, 0, safeVehiclePosition.z);
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
       const vehiclePosition = vehicle.getPosition();
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
@@ -831,8 +840,17 @@ async function boot() {
         const dz = (moveForward * Math.cos(angle) - moveStrafe * Math.sin(angle)) * speed * step;
         const p = player.getPosition();
         const nx = clamp(p.x + dx, -8000, 13000), nz = clamp(p.z + dz, -4050, 8500);
-        if (!overlaps(nx, p.z)) player.setPosition(nx, p.y, p.z);
-        if (!overlaps(player.getPosition().x, nz)) player.setPosition(player.getPosition().x, p.y, nz);
+        const safeX = findLastSafePathPosition(
+          { x: p.x, z: p.z }, { x: nx, z: p.z }, 0.3,
+          (point) => overlaps(point.x, point.z)
+        );
+        if (safeX) player.setPosition(safeX.x, p.y, safeX.z);
+        const afterX = player.getPosition();
+        const safeZ = findLastSafePathPosition(
+          { x: afterX.x, z: afterX.z }, { x: afterX.x, z: nz }, 0.3,
+          (point) => overlaps(point.x, point.z)
+        );
+        if (safeZ) player.setPosition(safeZ.x, p.y, safeZ.z);
         player.setEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
       } else {
       }
