@@ -31,6 +31,19 @@ export function getOverpassRampPlan(deckHeightM: number, groundY = -0.22, rampLe
   };
 }
 
+
+/** Returns the correct yaw and signed pitch for either side of an elevated crossing. */
+export function getOverpassRampRotation(
+  headingDegrees: number, pitchDegrees: number, end: -1 | 1
+) {
+  return {
+    yawDegrees: headingDegrees + (end > 0 ? 180 : 0),
+    // The far ramp is reversed in yaw, so its pitch must reverse too; both
+    // ramps then rise toward the deck rather than one descending away from it.
+    pitchDegrees: end > 0 ? pitchDegrees : -pitchDegrees
+  };
+}
+
 export type ApprovedMapOverpass = Readonly<{
   id: string;
   name: string;
