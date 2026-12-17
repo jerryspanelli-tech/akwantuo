@@ -1,13 +1,14 @@
-import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
+import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampCenterOffset, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-import { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
+import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 const ROAD_MARKING_Y = -0.035;
 const ROAD_KERB_Y = -0.02;
@@ -117,10 +118,32 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
+  type RoadRibbonChunk = { roadSegmentId: string; positions: number[]; indices: number[] };
+  const roadRibbonsByChunk = new Map<string, Map<string, RoadRibbonChunk>>();
+  const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     const motorway = false;
     const width = path.widthM;
-    // Split long authored spans before assigning chunk ownership. Without this,
+    // Smooth the complete authored route, then assign each ribbon quad to its
+    // midpoint chunk. Adjacent chunks retain identical shared boundary vertices.
+    const ribbon = buildRoadRibbonGeometry(path.points, width, 4);
+    for (let index = 0; index < ribbon.sampledPoints.length - 1; index++) {
+      const a = ribbon.sampledPoints[index], b = ribbon.sampledPoints[index + 1];
+      const key = chunkKey((a.x + b.x) / 2, (a.z + b.z) / 2);
+      let byRoad = roadRibbonsByChunk.get(key);
+      if (!byRoad) { byRoad = new Map(); roadRibbonsByChunk.set(key, byRoad); }
+      let batch = byRoad.get(path.id);
+      if (!batch) {
+        batch = { roadSegmentId: path.id, positions: [], indices: [] };
+        byRoad.set(path.id, batch);
+      }
+      const start = index * 6;
+      const base = batch.positions.length / 3;
+      batch.positions.push(...ribbon.positions.slice(start, start + 12));
+      batch.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+    // Keep short linear descriptors for roadside details while those details
+    // are migrated to continuous ribbons in the next pass. Without this,
     // a multi-kilometre route segment is assigned only to its midpoint chunk,
     // leaving the same road invisible in every other chunk it crosses.
     const points = subdividePolyline(path.points, 100);
@@ -132,6 +155,16 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
+  }
+
+  // Build shared junction footprints from the authored centreline network.
+  // These patches sit above the individual ribbons and remove scissor-shaped
+  // surface overlaps without moving or rewriting any approved road route.
+  const roadJunctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
+    id: path.id, widthM: path.widthM, points: path.points
+  })));
+  for (const junction of roadJunctions) {
+    addToBucket(roadJunctionsByChunk, chunkKey(junction.center.x, junction.center.z), junction);
   }
 
   for (const overpass of APPROVED_MAP_OVERPASSES) {
@@ -188,6 +221,48 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       };
 
       try {
+        // Continuous curved asphalt replaces the old box-per-segment surfaces.
+        for (const batch of roadRibbonsByChunk.get(key)?.values() ?? []) {
+          if (batch.indices.length === 0) continue;
+          const mesh = new Mesh(app.graphicsDevice);
+          mesh.setPositions(batch.positions);
+          const normals = new Array(batch.positions.length).fill(0);
+          for (let normal = 1; normal < normals.length; normal += 3) normals[normal] = 1;
+          mesh.setNormals(normals);
+          mesh.setIndices(batch.indices);
+          mesh.update();
+          const entity = new Entity(batch.roadSegmentId + " continuous road ribbon");
+          entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
+          const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          meshInstance.castShadow = false;
+          meshInstance.receiveShadow = true;
+          entity.addComponent("render", { meshInstances: [meshInstance] });
+          root.addChild(entity);
+          await yieldAfterEntity();
+        }
+
+        // One continuous plus/T-shaped asphalt patch per detected junction.
+        // It overlays the intersecting road ribbons so their edges cannot form
+        // sharp scissor points or visible seams at the centre of the crossing.
+        for (const junction of roadJunctionsByChunk.get(key) ?? []) {
+          const geometry = buildRoadJunctionGeometry(junction);
+          const mesh = new Mesh(app.graphicsDevice);
+          mesh.setPositions(geometry.positions);
+          const normals = new Array(geometry.positions.length).fill(0);
+          for (let normal = 1; normal < normals.length; normal += 3) normals[normal] = 1;
+          mesh.setNormals(normals);
+          mesh.setIndices(geometry.indices);
+          mesh.update();
+          const entity = new Entity("Connected road junction");
+          entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
+          const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          meshInstance.castShadow = false;
+          meshInstance.receiveShadow = true;
+          entity.addComponent("render", { meshInstances: [meshInstance] });
+          root.addChild(entity);
+          await yieldAfterEntity();
+        }
+
         // District building visuals share this manager's queue with roads.
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
@@ -229,25 +304,40 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 await addBox("Motorway edge marking", x + nx * side * edgeOffset, ROAD_MARKING_Y, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              await addBox(roadSegmentId + " road surface", x, ROAD_SURFACE_CENTER_Y, z, width, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
               const markingPlan = getRoadMarkingPlan(roadClass);
               if (markingPlan.centerLine) {
                 for (let mark = 12; mark < length - 4; mark += 34) {
                   const t = mark / length;
-                  await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, ROAD_MARKING_Y, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                  const point = { x: a.x + dx * t, z: a.z + dz * t };
+                  if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
+                  await addBox(roadSegmentId + " broken yellow centre marking", point.x, ROAD_MARKING_Y, point.z, 0.16, 0.025, 8, yellow, yaw);
                 }
               }
               if (markingPlan.edgeLines) {
                 for (const side of [-1, 1]) {
                   const offset = side * (width / 2 - 0.28);
-                  await addBox("Urban road edge marking", x + nx * offset, ROAD_MARKING_Y, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                  for (let along = 0; along < length; along += 20) {
+                    const sectionLength = Math.min(20, length - along);
+                    const t = (along + sectionLength / 2) / length;
+                    const point = { x: a.x + dx * t, z: a.z + dz * t };
+                    if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
+                    await addBox("Urban road edge marking", point.x + nx * offset, ROAD_MARKING_Y,
+                      point.z + nz * offset, 0.12, 0.025, sectionLength + 0.2, white, yaw);
+                  }
                 }
               }
             }
             if (!motorway && width <= 14) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
-                await addBox("Roadside kerb", x + nx * offset, ROAD_KERB_Y, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
+                for (let along = 0; along < length; along += 20) {
+                  const sectionLength = Math.min(20, length - along);
+                  const t = (along + sectionLength / 2) / length;
+                  const point = { x: a.x + dx * t, z: a.z + dz * t };
+                  if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 3))) continue;
+                  await addBox("Roadside kerb", point.x + nx * offset, ROAD_KERB_Y,
+                    point.z + nz * offset, 0.3, 0.24, sectionLength + 0.2, concrete, yaw);
+                }
               }
             }
         }
@@ -288,23 +378,26 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           // Four-lane style approach ramps connect the elevated deck to the
           // carriageway. The paired slopes use the same heading but reverse
           // orientation at the far end so both rise toward the deck.
-          const ramp = getOverpassRampPlan(deckY, ROAD_GROUND_Y, 45);
+          // The ramp is a 0.9m-thick box. Set its lower centre so its
+          // upper face meets the asphalt ribbon rather than floating above it.
+          const ramp = getOverpassRampPlan(deckY, ROAD_SURFACE_CENTER_Y - 0.45, 45);
           const headingRadians = bridge.headingDegrees * Math.PI / 180;
           const directionX = Math.sin(headingRadians);
           const directionZ = Math.cos(headingRadians);
+          const rampCenterOffset = getOverpassRampCenterOffset(bridge.deckLengthM, ramp.runM);
           for (const end of [-1, 1]) {
-            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
-            const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
-            const rampYaw = bridge.headingDegrees + (end > 0 ? 180 : 0);
+            const rampCenterX = bridge.center.x + directionX * end * rampCenterOffset;
+            const rampCenterZ = bridge.center.z + directionZ * end * rampCenterOffset;
+            const rampRotation = getOverpassRampRotation(bridge.headingDegrees, ramp.pitchDegrees, end as -1 | 1);
             await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
-              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampYaw, true, -ramp.pitchDegrees);
+              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
             for (const side of [-1, 1]) {
               const offset = side * (bridge.deckWidthM / 2 - 0.35);
-              const radians = rampYaw * Math.PI / 180;
+              const radians = rampRotation.yawDegrees * Math.PI / 180;
               await addBox(bridge.name + " ramp safety barrier",
                 rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
                 rampCenterZ - Math.sin(radians) * offset,
-                0.4, 1.35, ramp.lengthM, median, rampYaw, true, -ramp.pitchDegrees);
+                0.4, 1.35, ramp.lengthM, median, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
             }
           }
           for (const side of [-1, 1]) {

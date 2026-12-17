@@ -21,13 +21,34 @@ export function getRoadMarkingPlan(roadClass: "primary" | "collector" | "local")
     : { centerLine: true, edgeLines: true };
 }
 
-export function getOverpassRampPlan(deckHeightM: number, groundY = -0.22, rampLengthM = 45) {
-  const riseM = Math.max(0, deckHeightM - groundY);
+export function getOverpassRampPlan(deckHeightM: number, lowerSurfaceCenterY = -0.22, horizontalRunM = 45) {
+  const riseM = Math.max(0, deckHeightM - lowerSurfaceCenterY);
   return {
-    lengthM: rampLengthM,
+    runM: horizontalRunM,
+    lengthM: Math.hypot(horizontalRunM, riseM),
     riseM,
-    centerY: (deckHeightM + groundY) / 2,
-    pitchDegrees: Math.atan2(riseM, rampLengthM) * 180 / Math.PI
+    lowerSurfaceCenterY,
+    centerY: (deckHeightM + lowerSurfaceCenterY) / 2,
+    pitchDegrees: Math.atan2(riseM, horizontalRunM) * 180 / Math.PI
+  };
+}
+
+
+/** Horizontal centre offset from the deck centre to either ramp centre. */
+export function getOverpassRampCenterOffset(deckLengthM: number, horizontalRunM: number): number {
+  return deckLengthM / 2 + horizontalRunM / 2;
+}
+
+/** Returns the correct yaw and signed pitch for either side of an elevated crossing. */
+export function getOverpassRampRotation(
+  headingDegrees: number, pitchDegrees: number, end: -1 | 1
+) {
+  return {
+    yawDegrees: headingDegrees + (end > 0 ? 180 : 0),
+    // Both ramp local +Z axes point toward the deck after the yaw is applied.
+    // PlayCanvas positive X pitch lowers local +Z, so both approaches use
+    // negative pitch to rise toward the deck.
+    pitchDegrees: -pitchDegrees
   };
 }
 
@@ -175,3 +196,50 @@ export const APPROVED_MAP_OVERPASSES: readonly ApprovedMapOverpass[] = [
   defineOverpass("approved-overpass-3", "Tema approach junction overpass",
     { x: 545, y: 372 }, { x: 566, y: 340 }, 90, 16, 5.5)
 ];
+
+
+/**
+ * Returns the vehicle-root Y for a vehicle travelling along an authored
+ * overpass. Perpendicular traffic is deliberately excluded so underpass
+ * vehicles remain on the ground road. The returned height follows the actual
+ * ramp's upper face and the deck's upper face, with the same 0.13m wheel/base
+ * clearance as the ground-level vehicle spawn.
+ */
+export function getOverpassDrivingHeight(
+  point: WorldRoadPoint,
+  vehicleHeadingDegrees: number,
+  overpass: ApprovedMapOverpass,
+  rampRunM = 45,
+  lowerRampCenterY = -0.58
+): number | null {
+  if (![point.x, point.z, vehicleHeadingDegrees, rampRunM, lowerRampCenterY].every(Number.isFinite) ||
+      rampRunM <= 0) {
+    throw new Error("Invalid overpass driving-height query.");
+  }
+
+  const heading = overpass.headingDegrees * Math.PI / 180;
+  const vehicleHeading = vehicleHeadingDegrees * Math.PI / 180;
+  const headingAlignment = Math.abs(Math.sin(heading) * Math.sin(vehicleHeading) +
+    Math.cos(heading) * Math.cos(vehicleHeading));
+  if (headingAlignment < Math.cos(35 * Math.PI / 180)) return null;
+
+  const dx = point.x - overpass.center.x;
+  const dz = point.z - overpass.center.z;
+  const along = dx * Math.sin(heading) + dz * Math.cos(heading);
+  const across = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
+  if (across > overpass.deckWidthM / 2 + 1.5) return null;
+
+  const deckHalfLength = overpass.deckLengthM / 2;
+  const distanceAlong = Math.abs(along);
+  const wheelBaseClearance = 0.13;
+  if (distanceAlong <= deckHalfLength) {
+    return overpass.deckHeightM + 0.45 + wheelBaseClearance;
+  }
+  if (distanceAlong > deckHalfLength + rampRunM) return null;
+
+  const rampProgress = (deckHalfLength + rampRunM - distanceAlong) / rampRunM;
+  const rampSurfaceAtToe = lowerRampCenterY + 0.45;
+  const rampSurfaceAtDeck = overpass.deckHeightM + 0.45;
+  return rampSurfaceAtToe + (rampSurfaceAtDeck - rampSurfaceAtToe) * rampProgress +
+    wheelBaseClearance;
+}

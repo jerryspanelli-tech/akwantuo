@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { advanceAmbientTrafficRoute, getAmbientTrafficLanePosition, getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -18,11 +19,13 @@ type Walker = {
 export type AmbientLifeUpgrade = ((container: any) => void) & { setNight(night: number): void };
 type TrafficUnit = {
   root: Entity;
-  route: Point[];
+  route: readonly Point[];
   segment: number;
   progress: number;
   speed: number;
+  lengthM: number;
   lane: number;
+  direction: 1 | -1;
 };
 
 export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
@@ -103,22 +106,18 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     return root;
   }
 
-  // Ambient vehicles use the same approved road centrelines as the rendered network.
-  // These Osu slices keep the starter traffic on the visible playable arterial.
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
-  const interpolateRoadPoint = (a: Point, b: Point, t: number): Point => ({
-    x: a.x + (b.x - a.x) * t,
-    z: a.z + (b.z - a.z) * t
-  });
-  const osuWestApproach = interpolateRoadPoint(osuRoad[2], osuRoad[3], 0.85);
-  const osuEastApproach = interpolateRoadPoint(osuRoad[3], osuRoad[4], 0.15);
-  const spawnRoad: Point[] = [osuWestApproach, osuRoad[3], osuEastApproach];
-  const beachRoad: Point[] = [osuRoad[3], osuEastApproach, osuRoad[4]];
+  // Ambient traffic follows the same approved coastal road geometry as the
+  // rendered starter district. Never index the unrelated northern arterial.
+  const coastalRoad = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal");
+  if (!coastalRoad) throw new Error("Approved Osu coastal arterial is missing.");
+  const { spawnRoad, beachRoad } = getAmbientTrafficRoutes(coastalRoad.points);
+  const smoothSpawnRoad = sampleAmbientTrafficRoute(spawnRoad);
+  const smoothBeachRoad = sampleAmbientTrafficRoute(beachRoad);
   const traffic: TrafficUnit[] = [
-    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
-    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: beachRoad, segment: 0, progress: 0.12, speed: 8.5, lane: -2.2 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: beachRoad.slice().reverse(), segment: 1, progress: 0.32, speed: 6.1, lane: 2.2 },
+    { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: smoothSpawnRoad, segment: 0, progress: 0.55, speed: 7.2, lengthM: 4.1, lane: -2.2, direction: 1 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lengthM: 5.2, lane: -2.3, direction: 1 },
+    { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: smoothBeachRoad, segment: 0, progress: 0.12, speed: 8.5, lengthM: 4.2, lane: -2.2, direction: 1 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: [...smoothBeachRoad].reverse(), segment: 1, progress: 0.32, speed: 6.1, lengthM: 4.8, lane: -2.2, direction: 1 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -242,22 +241,62 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   app.on("update", (dt: number) => {
     const step = Math.min(Math.max(dt, 0), 0.05);
     clock += step;
-    for (const unit of traffic) {
+    const trafficPositions = traffic.map((unit) => {
       const a = unit.route[unit.segment];
-      const b = unit.route[(unit.segment + 1) % unit.route.length];
+      const b = unit.route[unit.segment + 1];
       const dx = b.x - a.x;
       const dz = b.z - a.z;
-      const length = Math.max(1, Math.hypot(dx, dz));
-      unit.progress += (unit.speed * step) / length;
-      if (unit.progress >= 1) {
-        unit.progress -= 1;
-        unit.segment = (unit.segment + 1) % unit.route.length;
-      }
-      const t = unit.progress;
-      const laneX = (dz / length) * unit.lane;
-      const laneZ = (-dx / length) * unit.lane;
-      unit.root.setPosition(a.x + dx * t + laneX, 0, a.z + dz * t + laneZ);
-      unit.root.setEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
+      const length = Math.max(1e-6, Math.hypot(dx, dz));
+      const headingX = dx * unit.direction / length;
+      const headingZ = dz * unit.direction / length;
+      const lanePosition = getAmbientTrafficLanePosition(
+        { x: a.x + dx * unit.progress, z: a.z + dz * unit.progress },
+        { x: headingX, z: headingZ },
+        unit.lane
+      );
+      return {
+        unit,
+        x: lanePosition.x,
+        z: lanePosition.z,
+        headingX,
+        headingZ
+      };
+    });
+    for (const state of trafficPositions) {
+      const unit = state.unit;
+      const nearbyVehicles = trafficPositions
+        .filter((other) => other.unit !== unit)
+        .map((other) => ({
+          x: other.x,
+          z: other.z,
+          headingX: other.headingX,
+          headingZ: other.headingZ,
+          lengthM: other.unit.lengthM
+        }));
+      const speedFactor = getAmbientTrafficSpeedFactor(
+        { x: state.x, z: state.z },
+        { x: state.headingX, z: state.headingZ },
+        unit.lengthM,
+        nearbyVehicles
+      );
+      const cursor = advanceAmbientTrafficRoute(unit.route, unit, unit.speed * speedFactor * step);
+      unit.segment = cursor.segment;
+      unit.progress = cursor.progress;
+      unit.direction = cursor.direction;
+      const a = unit.route[unit.segment];
+      const b = unit.route[unit.segment + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const length = Math.max(1e-6, Math.hypot(dx, dz));
+      const headingX = dx * unit.direction;
+      const headingZ = dz * unit.direction;
+      const lanePosition = getAmbientTrafficLanePosition(
+        { x: a.x + dx * unit.progress, z: a.z + dz * unit.progress },
+        { x: headingX, z: headingZ },
+        unit.lane
+      );
+      unit.root.setPosition(lanePosition.x, 0, lanePosition.z);
+      unit.root.setEulerAngles(0, Math.atan2(headingX, headingZ) * 180 / Math.PI, 0);
     }
     for (const walker of walkers) {
       const a = walker.route[walker.segment];

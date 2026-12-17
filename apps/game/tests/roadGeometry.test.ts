@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildRoadRibbonGeometry, sampleRoadCenterline } from "../src/world/roadGeometry.ts";
+import { APPROVED_MAP_ROAD_PATHS, getOverpassRampPlan, getOverpassRampRotation } from "../src/world/approvedMapRoads.ts";
+
+test("samples a straight road without changing its endpoints", () => {
+  const points = sampleRoadCenterline([{ x: 0, z: 0 }, { x: 100, z: 0 }], 10);
+  assert.deepEqual(points[0], { x: 0, z: 0 });
+  assert.deepEqual(points.at(-1), { x: 100, z: 0 });
+  assert.ok(points.length >= 11);
+});
+
+test("turns authored corners into a smooth continuous curve", () => {
+  const points = sampleRoadCenterline([
+    { x: 0, z: 0 }, { x: 50, z: 0 }, { x: 50, z: 50 }
+  ], 4);
+  assert.ok(points.length > 20);
+  const largestStep = Math.max(...points.slice(1).map((p, i) =>
+    Math.hypot(p.x - points[i].x, p.z - points[i].z)));
+  assert.ok(largestStep <= 4.01);
+  const corner = points.find(p => p.x > 50 && p.z > 0);
+  assert.ok(corner, "curve should round the authored right-angle corner");
+});
+
+test("builds a constant-width ribbon with connected triangle indices", () => {
+  const geometry = buildRoadRibbonGeometry([
+    { x: 0, z: 0 }, { x: 30, z: 0 }, { x: 50, z: 20 }
+  ], 12, 3);
+  assert.equal(geometry.positions.length, geometry.sampledPoints.length * 2 * 3);
+  assert.equal(geometry.indices.length, (geometry.sampledPoints.length - 1) * 6);
+  assert.ok(geometry.positions.every(Number.isFinite));
+  assert.ok(geometry.indices.every(index => index >= 0 && index < geometry.positions.length / 3));
+  const [ia, ib, ic] = geometry.indices;
+  const ax = geometry.positions[ia * 3], az = geometry.positions[ia * 3 + 2];
+  const bx = geometry.positions[ib * 3], bz = geometry.positions[ib * 3 + 2];
+  const cx = geometry.positions[ic * 3], cz = geometry.positions[ic * 3 + 2];
+  const upNormalY = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+  assert.ok(upNormalY > 0, "road triangles must face upward");
+  for (let i = 0; i < geometry.sampledPoints.length; i++) {
+    const left = geometry.positions.slice(i * 6, i * 6 + 3);
+    const right = geometry.positions.slice(i * 6 + 3, i * 6 + 6);
+    assert.ok(Math.abs(Math.hypot(left[0] - right[0], left[2] - right[2]) - 12) < 0.02);
+  }
+});
+
+test("rejects invalid widths and paths too short to form a road", () => {
+  assert.throws(() => buildRoadRibbonGeometry([{ x: 0, z: 0 }], 8), /at least two points/);
+  assert.throws(() => buildRoadRibbonGeometry([{ x: 0, z: 0 }, { x: 1, z: 0 }], 0), /width/);
+});
+
+
+import { buildRoadJunctionGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../src/world/roadGeometry.ts";
+
+test("detects a perpendicular four-way junction and builds one connected plus-shaped patch", () => {
+  const junctions = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  assert.equal(junctions.length, 1);
+  assert.ok(Math.abs(junctions[0].center.x) < 1e-6);
+  assert.ok(Math.abs(junctions[0].center.z) < 1e-6);
+  assert.equal(junctions[0].arms.length, 4);
+
+  const patch = buildRoadJunctionGeometry(junctions[0], 0.75);
+  assert.ok(patch.positions.length >= 3 * 3);
+  assert.ok(patch.indices.length > 0);
+  assert.ok(patch.positions.every(Number.isFinite));
+  assert.ok(patch.indices.every(index => index >= 0 && index < patch.positions.length / 3));
+  const xs = patch.positions.filter((_, index) => index % 3 === 0);
+  const zs = patch.positions.filter((_, index) => index % 3 === 2);
+  assert.ok(Math.max(...xs) > 10 && Math.min(...xs) < -10);
+  assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
+});
+
+test("does not create junctions where roads merely pass close and parallel", () => {
+  const junctions = findRoadJunctions([
+    { id: "a", widthM: 10, points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] },
+    { id: "b", widthM: 10, points: [{ x: 0, z: 12 }, { x: 100, z: 12 }] }
+  ]);
+  assert.equal(junctions.length, 0);
+});
+
+
+test("provides a clearance zone around the junction for markings and kerbs", () => {
+  const [junction] = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  assert.equal(isWithinRoadJunctionClearance({ x: 0, z: 0 }, junction), true);
+  assert.equal(isWithinRoadJunctionClearance({ x: 10, z: 0 }, junction), true);
+  assert.equal(isWithinRoadJunctionClearance({ x: 40, z: 0 }, junction), false);
+});
+
+
+test("finds real intersections in the approved Greater Accra road network", () => {
+  const junctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
+    id: path.id, widthM: path.widthM, points: path.points
+  })));
+  assert.ok(junctions.length > 0, "approved Accra roads should contain connected junctions");
+  assert.ok(junctions.every(junction => junction.arms.length >= 2));
+  assert.ok(junctions.every(junction =>
+    Number.isFinite(junction.center.x) && Number.isFinite(junction.center.z)
+  ));
+});
+
+
+test("overpass ramp length and upper faces meet the road and deck surfaces", () => {
+  const deckCenterY = 5.5;
+  const roadSurfaceCenterY = -0.13;
+  const rampThicknessM = 0.9;
+  const plan = getOverpassRampPlan(deckCenterY, roadSurfaceCenterY - rampThicknessM / 2, 45);
+  const pitch = plan.pitchDegrees * Math.PI / 180;
+  const verticalRiseAlongSlope = plan.lengthM * Math.sin(pitch);
+  assert.ok(Math.abs(plan.lengthM ** 2 - (plan.runM ** 2 + plan.riseM ** 2)) < 1e-6);
+  assert.ok(Math.abs(verticalRiseAlongSlope - plan.riseM) < 1e-6);
+  const lowerCenterAtEnd = plan.centerY - verticalRiseAlongSlope / 2;
+  const upperCenterAtEnd = plan.centerY + verticalRiseAlongSlope / 2;
+  assert.ok(Math.abs(lowerCenterAtEnd - plan.lowerSurfaceCenterY) < 1e-6);
+  assert.ok(Math.abs(upperCenterAtEnd - deckCenterY) < 1e-6);
+  assert.ok(Math.abs(lowerCenterAtEnd + rampThicknessM / 2 - roadSurfaceCenterY) < 1e-6);
+  assert.ok(Math.abs(upperCenterAtEnd + rampThicknessM / 2 - (deckCenterY + rampThicknessM / 2)) < 1e-6);
+});
+
+test("both overpass approach ramps rise toward the elevated deck", () => {
+  const heading = 37;
+  const pitch = 7.25;
+  const near = getOverpassRampRotation(heading, pitch, -1);
+  const far = getOverpassRampRotation(heading, pitch, 1);
+  assert.equal(near.yawDegrees, heading);
+  assert.equal(far.yawDegrees, heading + 180);
+  assert.equal(near.pitchDegrees, -pitch);
+  assert.equal(far.pitchDegrees, -pitch);
+  // After yaw, each ramp's local +Z points inward toward the deck.
+  // A negative X pitch raises local +Z in PlayCanvas on both approaches.
+  const risesTowardDeck = (rotation: { yawDegrees: number; pitchDegrees: number }, inwardHeading: number) => {
+    const yaw = rotation.yawDegrees * Math.PI / 180;
+    const pitchRadians = rotation.pitchDegrees * Math.PI / 180;
+    const localPositiveZ = { x: Math.sin(yaw) * Math.cos(pitchRadians), y: -Math.sin(pitchRadians), z: Math.cos(yaw) * Math.cos(pitchRadians) };
+    const inward = { x: Math.sin(inwardHeading * Math.PI / 180), z: Math.cos(inwardHeading * Math.PI / 180) };
+    return localPositiveZ.x * inward.x + localPositiveZ.z * inward.z > 0 && localPositiveZ.y > 0;
+  };
+  assert.equal(risesTowardDeck(near, heading), true);
+  assert.equal(risesTowardDeck(far, heading + 180), true);
+});

@@ -1,0 +1,223 @@
+export type RoadGeometryPoint = Readonly<{ x: number; z: number }>;
+
+export type RoadRibbonGeometry = Readonly<{
+  sampledPoints: readonly RoadGeometryPoint[];
+  positions: number[];
+  indices: number[];
+}>;
+
+const distance = (a: RoadGeometryPoint, b: RoadGeometryPoint) =>
+  Math.hypot(b.x - a.x, b.z - a.z);
+
+function catmullRom(p0: RoadGeometryPoint, p1: RoadGeometryPoint,
+  p2: RoadGeometryPoint, p3: RoadGeometryPoint, t: number): RoadGeometryPoint {
+  const t2 = t * t, t3 = t2 * t;
+  return {
+    x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t +
+      (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+      (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    z: 0.5 * (2 * p1.z + (-p0.z + p2.z) * t +
+      (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
+      (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+  };
+}
+
+/** Samples authored road control points into one smooth, endpoint-preserving centreline. */
+export function sampleRoadCenterline(
+  controlPoints: readonly RoadGeometryPoint[], maxSpacingM = 4
+): RoadGeometryPoint[] {
+  if (controlPoints.length < 2) throw new Error("Road centerline requires at least two points");
+  if (!(maxSpacingM > 0) || !Number.isFinite(maxSpacingM)) {
+    throw new Error("Road sample spacing must be positive");
+  }
+  const points = controlPoints.filter((point, index) =>
+    index === 0 || distance(point, controlPoints[index - 1]) > 0.001);
+  if (points.length < 2) throw new Error("Road centerline requires two distinct points");
+
+  const sampled: RoadGeometryPoint[] = [points[0]];
+  for (let index = 0; index < points.length - 1; index++) {
+    const p1 = points[index], p2 = points[index + 1];
+    const p0 = points[Math.max(0, index - 1)];
+    const p3 = points[Math.min(points.length - 1, index + 2)];
+    const steps = Math.max(1, Math.ceil(distance(p1, p2) / maxSpacingM) * 4);
+    for (let step = 1; step <= steps; step++) {
+      const point = catmullRom(p0, p1, p2, p3, step / steps);
+      if (distance(sampled[sampled.length - 1], point) > 0.001) sampled.push(point);
+    }
+  }
+  sampled[sampled.length - 1] = points[points.length - 1];
+  return sampled;
+}
+
+/** Creates a continuous ribbon with two vertices per station and shared triangle edges. */
+export function buildRoadRibbonGeometry(
+  controlPoints: readonly RoadGeometryPoint[], widthM: number, maxSpacingM = 4
+): RoadRibbonGeometry {
+  if (!(widthM > 0) || !Number.isFinite(widthM)) throw new Error("Road width must be positive");
+  const sampledPoints = sampleRoadCenterline(controlPoints, maxSpacingM);
+  const halfWidth = widthM / 2;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let index = 0; index < sampledPoints.length; index++) {
+    const previous = sampledPoints[Math.max(0, index - 1)];
+    const next = sampledPoints[Math.min(sampledPoints.length - 1, index + 1)];
+    let dx = next.x - previous.x, dz = next.z - previous.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) throw new Error("Road centerline contains a degenerate tangent");
+    dx /= length;
+    dz /= length;
+    const nx = -dz, nz = dx;
+    const point = sampledPoints[index];
+    positions.push(point.x + nx * halfWidth, 0, point.z + nz * halfWidth);
+    positions.push(point.x - nx * halfWidth, 0, point.z - nz * halfWidth);
+  }
+
+  for (let index = 0; index < sampledPoints.length - 1; index++) {
+    const left = index * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
+    indices.push(left, nextLeft, right, right, nextLeft, nextRight);
+  }
+  return { sampledPoints, positions, indices };
+}
+
+
+export type RoadJunctionArm = Readonly<{
+  direction: RoadGeometryPoint;
+  widthM: number;
+}>;
+
+export type RoadJunction = Readonly<{
+  center: RoadGeometryPoint;
+  arms: readonly RoadJunctionArm[];
+}>;
+
+export type RoadJunctionGeometry = Readonly<{
+  positions: number[];
+  indices: number[];
+}>;
+
+type RoadJunctionPath = Readonly<{
+  id: string;
+  widthM: number;
+  points: readonly RoadGeometryPoint[];
+}>;
+
+const cross2 = (a: RoadGeometryPoint, b: RoadGeometryPoint) => a.x * b.z - a.z * b.x;
+const dot2 = (a: RoadGeometryPoint, b: RoadGeometryPoint) => a.x * b.x + a.z * b.z;
+
+function addJunctionArms(
+  arms: RoadJunctionArm[], direction: RoadGeometryPoint, widthM: number
+) {
+  const length = Math.hypot(direction.x, direction.z);
+  if (length < 1e-6) return;
+  const unit = { x: direction.x / length, z: direction.z / length };
+  const existing = arms.find(arm => dot2(arm.direction, unit) > 0.985);
+  if (existing) return;
+  arms.push({ direction: unit, widthM });
+}
+
+/** Detects true centreline crossings and shared-node joins between different roads. */
+export function findRoadJunctions(paths: readonly RoadJunctionPath[]): RoadJunction[] {
+  const found: RoadJunction[] = [];
+  for (let first = 0; first < paths.length; first++) {
+    for (let second = first + 1; second < paths.length; second++) {
+      const roadA = paths[first], roadB = paths[second];
+      for (let aIndex = 0; aIndex < roadA.points.length - 1; aIndex++) {
+        const a = roadA.points[aIndex], b = roadA.points[aIndex + 1];
+        const r = { x: b.x - a.x, z: b.z - a.z };
+        for (let bIndex = 0; bIndex < roadB.points.length - 1; bIndex++) {
+          const c = roadB.points[bIndex], d = roadB.points[bIndex + 1];
+          const s = { x: d.x - c.x, z: d.z - c.z };
+          const denominator = cross2(r, s);
+          if (Math.abs(denominator) < 1e-6) continue;
+          const offset = { x: c.x - a.x, z: c.z - a.z };
+          const t = cross2(offset, s) / denominator;
+          const u = cross2(offset, r) / denominator;
+          if (t < -1e-5 || t > 1.00001 || u < -1e-5 || u > 1.00001) continue;
+
+          const rLength = Math.hypot(r.x, r.z), sLength = Math.hypot(s.x, s.z);
+          if (rLength < 1e-6 || sLength < 1e-6) continue;
+          const alignment = Math.abs(dot2(r, s) / (rLength * sLength));
+          if (alignment > 0.94) continue;
+
+          const center = { x: a.x + r.x * t, z: a.z + r.z * t };
+          let junction = found.find(item =>
+            Math.hypot(item.center.x - center.x, item.center.z - center.z) < 2
+          );
+          if (!junction) {
+            junction = { center, arms: [] };
+            found.push(junction);
+          }
+
+          const addSegmentArms = (segment: RoadGeometryPoint, amount: number, at: number, width: number) => {
+            if (at > 1e-4) addJunctionArms(junction!.arms as RoadJunctionArm[], { x: -segment.x, z: -segment.z }, width);
+            if (at < 0.9999) addJunctionArms(junction!.arms as RoadJunctionArm[], segment, width);
+          };
+          addSegmentArms(r, rLength, t, roadA.widthM);
+          addSegmentArms(s, sLength, u, roadB.widthM);
+        }
+      }
+    }
+  }
+  return found.filter(junction => junction.arms.length >= 2);
+}
+
+/**
+ * Builds a single radial boundary around the union of finite road arms. The
+ * resulting patch follows a plus/T/crossing footprint instead of a circular
+ * blob, covering the scissor-like overlaps while retaining each road's width.
+ */
+export function buildRoadJunctionGeometry(
+  junction: RoadJunction, extensionMarginM = 0.75, angularSteps = 128
+): RoadJunctionGeometry {
+  if (junction.arms.length < 2) throw new Error("Road junction requires at least two arms");
+  if (!(extensionMarginM >= 0) || !Number.isFinite(extensionMarginM)) {
+    throw new Error("Junction extension margin must be non-negative");
+  }
+  if (!Number.isInteger(angularSteps) || angularSteps < 16) {
+    throw new Error("Junction boundary requires at least 16 angular steps");
+  }
+  const maxWidth = Math.max(...junction.arms.map(arm => arm.widthM));
+  const extension = maxWidth * 1.25 + extensionMarginM;
+  const positions = [junction.center.x, 0, junction.center.z];
+  const boundary: RoadGeometryPoint[] = [];
+
+  for (let step = 0; step < angularSteps; step++) {
+    const angle = step / angularSteps * Math.PI * 2;
+    const ray = { x: Math.cos(angle), z: Math.sin(angle) };
+    let radius = 0;
+    for (const arm of junction.arms) {
+      const along = dot2(ray, arm.direction);
+      if (along <= 1e-6) continue;
+      const across = Math.abs(cross2(arm.direction, ray));
+      const lengthLimit = extension / along;
+      const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
+      radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
+    }
+    boundary.push({
+      x: junction.center.x + ray.x * radius,
+      z: junction.center.z + ray.z * radius
+    });
+  }
+
+  for (const point of boundary) positions.push(point.x, 0, point.z);
+  const indices: number[] = [];
+  for (let index = 0; index < boundary.length; index++) {
+    const current = index + 1;
+    const next = (index + 1) % boundary.length + 1;
+    indices.push(0, next, current);
+  }
+  return { positions, indices };
+}
+
+
+/** True inside the central junction apron, where lane markings and kerbs must stop. */
+export function isWithinRoadJunctionClearance(
+  point: RoadGeometryPoint, junction: RoadJunction, marginM = 0
+): boolean {
+  if (!(marginM >= 0) || !Number.isFinite(marginM)) {
+    throw new Error("Junction clearance margin must be non-negative");
+  }
+  const radius = Math.max(...junction.arms.map(arm => arm.widthM)) * 1.25 + marginM;
+  return distance(point, junction.center) <= radius;
+}

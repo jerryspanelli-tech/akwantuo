@@ -3,9 +3,9 @@ name: AKWANTUO PlayCanvas Browser Audit
 on:
   workflow_dispatch:
   pull_request:
-    branches: ["fix/**"]
+    branches: ["fix/**", "feat/osm-accra-reference"]
   push:
-    branches: [main, "chore/**"]
+    branches: [main, "chore/**", "fix/**"]
     paths:
       - "apps/game/**"
       - "packages/shared/**"
