@@ -378,12 +378,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           // Four-lane style approach ramps connect the elevated deck to the
           // carriageway. The paired slopes use the same heading but reverse
           // orientation at the far end so both rise toward the deck.
-          const ramp = getOverpassRampPlan(deckY, ROAD_GROUND_Y, 45);
+          // The ramp is a 0.9m-thick box. Set its lower centre so its
+          // upper face meets the asphalt ribbon rather than floating above it.
+          const ramp = getOverpassRampPlan(deckY, ROAD_SURFACE_CENTER_Y - 0.45, 45);
           const headingRadians = bridge.headingDegrees * Math.PI / 180;
           const directionX = Math.sin(headingRadians);
           const directionZ = Math.cos(headingRadians);
           for (const end of [-1, 1]) {
-            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
+            const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.runM / 2);
             const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
             const rampRotation = getOverpassRampRotation(bridge.headingDegrees, ramp.pitchDegrees, end as -1 | 1);
             await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
