@@ -394,7 +394,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               await addBox(bridge.name + " ramp safety barrier",
                 rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
                 rampCenterZ - Math.sin(radians) * offset,
-                0.4, 1.35, ramp.lengthM, median, rampYaw, true, -ramp.pitchDegrees);
+                0.4, 1.35, ramp.lengthM, median, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
             }
           }
           for (const side of [-1, 1]) {
