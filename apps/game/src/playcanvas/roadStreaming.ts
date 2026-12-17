@@ -1,4 +1,5 @@
-import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
+import { buildRoadRibbonGeometry } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -117,10 +118,31 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     a: RoadPoint; b: RoadPoint;
   };
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
+  type RoadRibbonChunk = { roadSegmentId: string; positions: number[]; indices: number[] };
+  const roadRibbonsByChunk = new Map<string, Map<string, RoadRibbonChunk>>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     const motorway = false;
     const width = path.widthM;
-    // Split long authored spans before assigning chunk ownership. Without this,
+    // Smooth the complete authored route, then assign each ribbon quad to its
+    // midpoint chunk. Adjacent chunks retain identical shared boundary vertices.
+    const ribbon = buildRoadRibbonGeometry(path.points, width, 4);
+    for (let index = 0; index < ribbon.sampledPoints.length - 1; index++) {
+      const a = ribbon.sampledPoints[index], b = ribbon.sampledPoints[index + 1];
+      const key = chunkKey((a.x + b.x) / 2, (a.z + b.z) / 2);
+      let byRoad = roadRibbonsByChunk.get(key);
+      if (!byRoad) { byRoad = new Map(); roadRibbonsByChunk.set(key, byRoad); }
+      let batch = byRoad.get(path.id);
+      if (!batch) {
+        batch = { roadSegmentId: path.id, positions: [], indices: [] };
+        byRoad.set(path.id, batch);
+      }
+      const start = index * 6;
+      const base = batch.positions.length / 3;
+      batch.positions.push(...ribbon.positions.slice(start, start + 12));
+      batch.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    }
+    // Keep short linear descriptors for roadside details while those details
+    // are migrated to continuous ribbons in the next pass. Without this,
     // a multi-kilometre route segment is assigned only to its midpoint chunk,
     // leaving the same road invisible in every other chunk it crosses.
     const points = subdividePolyline(path.points, 100);
@@ -188,6 +210,26 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       };
 
       try {
+        // Continuous curved asphalt replaces the old box-per-segment surfaces.
+        for (const batch of roadRibbonsByChunk.get(key)?.values() ?? []) {
+          if (batch.indices.length === 0) continue;
+          const mesh = new Mesh(app.graphicsDevice);
+          mesh.setPositions(batch.positions);
+          const normals = new Array(batch.positions.length).fill(0);
+          for (let normal = 1; normal < normals.length; normal += 3) normals[normal] = 1;
+          mesh.setNormals(normals);
+          mesh.setIndices(batch.indices);
+          mesh.update();
+          const entity = new Entity(batch.roadSegmentId + " continuous road ribbon");
+          entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
+          const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          meshInstance.castShadow = false;
+          meshInstance.receiveShadow = true;
+          entity.addComponent("render", { meshInstances: [meshInstance] });
+          root.addChild(entity);
+          await yieldAfterEntity();
+        }
+
         // District building visuals share this manager's queue with roads.
         // Their collision footprints remain in the persistent world index.
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
@@ -229,7 +271,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
                 await addBox("Motorway edge marking", x + nx * side * edgeOffset, ROAD_MARKING_Y, z + nz * side * edgeOffset, 0.22, 0.025, length, white, yaw);
               }
             } else {
-              await addBox(roadSegmentId + " road surface", x, ROAD_SURFACE_CENTER_Y, z, width, ROAD_SURFACE_THICKNESS, length + 1, asphalt, yaw);
               const markingPlan = getRoadMarkingPlan(roadClass);
               if (markingPlan.centerLine) {
                 for (let mark = 12; mark < length - 4; mark += 34) {
