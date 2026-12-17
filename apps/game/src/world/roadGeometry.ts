@@ -77,7 +77,47 @@ export function buildRoadRibbonGeometry(
     const left = index * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
     indices.push(left, nextLeft, right, right, nextLeft, nextRight);
   }
+
   return { sampledPoints, positions, indices };
+}
+
+/** Places broken centre-line dashes by cumulative distance along the rendered curve. */
+export type RoadCenterlineDash = Readonly<{ x: number; z: number; yawDegrees: number }>;
+
+export function buildRoadCenterlineDashes(
+  sampledPoints: readonly RoadGeometryPoint[],
+  initialOffsetM = 12,
+  repeatM = 34,
+  dashLengthM = 8
+): RoadCenterlineDash[] {
+  if (sampledPoints.length < 2) return [];
+  if (!(initialOffsetM >= 0) || !(repeatM > 0) || !(dashLengthM > 0) ||
+      ![initialOffsetM, repeatM, dashLengthM].every(Number.isFinite) ||
+      dashLengthM > repeatM) {
+    throw new Error("Road centre-line dash spacing is invalid");
+  }
+  const cumulative = [0];
+  for (let index = 1; index < sampledPoints.length; index++) {
+    cumulative.push(cumulative[index - 1] + distance(sampledPoints[index - 1], sampledPoints[index]));
+  }
+  const totalLength = cumulative[cumulative.length - 1];
+  const dashes: RoadCenterlineDash[] = [];
+  for (let start = initialOffsetM; start + dashLengthM <= totalLength; start += repeatM) {
+    const target = start + dashLengthM / 2;
+    let index = 1;
+    while (index < cumulative.length - 1 && cumulative[index] < target) index++;
+    const a = sampledPoints[index - 1], b = sampledPoints[index];
+    const segmentLength = cumulative[index] - cumulative[index - 1];
+    if (segmentLength < 1e-6) continue;
+    const t = (target - cumulative[index - 1]) / segmentLength;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    dashes.push({
+      x: a.x + dx * t,
+      z: a.z + dz * t,
+      yawDegrees: Math.atan2(dx, dz) * 180 / Math.PI
+    });
+  }
+  return dashes;
 }
 
 
