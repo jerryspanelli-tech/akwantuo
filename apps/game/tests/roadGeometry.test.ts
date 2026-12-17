@@ -46,3 +46,35 @@ test("rejects invalid widths and paths too short to form a road", () => {
   assert.throws(() => buildRoadRibbonGeometry([{ x: 0, z: 0 }], 8), /at least two points/);
   assert.throws(() => buildRoadRibbonGeometry([{ x: 0, z: 0 }, { x: 1, z: 0 }], 0), /width/);
 });
+
+
+import { buildRoadJunctionGeometry, findRoadJunctions } from "../src/world/roadGeometry.ts";
+
+test("detects a perpendicular four-way junction and builds one connected plus-shaped patch", () => {
+  const junctions = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  assert.equal(junctions.length, 1);
+  assert.ok(Math.abs(junctions[0].center.x) < 1e-6);
+  assert.ok(Math.abs(junctions[0].center.z) < 1e-6);
+  assert.equal(junctions[0].arms.length, 4);
+
+  const patch = buildRoadJunctionGeometry(junctions[0], 0.75);
+  assert.ok(patch.positions.length >= 3 * 3);
+  assert.ok(patch.indices.length > 0);
+  assert.ok(patch.positions.every(Number.isFinite));
+  assert.ok(patch.indices.every(index => index >= 0 && index < patch.positions.length / 3));
+  const xs = patch.positions.filter((_, index) => index % 3 === 0);
+  const zs = patch.positions.filter((_, index) => index % 3 === 2);
+  assert.ok(Math.max(...xs) > 10 && Math.min(...xs) < -10);
+  assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
+});
+
+test("does not create junctions where roads merely pass close and parallel", () => {
+  const junctions = findRoadJunctions([
+    { id: "a", widthM: 10, points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] },
+    { id: "b", widthM: 10, points: [{ x: 0, z: 12 }, { x: 100, z: 12 }] }
+  ]);
+  assert.equal(junctions.length, 0);
+});
