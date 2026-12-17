@@ -38,9 +38,10 @@ export function getOverpassRampRotation(
 ) {
   return {
     yawDegrees: headingDegrees + (end > 0 ? 180 : 0),
-    // The far ramp is reversed in yaw, so its pitch must reverse too; both
-    // ramps then rise toward the deck rather than one descending away from it.
-    pitchDegrees: end > 0 ? pitchDegrees : -pitchDegrees
+    // Both ramp local +Z axes point toward the deck after the yaw is applied.
+    // PlayCanvas positive X pitch lowers local +Z, so both approaches use
+    // negative pitch to rise toward the deck.
+    pitchDegrees: -pitchDegrees
   };
 }
 
