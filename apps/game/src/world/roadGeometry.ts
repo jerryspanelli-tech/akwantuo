@@ -79,3 +79,133 @@ export function buildRoadRibbonGeometry(
   }
   return { sampledPoints, positions, indices };
 }
+
+
+export type RoadJunctionArm = Readonly<{
+  direction: RoadGeometryPoint;
+  widthM: number;
+}>;
+
+export type RoadJunction = Readonly<{
+  center: RoadGeometryPoint;
+  arms: readonly RoadJunctionArm[];
+}>;
+
+export type RoadJunctionGeometry = Readonly<{
+  positions: number[];
+  indices: number[];
+}>;
+
+type RoadJunctionPath = Readonly<{
+  id: string;
+  widthM: number;
+  points: readonly RoadGeometryPoint[];
+}>;
+
+const cross2 = (a: RoadGeometryPoint, b: RoadGeometryPoint) => a.x * b.z - a.z * b.x;
+const dot2 = (a: RoadGeometryPoint, b: RoadGeometryPoint) => a.x * b.x + a.z * b.z;
+
+function addJunctionArms(
+  arms: RoadJunctionArm[], direction: RoadGeometryPoint, widthM: number
+) {
+  const length = Math.hypot(direction.x, direction.z);
+  if (length < 1e-6) return;
+  const unit = { x: direction.x / length, z: direction.z / length };
+  const existing = arms.find(arm => dot2(arm.direction, unit) > 0.985);
+  if (existing) return;
+  arms.push({ direction: unit, widthM });
+}
+
+/** Detects true centreline crossings and shared-node joins between different roads. */
+export function findRoadJunctions(paths: readonly RoadJunctionPath[]): RoadJunction[] {
+  const found: RoadJunction[] = [];
+  for (let first = 0; first < paths.length; first++) {
+    for (let second = first + 1; second < paths.length; second++) {
+      const roadA = paths[first], roadB = paths[second];
+      for (let aIndex = 0; aIndex < roadA.points.length - 1; aIndex++) {
+        const a = roadA.points[aIndex], b = roadA.points[aIndex + 1];
+        const r = { x: b.x - a.x, z: b.z - a.z };
+        for (let bIndex = 0; bIndex < roadB.points.length - 1; bIndex++) {
+          const c = roadB.points[bIndex], d = roadB.points[bIndex + 1];
+          const s = { x: d.x - c.x, z: d.z - c.z };
+          const denominator = cross2(r, s);
+          if (Math.abs(denominator) < 1e-6) continue;
+          const offset = { x: c.x - a.x, z: c.z - a.z };
+          const t = cross2(offset, s) / denominator;
+          const u = cross2(offset, r) / denominator;
+          if (t < -1e-5 || t > 1.00001 || u < -1e-5 || u > 1.00001) continue;
+
+          const rLength = Math.hypot(r.x, r.z), sLength = Math.hypot(s.x, s.z);
+          if (rLength < 1e-6 || sLength < 1e-6) continue;
+          const alignment = Math.abs(dot2(r, s) / (rLength * sLength));
+          if (alignment > 0.94) continue;
+
+          const center = { x: a.x + r.x * t, z: a.z + r.z * t };
+          let junction = found.find(item =>
+            Math.hypot(item.center.x - center.x, item.center.z - center.z) < 2
+          );
+          if (!junction) {
+            junction = { center, arms: [] };
+            found.push(junction);
+          }
+
+          const addSegmentArms = (segment: RoadGeometryPoint, amount: number, at: number, width: number) => {
+            if (at > 1e-4) addJunctionArms(junction!.arms as RoadJunctionArm[], { x: -segment.x, z: -segment.z }, width);
+            if (at < 0.9999) addJunctionArms(junction!.arms as RoadJunctionArm[], segment, width);
+          };
+          addSegmentArms(r, rLength, t, roadA.widthM);
+          addSegmentArms(s, sLength, u, roadB.widthM);
+        }
+      }
+    }
+  }
+  return found.filter(junction => junction.arms.length >= 2);
+}
+
+/**
+ * Builds a single radial boundary around the union of finite road arms. The
+ * resulting patch follows a plus/T/crossing footprint instead of a circular
+ * blob, covering the scissor-like overlaps while retaining each road's width.
+ */
+export function buildRoadJunctionGeometry(
+  junction: RoadJunction, extensionMarginM = 0.75, angularSteps = 128
+): RoadJunctionGeometry {
+  if (junction.arms.length < 2) throw new Error("Road junction requires at least two arms");
+  if (!(extensionMarginM >= 0) || !Number.isFinite(extensionMarginM)) {
+    throw new Error("Junction extension margin must be non-negative");
+  }
+  if (!Number.isInteger(angularSteps) || angularSteps < 16) {
+    throw new Error("Junction boundary requires at least 16 angular steps");
+  }
+  const maxWidth = Math.max(...junction.arms.map(arm => arm.widthM));
+  const extension = maxWidth * 1.25 + extensionMarginM;
+  const positions = [junction.center.x, 0, junction.center.z];
+  const boundary: RoadGeometryPoint[] = [];
+
+  for (let step = 0; step < angularSteps; step++) {
+    const angle = step / angularSteps * Math.PI * 2;
+    const ray = { x: Math.cos(angle), z: Math.sin(angle) };
+    let radius = 0;
+    for (const arm of junction.arms) {
+      const along = dot2(ray, arm.direction);
+      if (along <= 1e-6) continue;
+      const across = Math.abs(cross2(arm.direction, ray));
+      const lengthLimit = extension / along;
+      const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
+      radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
+    }
+    boundary.push({
+      x: junction.center.x + ray.x * radius,
+      z: junction.center.z + ray.z * radius
+    });
+  }
+
+  for (const point of boundary) positions.push(point.x, 0, point.z);
+  const indices: number[] = [];
+  for (let index = 0; index < boundary.length; index++) {
+    const current = index + 1;
+    const next = (index + 1) % boundary.length + 1;
+    indices.push(0, next, current);
+  }
+  return { positions, indices };
+}
