@@ -139,7 +139,7 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
     { x: 397, y: 235 }, { x: 480, y: 308 }, { x: 451, y: 398 }
   ]),
   defineRoad("approved-local-central-coast-link", "Approved central–coast link", "collector", 12, [
-    { x: 331, y: 298 }, { x: 350, y: 390 }, { x: 380, y: 455 }
+    { x: 331, y: 298 }, { x: 350, y: 390 }, { x: 374, y: 430 }, { x: 380, y: 455 }
   ]),
   defineRoad("approved-local-dansoman-link", "Approved Dansoman link", "collector", 12, [
     { x: 255, y: 370 }, { x: 220, y: 420 }
@@ -172,7 +172,7 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
     { x: 520, y: 335 }, { x: 545, y: 355 }, { x: 560, y: 385 }, { x: 560, y: 420 }
   ]),
   defineRoad("approved-local-nungua-collector", "Nungua neighbourhood collector", "local", 8.5, [
-    { x: 380, y: 455 }, { x: 410, y: 470 }, { x: 430, y: 480 }
+    { x: 390, y: 456 }, { x: 392, y: 471 }, { x: 405, y: 478 }, { x: 430, y: 480 }
   ])
 ];
 
