@@ -72,6 +72,21 @@ test("detects a perpendicular four-way junction and builds one connected plus-sh
   assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
 });
 
+
+test("detects crossings on the rendered smoothed centreline, not only raw control segments", () => {
+  const junctions = findRoadJunctions([
+    { id: "curved-road", widthM: 12, points: [
+      { x: 0, z: 0 }, { x: 50, z: 0 }, { x: 50, z: 50 }
+    ] },
+    { id: "cross-street", widthM: 10, points: [
+      { x: 52, z: -5 }, { x: 52, z: 5 }
+    ] }
+  ]);
+  assert.equal(junctions.length, 1,
+    "the road ribbons cross after Catmull-Rom smoothing even though raw control segments do not");
+  assert.ok(junctions[0].arms.length >= 3);
+});
+
 test("does not create junctions where roads merely pass close and parallel", () => {
   const junctions = findRoadJunctions([
     { id: "a", widthM: 10, points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] },
