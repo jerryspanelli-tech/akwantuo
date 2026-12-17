@@ -48,7 +48,7 @@ test("rejects invalid widths and paths too short to form a road", () => {
 });
 
 
-import { buildRoadJunctionGeometry, findRoadJunctions } from "../src/world/roadGeometry.ts";
+import { buildRoadJunctionGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../src/world/roadGeometry.ts";
 
 test("detects a perpendicular four-way junction and builds one connected plus-shaped patch", () => {
   const junctions = findRoadJunctions([
@@ -77,4 +77,15 @@ test("does not create junctions where roads merely pass close and parallel", () 
     { id: "b", widthM: 10, points: [{ x: 0, z: 12 }, { x: 100, z: 12 }] }
   ]);
   assert.equal(junctions.length, 0);
+});
+
+
+test("provides a clearance zone around the junction for markings and kerbs", () => {
+  const [junction] = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  assert.equal(isWithinRoadJunctionClearance({ x: 0, z: 0 }, junction), true);
+  assert.equal(isWithinRoadJunctionClearance({ x: 10, z: 0 }, junction), true);
+  assert.equal(isWithinRoadJunctionClearance({ x: 40, z: 0 }, junction), false);
 });
