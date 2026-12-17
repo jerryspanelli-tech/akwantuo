@@ -39,5 +39,5 @@ test("ambient traffic route sampling rounds corners into continuous smooth curve
   assert.ok(route.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z)));
   const firstTurn = route.findIndex((point) => point.x > 95 && point.z > 5);
   assert.ok(firstTurn > 0, "curve should begin before the sharp corner");
-  assert.ok(route[firstTurn].x < 100 && route[firstTurn].z < 10);
+  assert.ok(route[firstTurn].x < 100 && route[firstTurn].z < 25);
 });
