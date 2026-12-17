@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
 import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
@@ -385,12 +385,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           for (const end of [-1, 1]) {
             const rampCenterX = bridge.center.x + directionX * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
             const rampCenterZ = bridge.center.z + directionZ * end * (bridge.deckLengthM / 2 + ramp.lengthM / 2);
-            const rampYaw = bridge.headingDegrees + (end > 0 ? 180 : 0);
+            const rampRotation = getOverpassRampRotation(bridge.headingDegrees, ramp.pitchDegrees, end as -1 | 1);
             await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
-              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampYaw, true, -ramp.pitchDegrees);
+              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
             for (const side of [-1, 1]) {
               const offset = side * (bridge.deckWidthM / 2 - 0.35);
-              const radians = rampYaw * Math.PI / 180;
+              const radians = rampRotation.yawDegrees * Math.PI / 180;
               await addBox(bridge.name + " ramp safety barrier",
                 rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
                 rampCenterZ - Math.sin(radians) * offset,
