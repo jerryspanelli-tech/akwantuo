@@ -139,7 +139,8 @@ test("Osu taxi spawns on the approved road centreline and the player starts near
 
 test("overpass ramps rise gradually from the terrain to the deck", () => {
   const ramp = getOverpassRampPlan(5.5);
-  assert.equal(ramp.lengthM, 45);
+  assert.equal(ramp.runM, 45);
+  assert.ok(ramp.lengthM > ramp.runM, "sloped ramp length must include its vertical rise");
   assert.ok(ramp.riseM > 5.5);
   assert.ok(ramp.pitchDegrees > 6 && ramp.pitchDegrees < 8);
   assert.ok(ramp.centerY > 2.5 && ramp.centerY < 2.7);
