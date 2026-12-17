@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { APPROVED_MAP_ROAD_PATHS, OSU_TAXI_SPAWN } from "../src/world/approvedMapRoads";
-import { getAmbientTrafficRoutes } from "../src/vehicles/ambientTrafficRoutes";
+import { APPROVED_MAP_ROAD_PATHS, OSU_TAXI_SPAWN } from "../src/world/approvedMapRoads.ts";
+import { getAmbientTrafficRoutes } from "../src/vehicles/ambientTrafficRoutes.ts";
 
 test("ambient traffic uses the approved coastal arterial through the Osu taxi spawn", () => {
   const coastal = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal");
