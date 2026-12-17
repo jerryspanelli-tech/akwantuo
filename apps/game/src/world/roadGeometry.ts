@@ -191,7 +191,10 @@ export function buildRoadJunctionGeometry(
     let radius = 0;
     for (const arm of junction.arms) {
       const along = dot2(ray, arm.direction);
-      if (along <= 1e-6) continue;
+      // A T-junction has no arm on its closed side, but the through road still
+      // occupies its full width there. Keep the perpendicular ray in the arm's
+      // cross-section instead of collapsing the apron boundary back to centre.
+      if (along < -1e-6) continue;
       const across = Math.abs(cross2(arm.direction, ray));
       // Each arm reaches only as far as the half-width of the crossing road.
       // Using the full widest road width here creates an oversized asphalt blob.
@@ -199,7 +202,7 @@ export function buildRoadJunctionGeometry(
         .filter(other => Math.abs(dot2(arm.direction, other.direction)) < 0.94)
         .map(other => other.widthM));
       const extension = crossingWidth / 2 + extensionMarginM;
-      const lengthLimit = extension / along;
+      const lengthLimit = along <= 1e-6 ? Number.POSITIVE_INFINITY : extension / along;
       const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
       radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
     }
