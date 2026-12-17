@@ -172,3 +172,19 @@ test("both overpass approach ramps rise toward the elevated deck", () => {
   assert.equal(risesTowardDeck(near, heading), true);
   assert.equal(risesTowardDeck(far, heading + 180), true);
 });
+
+
+test("T-junction patch keeps the through-road width across the closed side", () => {
+  const [junction] = findRoadJunctions([
+    { id: "through-road", widthM: 12, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "north-approach", widthM: 8, points: [{ x: 0, z: 0 }, { x: 0, z: 100 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const southCentrelineBoundary = patch.positions.reduce((maximum, _, index, positions) => {
+    if (index % 3 !== 0) return maximum;
+    const x = positions[index], z = positions[index + 2];
+    return Math.abs(x) < 0.01 && z < 0 ? Math.max(maximum, Math.abs(z)) : maximum;
+  }, 0);
+  assert.ok(southCentrelineBoundary >= 5.9,
+    "the through road must remain connected across its full half-width even where the T has no south arm");
+});
