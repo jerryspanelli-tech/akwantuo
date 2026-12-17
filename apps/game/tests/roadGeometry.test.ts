@@ -113,8 +113,12 @@ test("overpass ramp length and upper faces meet the road and deck surfaces", () 
   const verticalRiseAlongSlope = plan.lengthM * Math.sin(pitch);
   assert.ok(Math.abs(plan.lengthM ** 2 - (plan.runM ** 2 + plan.riseM ** 2)) < 1e-6);
   assert.ok(Math.abs(verticalRiseAlongSlope - plan.riseM) < 1e-6);
-  assert.ok(Math.abs(plan.lowerSurfaceCenterY + rampThicknessM / 2 - roadSurfaceCenterY) < 1e-6);
-  assert.ok(Math.abs(deckCenterY + rampThicknessM / 2 - (deckCenterY + rampThicknessM / 2)) < 1e-6);
+  const lowerCenterAtEnd = plan.centerY - verticalRiseAlongSlope / 2;
+  const upperCenterAtEnd = plan.centerY + verticalRiseAlongSlope / 2;
+  assert.ok(Math.abs(lowerCenterAtEnd - plan.lowerSurfaceCenterY) < 1e-6);
+  assert.ok(Math.abs(upperCenterAtEnd - deckCenterY) < 1e-6);
+  assert.ok(Math.abs(lowerCenterAtEnd + rampThicknessM / 2 - roadSurfaceCenterY) < 1e-6);
+  assert.ok(Math.abs(upperCenterAtEnd + rampThicknessM / 2 - (deckCenterY + rampThicknessM / 2)) < 1e-6);
 });
 
 test("both overpass approach ramps rise toward the elevated deck", () => {
