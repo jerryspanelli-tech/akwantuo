@@ -142,11 +142,12 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       batch.positions.push(...ribbon.positions.slice(start, start + 12));
       batch.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
-    // Keep short linear descriptors for roadside details while those details
-    // are migrated to continuous ribbons in the next pass. Without this,
-    // a multi-kilometre route segment is assigned only to its midpoint chunk,
-    // leaving the same road invisible in every other chunk it crosses.
-    const points = subdividePolyline(path.points, 100);
+    // Roadside markings and kerbs must follow the exact same smoothed
+    // centreline as the asphalt ribbon. Using authored straight control-point
+    // chords here makes edge lines cut across bends and drift outside the road.
+    // The ribbon samples are short enough that each marking segment tracks
+    // the local curve while retaining deterministic chunk ownership.
+    const points = ribbon.sampledPoints;
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
