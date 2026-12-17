@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
-import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions } from "../world/roadGeometry";
+import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -308,20 +308,36 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               if (markingPlan.centerLine) {
                 for (let mark = 12; mark < length - 4; mark += 34) {
                   const t = mark / length;
-                  await addBox(roadSegmentId + " broken yellow centre marking", a.x + dx * t, ROAD_MARKING_Y, a.z + dz * t, 0.16, 0.025, 8, yellow, yaw);
+                  const point = { x: a.x + dx * t, z: a.z + dz * t };
+                  if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
+                  await addBox(roadSegmentId + " broken yellow centre marking", point.x, ROAD_MARKING_Y, point.z, 0.16, 0.025, 8, yellow, yaw);
                 }
               }
               if (markingPlan.edgeLines) {
                 for (const side of [-1, 1]) {
                   const offset = side * (width / 2 - 0.28);
-                  await addBox("Urban road edge marking", x + nx * offset, ROAD_MARKING_Y, z + nz * offset, 0.12, 0.025, length, white, yaw);
+                  for (let along = 0; along < length; along += 20) {
+                    const sectionLength = Math.min(20, length - along);
+                    const t = (along + sectionLength / 2) / length;
+                    const point = { x: a.x + dx * t, z: a.z + dz * t };
+                    if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
+                    await addBox("Urban road edge marking", point.x + nx * offset, ROAD_MARKING_Y,
+                      point.z + nz * offset, 0.12, 0.025, sectionLength + 0.2, white, yaw);
+                  }
                 }
               }
             }
             if (!motorway && width <= 14) {
               for (const side of [-1, 1]) {
                 const offset = side * (width / 2 + 0.18);
-                await addBox("Roadside kerb", x + nx * offset, ROAD_KERB_Y, z + nz * offset, 0.3, 0.24, length, concrete, yaw);
+                for (let along = 0; along < length; along += 20) {
+                  const sectionLength = Math.min(20, length - along);
+                  const t = (along + sectionLength / 2) / length;
+                  const point = { x: a.x + dx * t, z: a.z + dz * t };
+                  if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 3))) continue;
+                  await addBox("Roadside kerb", point.x + nx * offset, ROAD_KERB_Y,
+                    point.z + nz * offset, 0.3, 0.24, sectionLength + 0.2, concrete, yaw);
+                }
               }
             }
         }
