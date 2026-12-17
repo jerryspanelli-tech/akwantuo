@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
-import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
+import { buildRoadCenterlineDashes, buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampCenterOffset, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -120,6 +120,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
   type RoadRibbonChunk = { roadSegmentId: string; positions: number[]; indices: number[] };
   const roadRibbonsByChunk = new Map<string, Map<string, RoadRibbonChunk>>();
+  const centerlineDashesByChunk = new Map<string, Array<{ roadSegmentId: string; x: number; z: number; yawDegrees: number }>>();
   const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     const motorway = false;
@@ -148,6 +149,13 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
     // The ribbon samples are short enough that each marking segment tracks
     // the local curve while retaining deterministic chunk ownership.
     const points = ribbon.sampledPoints;
+    if (getRoadMarkingPlan(path.class).centerLine) {
+      for (const dash of buildRoadCenterlineDashes(points, 12, 34, 8)) {
+        addToBucket(centerlineDashesByChunk, chunkKey(dash.x, dash.z), {
+          roadSegmentId: path.id, ...dash
+        });
+      }
+    }
     for (let index = 0; index < points.length - 1; index++) {
       const a = points[index], b = points[index + 1];
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
@@ -286,6 +294,16 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           }
         }
 
+        // Broken yellow centre markings are sampled over each complete smoothed
+        // route, not independently per tiny ribbon segment. This preserves dash
+        // cadence through bends and keeps each dash tangent to the local curve.
+        for (const dash of centerlineDashesByChunk.get(key) ?? []) {
+          const point = { x: dash.x, z: dash.z };
+          if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
+          await addBox(dash.roadSegmentId + " broken yellow centre marking",
+            dash.x, ROAD_MARKING_Y, dash.z, 0.16, 0.025, 8, yellow, dash.yawDegrees);
+        }
+
         // Main arterial network: preserve divided motorway carriageways,
         // planted medians, broken urban centre lines and roadside kerbs.
         for (const segment of arterialSegmentsByChunk.get(key) ?? []) {
@@ -309,14 +327,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
               }
             } else {
               const markingPlan = getRoadMarkingPlan(roadClass);
-              if (markingPlan.centerLine) {
-                for (let mark = 12; mark < length - 4; mark += 34) {
-                  const t = mark / length;
-                  const point = { x: a.x + dx * t, z: a.z + dz * t };
-                  if (roadJunctions.some(junction => isWithinRoadJunctionClearance(point, junction, 2))) continue;
-                  await addBox(roadSegmentId + " broken yellow centre marking", point.x, ROAD_MARKING_Y, point.z, 0.16, 0.025, 8, yellow, yaw);
-                }
-              }
               if (markingPlan.edgeLines) {
                 for (const side of [-1, 1]) {
                   const offset = side * (width / 2 - 0.28);
