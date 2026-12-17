@@ -1,7 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
-import { advanceAmbientTrafficRoute, getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
+import { advanceAmbientTrafficRoute, getAmbientTrafficLanePosition, getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -115,9 +115,9 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   const smoothBeachRoad = sampleAmbientTrafficRoute(beachRoad);
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: smoothSpawnRoad, segment: 0, progress: 0.55, speed: 7.2, lengthM: 4.1, lane: -2.2, direction: 1 },
-    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lengthM: 5.2, lane: 2.3, direction: 1 },
+    { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lengthM: 5.2, lane: -2.3, direction: 1 },
     { root: createVehicle("Osu private saloon traffic", materials.silver, 1.9, 4.2, 1.4), route: smoothBeachRoad, segment: 0, progress: 0.12, speed: 8.5, lengthM: 4.2, lane: -2.2, direction: 1 },
-    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: [...smoothBeachRoad].reverse(), segment: 1, progress: 0.32, speed: 6.1, lengthM: 4.8, lane: 2.2, direction: 1 },
+    { root: createVehicle("Labadi delivery pickup traffic", materials.blue, 2, 4.8, 1.65), route: [...smoothBeachRoad].reverse(), segment: 1, progress: 0.32, speed: 6.1, lengthM: 4.8, lane: -2.2, direction: 1 },
   ];
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
@@ -249,10 +249,15 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
       const length = Math.max(1e-6, Math.hypot(dx, dz));
       const headingX = dx * unit.direction / length;
       const headingZ = dz * unit.direction / length;
+      const lanePosition = getAmbientTrafficLanePosition(
+        { x: a.x + dx * unit.progress, z: a.z + dz * unit.progress },
+        { x: headingX, z: headingZ },
+        unit.lane
+      );
       return {
         unit,
-        x: a.x + dx * unit.progress + headingZ * unit.lane,
-        z: a.z + dz * unit.progress - headingX * unit.lane,
+        x: lanePosition.x,
+        z: lanePosition.z,
         headingX,
         headingZ
       };
@@ -285,9 +290,12 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
       const length = Math.max(1e-6, Math.hypot(dx, dz));
       const headingX = dx * unit.direction;
       const headingZ = dz * unit.direction;
-      const laneX = (headingZ / length) * unit.lane;
-      const laneZ = (-headingX / length) * unit.lane;
-      unit.root.setPosition(a.x + dx * unit.progress + laneX, 0, a.z + dz * unit.progress + laneZ);
+      const lanePosition = getAmbientTrafficLanePosition(
+        { x: a.x + dx * unit.progress, z: a.z + dz * unit.progress },
+        { x: headingX, z: headingZ },
+        unit.lane
+      );
+      unit.root.setPosition(lanePosition.x, 0, lanePosition.z);
       unit.root.setEulerAngles(0, Math.atan2(headingX, headingZ) * 180 / Math.PI, 0);
     }
     for (const walker of walkers) {
