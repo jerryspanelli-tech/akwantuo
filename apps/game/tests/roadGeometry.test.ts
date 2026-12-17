@@ -68,8 +68,8 @@ test("detects a perpendicular four-way junction and builds one connected plus-sh
   assert.ok(patch.indices.every(index => index >= 0 && index < patch.positions.length / 3));
   const xs = patch.positions.filter((_, index) => index % 3 === 0);
   const zs = patch.positions.filter((_, index) => index % 3 === 2);
-  assert.ok(Math.max(...xs) > 10 && Math.min(...xs) < -10);
-  assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
+  assert.ok(Math.max(...xs) > 6 && Math.min(...xs) < -6);
+  assert.ok(Math.max(...zs) > 10 && Math.min(...zs) < -10);
 });
 
 
@@ -85,6 +85,21 @@ test("detects crossings on the rendered smoothed centreline, not only raw contro
   assert.equal(junctions.length, 1,
     "the road ribbons cross after Catmull-Rom smoothing even though raw control segments do not");
   assert.ok(junctions[0].arms.length >= 3);
+});
+
+
+test("junction patch extends only to the half-width of the crossing road", () => {
+  const [junction] = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const xs = patch.positions.filter((_, index) => index % 3 === 0);
+  const zs = patch.positions.filter((_, index) => index % 3 === 2);
+  assert.ok(Math.max(...xs) <= 7 && Math.min(...xs) >= -7,
+    "east/west arms should extend only across half the north/south road width");
+  assert.ok(Math.max(...zs) <= 11 && Math.min(...zs) >= -11,
+    "north/south arms should extend only across half the east/west road width");
 });
 
 test("does not create junctions where roads merely pass close and parallel", () => {
@@ -156,4 +171,20 @@ test("both overpass approach ramps rise toward the elevated deck", () => {
   };
   assert.equal(risesTowardDeck(near, heading), true);
   assert.equal(risesTowardDeck(far, heading + 180), true);
+});
+
+
+test("T-junction patch keeps the through-road width across the closed side", () => {
+  const [junction] = findRoadJunctions([
+    { id: "through-road", widthM: 12, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "north-approach", widthM: 8, points: [{ x: 0, z: 0 }, { x: 0, z: 100 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const southCentrelineBoundary = patch.positions.reduce((maximum, _, index, positions) => {
+    if (index % 3 !== 0) return maximum;
+    const x = positions[index], z = positions[index + 2];
+    return Math.abs(x) < 0.01 && z < 0 ? Math.max(maximum, Math.abs(z)) : maximum;
+  }, 0);
+  assert.ok(southCentrelineBoundary >= 5.9,
+    "the through road must remain connected across its full half-width even where the T has no south arm");
 });

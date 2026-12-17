@@ -182,8 +182,6 @@ export function buildRoadJunctionGeometry(
   if (!Number.isInteger(angularSteps) || angularSteps < 16) {
     throw new Error("Junction boundary requires at least 16 angular steps");
   }
-  const maxWidth = Math.max(...junction.arms.map(arm => arm.widthM));
-  const extension = maxWidth * 1.25 + extensionMarginM;
   const positions = [junction.center.x, 0, junction.center.z];
   const boundary: RoadGeometryPoint[] = [];
 
@@ -193,9 +191,18 @@ export function buildRoadJunctionGeometry(
     let radius = 0;
     for (const arm of junction.arms) {
       const along = dot2(ray, arm.direction);
-      if (along <= 1e-6) continue;
+      // A T-junction has no arm on its closed side, but the through road still
+      // occupies its full width there. Keep the perpendicular ray in the arm's
+      // cross-section instead of collapsing the apron boundary back to centre.
+      if (along < -1e-6) continue;
       const across = Math.abs(cross2(arm.direction, ray));
-      const lengthLimit = extension / along;
+      // Each arm reaches only as far as the half-width of the crossing road.
+      // Using the full widest road width here creates an oversized asphalt blob.
+      const crossingWidth = Math.max(0, ...junction.arms
+        .filter(other => Math.abs(dot2(arm.direction, other.direction)) < 0.94)
+        .map(other => other.widthM));
+      const extension = crossingWidth / 2 + extensionMarginM;
+      const lengthLimit = along <= 1e-6 ? Number.POSITIVE_INFINITY : extension / along;
       const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
       radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
     }
@@ -223,6 +230,6 @@ export function isWithinRoadJunctionClearance(
   if (!(marginM >= 0) || !Number.isFinite(marginM)) {
     throw new Error("Junction clearance margin must be non-negative");
   }
-  const radius = Math.max(...junction.arms.map(arm => arm.widthM)) * 1.25 + marginM;
+  const radius = Math.max(0, ...junction.arms.map(arm => arm.widthM / 2)) + marginM;
   return distance(point, junction.center) <= radius;
 }
