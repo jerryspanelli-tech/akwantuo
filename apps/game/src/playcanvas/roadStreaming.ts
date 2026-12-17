@@ -235,7 +235,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
           meshInstance.castShadow = false;
-          meshInstance.receiveShadow = true;
+          // Flat asphalt is not a useful shadow receiver: shadow-map aliasing
+          // creates long striped acne across the road on desktop and large
+          // triangular artifacts on high-DPI mobile viewports.
+          meshInstance.receiveShadow = false;
           entity.addComponent("render", { meshInstances: [meshInstance] });
           root.addChild(entity);
           await yieldAfterEntity();
