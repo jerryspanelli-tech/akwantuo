@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
-import { buildRoadRibbonGeometry } from "../world/roadGeometry";
+import { buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampPlan } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -120,6 +120,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const arterialSegmentsByChunk = new Map<string, ArterialSegment[]>();
   type RoadRibbonChunk = { roadSegmentId: string; positions: number[]; indices: number[] };
   const roadRibbonsByChunk = new Map<string, Map<string, RoadRibbonChunk>>();
+  const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     const motorway = false;
     const width = path.widthM;
@@ -154,6 +155,16 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
       const bucket = arterialSegmentsByChunk.get(key);
       if (bucket) bucket.push(segment); else arterialSegmentsByChunk.set(key, [segment]);
     }
+  }
+
+  // Build shared junction footprints from the authored centreline network.
+  // These patches sit above the individual ribbons and remove scissor-shaped
+  // surface overlaps without moving or rewriting any approved road route.
+  const roadJunctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
+    id: path.id, widthM: path.widthM, points: path.points
+  })));
+  for (const junction of roadJunctions) {
+    addToBucket(roadJunctionsByChunk, chunkKey(junction.center.x, junction.center.z), junction);
   }
 
   for (const overpass of APPROVED_MAP_OVERPASSES) {
@@ -222,6 +233,28 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           mesh.update();
           const entity = new Entity(batch.roadSegmentId + " continuous road ribbon");
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
+          const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          meshInstance.castShadow = false;
+          meshInstance.receiveShadow = true;
+          entity.addComponent("render", { meshInstances: [meshInstance] });
+          root.addChild(entity);
+          await yieldAfterEntity();
+        }
+
+        // One continuous plus/T-shaped asphalt patch per detected junction.
+        // It overlays the intersecting road ribbons so their edges cannot form
+        // sharp scissor points or visible seams at the centre of the crossing.
+        for (const junction of roadJunctionsByChunk.get(key) ?? []) {
+          const geometry = buildRoadJunctionGeometry(junction);
+          const mesh = new Mesh(app.graphicsDevice);
+          mesh.setPositions(geometry.positions);
+          const normals = new Array(geometry.positions.length).fill(0);
+          for (let normal = 1; normal < normals.length; normal += 3) normals[normal] = 1;
+          mesh.setNormals(normals);
+          mesh.setIndices(geometry.indices);
+          mesh.update();
+          const entity = new Entity("Connected road junction");
+          entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
           meshInstance.castShadow = false;
           meshInstance.receiveShadow = true;
