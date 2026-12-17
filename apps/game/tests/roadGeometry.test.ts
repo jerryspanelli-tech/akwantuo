@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRoadRibbonGeometry, sampleRoadCenterline } from "../src/world/roadGeometry.ts";
+import { APPROVED_MAP_ROAD_PATHS } from "../src/world/approvedMapRoads.ts";
 
 test("samples a straight road without changing its endpoints", () => {
   const points = sampleRoadCenterline([{ x: 0, z: 0 }, { x: 100, z: 0 }], 10);
@@ -88,4 +89,16 @@ test("provides a clearance zone around the junction for markings and kerbs", () 
   assert.equal(isWithinRoadJunctionClearance({ x: 0, z: 0 }, junction), true);
   assert.equal(isWithinRoadJunctionClearance({ x: 10, z: 0 }, junction), true);
   assert.equal(isWithinRoadJunctionClearance({ x: 40, z: 0 }, junction), false);
+});
+
+
+test("finds real intersections in the approved Greater Accra road network", () => {
+  const junctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
+    id: path.id, widthM: path.widthM, points: path.points
+  })));
+  assert.ok(junctions.length > 0, "approved Accra roads should contain connected junctions");
+  assert.ok(junctions.every(junction => junction.arms.length >= 2));
+  assert.ok(junctions.every(junction =>
+    Number.isFinite(junction.center.x) && Number.isFinite(junction.center.z)
+  ));
 });
