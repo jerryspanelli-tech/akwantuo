@@ -107,7 +107,7 @@ try {
     if (worldMap.destinations.length < 20) {
       throw new Error(target.name + ": Greater Accra destination list looks incomplete: " + JSON.stringify(worldMap.destinations));
     }
-    await page.locator("#map-destinations button").filter({ hasText: /^OSU(?:\\s|$)/ }).first().click();
+    await page.locator("#map-destinations button").filter({ hasText: "OSU" }).first().click();
     await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("OSU"));
     if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
       throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
