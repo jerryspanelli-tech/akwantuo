@@ -108,7 +108,8 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   // rendered starter district. Never index the unrelated northern arterial.
   const coastalRoad = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal");
   if (!coastalRoad) throw new Error("Approved Osu coastal arterial is missing.");
-  const { spawnRoad, beachRoad } = getAmbientTrafficRoutes(coastalRoad.points);\n  const smoothSpawnRoad = sampleAmbientTrafficRoute(spawnRoad);\n  const smoothBeachRoad = sampleAmbientTrafficRoute(beachRoad);
+  const { spawnRoad, beachRoad } = getAmbientTrafficRoutes(coastalRoad.points);
+  const smoothSpawnRoad = sampleAmbientTrafficRoute(spawnRoad);\n  const smoothBeachRoad = sampleAmbientTrafficRoute(beachRoad);
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: smoothSpawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: [...smoothSpawnRoad].reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
