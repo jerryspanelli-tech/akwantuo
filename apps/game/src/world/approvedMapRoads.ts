@@ -34,6 +34,11 @@ export function getOverpassRampPlan(deckHeightM: number, lowerSurfaceCenterY = -
 }
 
 
+/** Horizontal centre offset from the deck centre to either ramp centre. */
+export function getOverpassRampCenterOffset(deckLengthM: number, horizontalRunM: number): number {
+  return deckLengthM / 2 + horizontalRunM / 2;
+}
+
 /** Returns the correct yaw and signed pitch for either side of an elevated crossing. */
 export function getOverpassRampRotation(
   headingDegrees: number, pitchDegrees: number, end: -1 | 1
