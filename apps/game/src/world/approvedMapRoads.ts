@@ -21,13 +21,15 @@ export function getRoadMarkingPlan(roadClass: "primary" | "collector" | "local")
     : { centerLine: true, edgeLines: true };
 }
 
-export function getOverpassRampPlan(deckHeightM: number, groundY = -0.22, rampLengthM = 45) {
-  const riseM = Math.max(0, deckHeightM - groundY);
+export function getOverpassRampPlan(deckHeightM: number, lowerSurfaceCenterY = -0.22, horizontalRunM = 45) {
+  const riseM = Math.max(0, deckHeightM - lowerSurfaceCenterY);
   return {
-    lengthM: rampLengthM,
+    runM: horizontalRunM,
+    lengthM: Math.hypot(horizontalRunM, riseM),
     riseM,
-    centerY: (deckHeightM + groundY) / 2,
-    pitchDegrees: Math.atan2(riseM, rampLengthM) * 180 / Math.PI
+    lowerSurfaceCenterY,
+    centerY: (deckHeightM + lowerSurfaceCenterY) / 2,
+    pitchDegrees: Math.atan2(riseM, horizontalRunM) * 180 / Math.PI
   };
 }
 
