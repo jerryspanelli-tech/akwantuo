@@ -116,6 +116,10 @@ try {
     await page.waitForTimeout(500);
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-smoke.png", fullPage: false });
 
+    // Release the first PlayCanvas/WebGL page before opening the lighting
+    // scenarios. Keeping both GPU contexts alive can starve SwiftShader in CI.
+    await page.close();
+
     // Capture deterministic midday and midnight states so visual coverage does
     // not depend on the real Accra time when CI happens to run.
     // Full day/night scene boots are expensive under CI SwiftShader. Run them once
@@ -164,7 +168,7 @@ try {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
     }
     console.log(target.name + ": PlayCanvas boot, WebGL2, controls, world map and viewport checks passed", {
-      ...boot, playerModel: await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel)
+      ...boot, playerModel: boot.playerModel
     });
     await context.close();
   }
