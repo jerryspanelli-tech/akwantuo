@@ -211,3 +211,36 @@ test("overpass height query does not snap a vehicle outside the ramp or deck cor
   };
   assert.equal(getOverpassDrivingHeight(farAway, bridge.headingDegrees, bridge), null);
 });
+
+
+test("central coast and Nungua T-junctions use separate, near-perpendicular approaches", () => {
+  const coast = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-local-central-coast-link")!;
+  const coastal = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal")!;
+  const nungua = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-local-nungua-collector")!;
+  const coastJoin = coast.mapPoints.at(-1)!;
+  const coastApproach = coast.mapPoints.at(-2)!;
+  const coastalTangent = {
+    x: coastal.mapPoints[5].x - coastal.mapPoints[4].x,
+    y: coastal.mapPoints[5].y - coastal.mapPoints[4].y
+  };
+  const coastTangent = { x: coastJoin.x - coastApproach.x, y: coastJoin.y - coastApproach.y };
+  const angle = (a: {x:number;y:number}, b: {x:number;y:number}) =>
+    Math.acos(Math.min(1, Math.abs((a.x*b.x+a.y*b.y) /
+      (Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y))))) * 180 / Math.PI;
+  assert.ok(angle(coastTangent, coastalTangent) >= 75,
+    "central–coast connector should enter the coastal arterial close to perpendicular");
+  assert.notDeepEqual(nungua.mapPoints[0], coastJoin,
+    "Nungua must not share the central–coast connector's exact coastal junction");
+  const nunguaApproach = {
+    x: nungua.mapPoints[1].x - nungua.mapPoints[0].x,
+    y: nungua.mapPoints[1].y - nungua.mapPoints[0].y
+  };
+  const coastalAtNungua = {
+    x: coastal.mapPoints[5].x - coastal.mapPoints[4].x,
+    y: coastal.mapPoints[5].y - coastal.mapPoints[4].y
+  };
+  assert.ok(angle(nunguaApproach, coastalAtNungua) >= 75,
+    "Nungua collector should form a clear T-entry instead of a shallow merge");
+  assert.deepEqual(nungua.mapPoints.at(-1), { x: 430, y: 480 },
+    "keep the existing Nungua-side destination");
+});
