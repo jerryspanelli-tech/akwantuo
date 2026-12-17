@@ -29,6 +29,12 @@ test("builds a constant-width ribbon with connected triangle indices", () => {
   assert.equal(geometry.indices.length, (geometry.sampledPoints.length - 1) * 6);
   assert.ok(geometry.positions.every(Number.isFinite));
   assert.ok(geometry.indices.every(index => index >= 0 && index < geometry.positions.length / 3));
+  const [ia, ib, ic] = geometry.indices;
+  const ax = geometry.positions[ia * 3], az = geometry.positions[ia * 3 + 2];
+  const bx = geometry.positions[ib * 3], bz = geometry.positions[ib * 3 + 2];
+  const cx = geometry.positions[ic * 3], cz = geometry.positions[ic * 3 + 2];
+  const upNormalY = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+  assert.ok(upNormalY > 0, "road triangles must face upward");
   for (let i = 0; i < geometry.sampledPoints.length; i++) {
     const left = geometry.positions.slice(i * 6, i * 6 + 3);
     const right = geometry.positions.slice(i * 6 + 3, i * 6 + 6);
