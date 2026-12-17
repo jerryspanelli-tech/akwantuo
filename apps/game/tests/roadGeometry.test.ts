@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRoadRibbonGeometry, sampleRoadCenterline } from "../src/world/roadGeometry.ts";
-import { APPROVED_MAP_ROAD_PATHS } from "../src/world/approvedMapRoads.ts";
+import { APPROVED_MAP_ROAD_PATHS, getOverpassRampRotation } from "../src/world/approvedMapRoads.ts";
 
 test("samples a straight road without changing its endpoints", () => {
   const points = sampleRoadCenterline([{ x: 0, z: 0 }, { x: 100, z: 0 }], 10);
@@ -101,4 +101,20 @@ test("finds real intersections in the approved Greater Accra road network", () =
   assert.ok(junctions.every(junction =>
     Number.isFinite(junction.center.x) && Number.isFinite(junction.center.z)
   ));
+});
+
+
+test("both overpass approach ramps rise toward the elevated deck", () => {
+  const heading = 37;
+  const pitch = 7.25;
+  const near = getOverpassRampRotation(heading, pitch, -1);
+  const far = getOverpassRampRotation(heading, pitch, 1);
+  assert.equal(near.yawDegrees, heading);
+  assert.equal(far.yawDegrees, heading + 180);
+  assert.equal(near.pitchDegrees, -pitch);
+  assert.equal(far.pitchDegrees, pitch);
+  // In PlayCanvas, a negative X pitch raises local +Z; reversing yaw and
+  // pitch makes local -Z rise on the far approach, toward the same deck.
+  assert.ok(near.pitchDegrees < 0);
+  assert.ok(far.pitchDegrees > 0);
 });
