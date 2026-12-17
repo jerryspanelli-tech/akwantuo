@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ["fix/**", "feat/osm-accra-reference"]
   push:
-    branches: [main, "chore/**"]
+    branches: [main, "chore/**", "fix/**"]
     paths:
       - "apps/game/**"
       - "packages/shared/**"
