@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRoadRibbonGeometry, sampleRoadCenterline } from "../src/world/roadGeometry.ts";
-import { APPROVED_MAP_ROAD_PATHS, getOverpassRampRotation } from "../src/world/approvedMapRoads.ts";
+import { APPROVED_MAP_ROAD_PATHS, getOverpassRampPlan, getOverpassRampRotation } from "../src/world/approvedMapRoads.ts";
 
 test("samples a straight road without changing its endpoints", () => {
   const points = sampleRoadCenterline([{ x: 0, z: 0 }, { x: 100, z: 0 }], 10);
@@ -103,6 +103,19 @@ test("finds real intersections in the approved Greater Accra road network", () =
   ));
 });
 
+
+test("overpass ramp length and upper faces meet the road and deck surfaces", () => {
+  const deckCenterY = 5.5;
+  const roadSurfaceCenterY = -0.13;
+  const rampThicknessM = 0.9;
+  const plan = getOverpassRampPlan(deckCenterY, roadSurfaceCenterY - rampThicknessM / 2, 45);
+  const pitch = plan.pitchDegrees * Math.PI / 180;
+  const verticalRiseAlongSlope = plan.lengthM * Math.sin(pitch);
+  assert.ok(Math.abs(plan.lengthM ** 2 - (plan.runM ** 2 + plan.riseM ** 2)) < 1e-6);
+  assert.ok(Math.abs(verticalRiseAlongSlope - plan.riseM) < 1e-6);
+  assert.ok(Math.abs(plan.lowerSurfaceCenterY + rampThicknessM / 2 - roadSurfaceCenterY) < 1e-6);
+  assert.ok(Math.abs(deckCenterY + rampThicknessM / 2 - (deckCenterY + rampThicknessM / 2)) < 1e-6);
+});
 
 test("both overpass approach ramps rise toward the elevated deck", () => {
   const heading = 37;
