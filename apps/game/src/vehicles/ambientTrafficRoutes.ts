@@ -135,3 +135,59 @@ export function sampleAmbientTrafficRoute(
   }
   return sampled;
 }
+
+export type AmbientTrafficNearbyVehicle = Readonly<{
+  x: number;
+  z: number;
+  headingX: number;
+  headingZ: number;
+  lengthM: number;
+}>;
+
+/**
+ * Reduce speed for a vehicle directly ahead in the same lane. Vehicles in
+ * opposing lanes or travelling in the opposite direction are not obstacles
+ * for this simple local spacing model.
+ */
+export function getAmbientTrafficSpeedFactor(
+  position: WorldRoadPoint,
+  heading: WorldRoadPoint,
+  vehicleLengthM: number,
+  nearbyVehicles: readonly AmbientTrafficNearbyVehicle[],
+  laneToleranceM = 2.6,
+  comfortableGapM = 10,
+  emergencyGapM = 1
+): number {
+  const headingLength = Math.hypot(heading.x, heading.z);
+  if (![position.x, position.z, heading.x, heading.z, vehicleLengthM, laneToleranceM, comfortableGapM, emergencyGapM].every(Number.isFinite) ||
+      headingLength <= 1e-6 || vehicleLengthM <= 0 || laneToleranceM <= 0 ||
+      comfortableGapM <= emergencyGapM || emergencyGapM < 0 ||
+      nearbyVehicles.some((vehicle) => ![vehicle.x, vehicle.z, vehicle.headingX, vehicle.headingZ, vehicle.lengthM].every(Number.isFinite) ||
+        Math.hypot(vehicle.headingX, vehicle.headingZ) <= 1e-6 || vehicle.lengthM <= 0)) {
+    throw new Error("Invalid ambient traffic spacing input.");
+  }
+  const forwardX = heading.x / headingLength;
+  const forwardZ = heading.z / headingLength;
+  let speedFactor = 1;
+  for (const vehicle of nearbyVehicles) {
+    const otherHeadingLength = Math.hypot(vehicle.headingX, vehicle.headingZ);
+    const otherForwardX = vehicle.headingX / otherHeadingLength;
+    const otherForwardZ = vehicle.headingZ / otherHeadingLength;
+    const directionAlignment = forwardX * otherForwardX + forwardZ * otherForwardZ;
+    if (directionAlignment < 0.8) continue;
+
+    const dx = vehicle.x - position.x;
+    const dz = vehicle.z - position.z;
+    const longitudinalDistance = dx * forwardX + dz * forwardZ;
+    if (longitudinalDistance <= 0) continue;
+    const lateralDistance = Math.abs(dx * -forwardZ + dz * forwardX);
+    if (lateralDistance > laneToleranceM) continue;
+
+    const bumperGap = longitudinalDistance - (vehicleLengthM + vehicle.lengthM) * 0.5;
+    const factor = Math.max(0, Math.min(1,
+      (bumperGap - emergencyGapM) / (comfortableGapM - emergencyGapM)));
+    speedFactor = Math.min(speedFactor, factor);
+    if (speedFactor === 0) break;
+  }
+  return speedFactor;
+}
