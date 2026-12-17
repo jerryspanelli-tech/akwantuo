@@ -35,3 +35,36 @@ export function isVehiclePathClear(
   const requiredClearance = movingTo.radiusM + stationary.radiusM;
   return distanceToSegment(stationary, movingFrom, movingTo) >= requiredClearance;
 }
+
+
+export type MovementPoint = Readonly<{ x: number; z: number }>;
+
+/**
+ * Samples a proposed movement segment so a fast frame cannot tunnel through
+ * a thin blocker. Returns the furthest safe sample, or null when the start
+ * point is already blocked.
+ */
+export function findLastSafePathPosition(
+  from: MovementPoint,
+  to: MovementPoint,
+  maxStepM: number,
+  isBlocked: (point: MovementPoint) => boolean
+): MovementPoint | null {
+  if (![from.x, from.z, to.x, to.z, maxStepM].every(Number.isFinite) || maxStepM <= 0) {
+    throw new Error("Invalid swept movement path or step size.");
+  }
+  if (isBlocked(from)) return null;
+  const distance = Math.hypot(to.x - from.x, to.z - from.z);
+  const steps = Math.max(1, Math.ceil(distance / maxStepM));
+  let lastSafe = from;
+  for (let index = 1; index <= steps; index++) {
+    const amount = index / steps;
+    const point = {
+      x: from.x + (to.x - from.x) * amount,
+      z: from.z + (to.z - from.z) * amount
+    };
+    if (isBlocked(point)) return lastSafe;
+    lastSafe = point;
+  }
+  return lastSafe;
+}
