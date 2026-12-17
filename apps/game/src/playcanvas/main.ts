@@ -9,7 +9,7 @@ import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getOverpassDrivingHeight } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, approvedMapPointToWorld, getOverpassDrivingHeight } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
@@ -139,8 +139,20 @@ async function boot() {
   const blockerIndex = createWorldBlockerIndex(blockers);
 
   loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
+  const roadAuditLocations = {
+    coastal: { x: 380, y: 455 },
+    eastlegon: { x: 387, y: 263 },
+    dansoman: { x: 138, y: 244 },
+    tema: { x: 587, y: 377 },
+    airport: { x: 300, y: 261 }
+  } as const;
+  const roadAuditName = new URLSearchParams(window.location.search).get("akwantuoRoadAudit") as keyof typeof roadAuditLocations | null;
+  const roadAuditPoint = roadAuditName ? roadAuditLocations[roadAuditName] : undefined;
+  const roadAuditSpawn = roadAuditPoint ? approvedMapPointToWorld(roadAuditPoint) : world.spawn;
+  if (roadAuditName && !roadAuditPoint) throw new Error("Unknown AKWANTUO road audit location: " + roadAuditName);
   const player = new Entity("Player");
-  player.setPosition(world.spawn.x, 0, world.spawn.z);
+  player.setPosition(roadAuditSpawn.x, 0, roadAuditSpawn.z);
+  if (roadAuditName) document.documentElement.dataset.akwantuoRoadAudit = roadAuditName;
   app.root.addChild(player);
 
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
@@ -879,10 +891,10 @@ async function boot() {
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = inVehicle ? 10 : 7.5;
-    const height = inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    const distance = roadAuditName ? 62 : inVehicle ? 10 : 7.5;
+    const height = roadAuditName ? 43 : inVehicle ? 4.4 : 3.6;
+    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + (roadAuditName ? 0 : cameraPitch * 0.08), focus.z - Math.cos(yaw) * distance);
+    camera.lookAt(focus.x, focus.y + (roadAuditName ? 0 : 1.15), focus.z);
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
     worldMapHud.update(step);
