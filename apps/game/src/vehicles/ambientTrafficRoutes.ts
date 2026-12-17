@@ -50,24 +50,48 @@ export function sampleAmbientTrafficRoute(
     throw new Error("Ambient traffic smoothing requires at least three finite route points and two subdivisions.");
   }
 
-  const sampled: WorldRoadPoint[] = [];
   const count = route.length;
+  const approach: WorldRoadPoint[] = [];
+  const departure: WorldRoadPoint[] = [];
   for (let index = 0; index < count; index += 1) {
-    const p0 = route[(index - 1 + count) % count];
-    const p1 = route[index];
-    const p2 = route[(index + 1) % count];
-    const p3 = route[(index + 2) % count];
-    for (let step = 0; step < subdivisionsPerSegment; step += 1) {
+    const previous = route[(index - 1 + count) % count];
+    const current = route[index];
+    const next = route[(index + 1) % count];
+    const incomingLength = Math.hypot(current.x - previous.x, current.z - previous.z);
+    const outgoingLength = Math.hypot(next.x - current.x, next.z - current.z);
+    if (incomingLength <= 1e-6 || outgoingLength <= 1e-6) {
+      throw new Error("Ambient traffic route cannot contain duplicate adjacent points.");
+    }
+    const cut = Math.min(20, incomingLength * 0.2, outgoingLength * 0.2);
+    approach.push({
+      x: current.x + ((previous.x - current.x) / incomingLength) * cut,
+      z: current.z + ((previous.z - current.z) / incomingLength) * cut
+    });
+    departure.push({
+      x: current.x + ((next.x - current.x) / outgoingLength) * cut,
+      z: current.z + ((next.z - current.z) / outgoingLength) * cut
+    });
+  }
+
+  const sampled: WorldRoadPoint[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const current = route[index];
+    const start = approach[index];
+    const end = departure[index];
+    for (let step = 0; step <= subdivisionsPerSegment; step += 1) {
       const t = step / subdivisionsPerSegment;
-      const t2 = t * t;
-      const t3 = t2 * t;
+      const inverse = 1 - t;
       sampled.push({
-        x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t +
-          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
-          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
-        z: 0.5 * ((2 * p1.z) + (-p0.z + p2.z) * t +
-          (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
-          (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+        x: inverse * inverse * start.x + 2 * inverse * t * current.x + t * t * end.x,
+        z: inverse * inverse * start.z + 2 * inverse * t * current.z + t * t * end.z
+      });
+    }
+    const nextStart = approach[(index + 1) % count];
+    for (let step = 1; step < subdivisionsPerSegment; step += 1) {
+      const t = step / subdivisionsPerSegment;
+      sampled.push({
+        x: end.x + (nextStart.x - end.x) * t,
+        z: end.z + (nextStart.z - end.z) * t
       });
     }
   }
