@@ -9,7 +9,7 @@ import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getOverpassDrivingHeight } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
@@ -810,7 +810,12 @@ async function boot() {
         (point) => overlaps(point.x, point.z) ||
           point.x <= -8000 || point.x >= 13000 || point.z <= -4050 || point.z >= 8500
       );
-      if (safeVehiclePosition) vehicle.setPosition(safeVehiclePosition.x, 0, safeVehiclePosition.z);
+      if (safeVehiclePosition) {
+        const overpassHeight = APPROVED_MAP_OVERPASSES
+          .map((overpass) => getOverpassDrivingHeight(safeVehiclePosition, vehicleYaw * 180 / Math.PI, overpass))
+          .find((height): height is number => height !== null);
+        vehicle.setPosition(safeVehiclePosition.x, overpassHeight ?? 0, safeVehiclePosition.z);
+      }
       vehicle.setEulerAngles(0, vehicleYaw * 180 / Math.PI, 0);
       const vehiclePosition = vehicle.getPosition();
       player.setPosition(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z);
