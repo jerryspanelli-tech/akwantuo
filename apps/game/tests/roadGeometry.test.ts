@@ -87,6 +87,21 @@ test("detects crossings on the rendered smoothed centreline, not only raw contro
   assert.ok(junctions[0].arms.length >= 3);
 });
 
+
+test("junction patch extends only to the half-width of the crossing road", () => {
+  const [junction] = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const xs = patch.positions.filter((_, index) => index % 3 === 0);
+  const zs = patch.positions.filter((_, index) => index % 3 === 2);
+  assert.ok(Math.max(...xs) <= 7 && Math.min(...xs) >= -7,
+    "east/west arms should extend only across half the north/south road width");
+  assert.ok(Math.max(...zs) <= 11 && Math.min(...zs) >= -11,
+    "north/south arms should extend only across half the east/west road width");
+});
+
 test("does not create junctions where roads merely pass close and parallel", () => {
   const junctions = findRoadJunctions([
     { id: "a", widthM: 10, points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] },
