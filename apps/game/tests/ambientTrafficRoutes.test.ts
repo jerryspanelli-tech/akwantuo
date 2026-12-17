@@ -27,3 +27,17 @@ test("ambient traffic routes are non-zero and remain in the approved coastal cor
     }
   }
 });
+
+test("ambient traffic route sampling rounds corners into continuous smooth curves", async () => {
+  const { sampleAmbientTrafficRoute } = await import("../src/vehicles/ambientTrafficRoutes.ts");
+  const route = sampleAmbientTrafficRoute([
+    { x: 0, z: 0 },
+    { x: 100, z: 0 },
+    { x: 100, z: 100 }
+  ], 8);
+  assert.ok(route.length >= 24);
+  assert.ok(route.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z)));
+  const firstTurn = route.findIndex((point) => point.x > 95 && point.z > 5);
+  assert.ok(firstTurn > 0, "curve should begin before the sharp corner");
+  assert.ok(route[firstTurn].x < 100 && route[firstTurn].z < 10);
+});
