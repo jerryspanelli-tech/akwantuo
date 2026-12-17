@@ -260,7 +260,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
           meshInstance.castShadow = false;
-          meshInstance.receiveShadow = true;
+          meshInstance.receiveShadow = false;
           entity.addComponent("render", { meshInstances: [meshInstance] });
           root.addChild(entity);
           await yieldAfterEntity();
