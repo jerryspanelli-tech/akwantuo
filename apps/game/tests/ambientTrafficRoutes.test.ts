@@ -41,3 +41,14 @@ test("ambient traffic route sampling rounds corners into continuous smooth curve
   assert.ok(firstTurn > 0, "curve should begin before the sharp corner");
   assert.ok(route[firstTurn].x < 100 && route[firstTurn].z < 25);
 });
+
+test("ambient traffic reverses at route endpoints instead of cutting directly back to its start", async () => {
+  const { advanceAmbientTrafficRoute } = await import("../src/vehicles/ambientTrafficRoutes.ts");
+  const route = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }];
+  const atEnd = advanceAmbientTrafficRoute(route, { segment: 1, progress: 0.9, direction: 1 }, 2);
+  assert.deepEqual(atEnd, { segment: 1, progress: 0.9, direction: -1 });
+  const returning = advanceAmbientTrafficRoute(route, atEnd, 4);
+  assert.deepEqual(returning, { segment: 1, progress: 0.5, direction: -1 });
+  const atStart = advanceAmbientTrafficRoute(route, { segment: 0, progress: 0.1, direction: -1 }, 2);
+  assert.deepEqual(atStart, { segment: 0, progress: 0.1, direction: 1 });
+});
