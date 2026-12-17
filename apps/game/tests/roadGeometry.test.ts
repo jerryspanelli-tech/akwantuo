@@ -188,3 +188,21 @@ test("T-junction patch keeps the through-road width across the closed side", () 
   assert.ok(southCentrelineBoundary >= 5.9,
     "the through road must remain connected across its full half-width even where the T has no south arm");
 });
+
+
+import { buildRoadCenterlineDashes } from "../src/world/roadGeometry.ts";
+
+test("places broken centre-line dashes along cumulative distance on the smoothed curve", () => {
+  const curve = buildRoadRibbonGeometry([
+    { x: 0, z: 0 }, { x: 70, z: 0 }, { x: 70, z: 70 }
+  ], 12, 4).sampledPoints;
+  const dashes = buildRoadCenterlineDashes(curve, 12, 26, 8);
+  assert.ok(dashes.length >= 3, "a long curved road must retain its centre-line dashes");
+  assert.ok(dashes.every(dash => Number.isFinite(dash.x) && Number.isFinite(dash.z) && Number.isFinite(dash.yawDegrees)));
+  assert.ok(dashes.some(dash => dash.x > 70 && dash.z > 0),
+    "dashes must follow the rounded curve rather than the original straight control-point chords");
+  const distances = dashes.slice(1).map((dash, index) =>
+    Math.hypot(dash.x - dashes[index].x, dash.z - dashes[index].z));
+  assert.ok(distances.every(distance => distance > 20 && distance < 40),
+    "dash centres should retain the authored 34m repeat along the route");
+});
