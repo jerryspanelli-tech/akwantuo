@@ -209,3 +209,15 @@ export function buildRoadJunctionGeometry(
   }
   return { positions, indices };
 }
+
+
+/** True inside the central junction apron, where lane markings and kerbs must stop. */
+export function isWithinRoadJunctionClearance(
+  point: RoadGeometryPoint, junction: RoadJunction, marginM = 0
+): boolean {
+  if (!(marginM >= 0) || !Number.isFinite(marginM)) {
+    throw new Error("Junction clearance margin must be non-negative");
+  }
+  const radius = Math.max(...junction.arms.map(arm => arm.widthM)) * 1.25 + marginM;
+  return distance(point, junction.center) <= radius;
+}
