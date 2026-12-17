@@ -1,6 +1,7 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { getAmbientTrafficRoutes } from "../vehicles/ambientTrafficRoutes";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -103,17 +104,11 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     return root;
   }
 
-  // Ambient vehicles use the same approved road centrelines as the rendered network.
-  // These Osu slices keep the starter traffic on the visible playable arterial.
-  const osuRoad = APPROVED_MAP_ROAD_PATHS[0].points.map((point) => ({ x: point.x, z: point.z }));
-  const interpolateRoadPoint = (a: Point, b: Point, t: number): Point => ({
-    x: a.x + (b.x - a.x) * t,
-    z: a.z + (b.z - a.z) * t
-  });
-  const osuWestApproach = interpolateRoadPoint(osuRoad[2], osuRoad[3], 0.85);
-  const osuEastApproach = interpolateRoadPoint(osuRoad[3], osuRoad[4], 0.15);
-  const spawnRoad: Point[] = [osuWestApproach, osuRoad[3], osuEastApproach];
-  const beachRoad: Point[] = [osuRoad[3], osuEastApproach, osuRoad[4]];
+  // Ambient traffic follows the same approved coastal road geometry as the
+  // rendered starter district. Never index the unrelated northern arterial.
+  const coastalRoad = APPROVED_MAP_ROAD_PATHS.find((road) => road.id === "approved-primary-coastal");
+  if (!coastalRoad) throw new Error("Approved Osu coastal arterial is missing.");
+  const { spawnRoad, beachRoad } = getAmbientTrafficRoutes(coastalRoad.points);
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.55, speed: 7.2, lane: -2.2 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.42, speed: 5.6, lane: 2.3 },
