@@ -45,7 +45,7 @@ try {
       const canvas = document.querySelector("#application");
       const rect = canvas?.getBoundingClientRect();
       const gl = canvas?.getContext("webgl2");
-      const controls = ["#stick", "#jump", "#interact", "#exit", "#accelerate", "#reverse", "#minimap"];
+      const controls = ["#stick", "#jump", "#interact", "#exit", "#accelerate", "#reverse", "#map-toggle"];
       return {
         ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
         playerModel: document.documentElement.dataset.akwantuoPlayerModel ?? "",
@@ -72,17 +72,6 @@ try {
       return model !== "" && model !== "loading";
     }, undefined, { timeout: 30000 });
     await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
-
-    const minimap = await page.evaluate(() => {
-      const canvas = document.querySelector("#minimap");
-      const context = canvas?.getContext("2d");
-      if (!canvas || !context) return { exists: false, painted: false };
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let painted = false;
-      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) { painted = true; break; }
-      return { exists: true, painted };
-    });
-    if (!minimap.exists || !minimap.painted) throw new Error(target.name + ": minimap did not render: " + JSON.stringify(minimap));
 
     // Exercise the actual PlayCanvas Greater Accra map HUD, not the retired Babylon preview.
     await page.locator("#map-toggle").click();
@@ -174,8 +163,8 @@ try {
     if (pageErrors.length || failedLocalRequests.length) {
       throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
     }
-    console.log(target.name + ": PlayCanvas boot, WebGL2, controls, minimap and viewport checks passed", {
-      ...boot, playerModel: await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel), minimap
+    console.log(target.name + ": PlayCanvas boot, WebGL2, controls, world map and viewport checks passed", {
+      ...boot, playerModel: await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel)
     });
     await context.close();
   }
