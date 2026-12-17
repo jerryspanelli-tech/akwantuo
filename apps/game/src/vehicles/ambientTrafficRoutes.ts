@@ -33,67 +33,105 @@ export function getAmbientTrafficRoutes(
   };
 }
 
+export type AmbientTrafficRouteCursor = Readonly<{
+  segment: number;
+  progress: number;
+  direction: 1 | -1;
+}>;
+
+/** Advance along an open route and reverse at its endpoints without a shortcut. */
+export function advanceAmbientTrafficRoute(
+  route: readonly WorldRoadPoint[],
+  cursor: AmbientTrafficRouteCursor,
+  distanceM: number
+): AmbientTrafficRouteCursor {
+  if (route.length < 2 ||
+      route.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.z)) ||
+      !Number.isInteger(cursor.segment) || cursor.segment < 0 || cursor.segment >= route.length - 1 ||
+      !Number.isFinite(cursor.progress) || cursor.progress < 0 || cursor.progress > 1 ||
+      (cursor.direction !== 1 && cursor.direction !== -1) ||
+      !Number.isFinite(distanceM) || distanceM < 0 ||
+      route.slice(1).some((point, index) => Math.hypot(point.x - route[index].x, point.z - route[index].z) <= 1e-6)) {
+    throw new Error("Invalid ambient traffic route cursor or movement distance.");
+  }
+  let segment = cursor.segment;
+  let progress = cursor.progress;
+  let direction = cursor.direction;
+  let remaining = distanceM;
+  while (remaining > 1e-8) {
+    const a = route[segment];
+    const b = route[segment + 1];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const available = (direction === 1 ? 1 - progress : progress) * length;
+    if (remaining < available - 1e-8) {
+      progress += direction * remaining / length;
+      remaining = 0;
+    } else {
+      remaining = Math.max(0, remaining - available);
+      if (direction === 1) {
+        progress = 1;
+        if (segment === route.length - 2) direction = -1;
+        else { segment += 1; progress = 0; }
+      } else {
+        progress = 0;
+        if (segment === 0) direction = 1;
+        else { segment -= 1; progress = 1; }
+      }
+    }
+  }
+  return { segment, progress, direction };
+}
+
 /**
- * Sample a closed ambient traffic loop with Catmull–Rom interpolation.
- * The returned points retain the authored route order while rounding sharp
- * control-point corners, avoiding the abrupt heading changes of straight
- * point-to-point interpolation.
+ * Sample an open ambient route. Interior corners are rounded with quadratic
+ * fillets; endpoints remain endpoints so traffic can reverse there safely.
  */
 export function sampleAmbientTrafficRoute(
   route: readonly WorldRoadPoint[],
   subdivisionsPerSegment = 8
 ): readonly WorldRoadPoint[] {
-  if (route.length < 3 ||
+  if (route.length < 2 ||
       !Number.isInteger(subdivisionsPerSegment) ||
       subdivisionsPerSegment < 2 ||
-      route.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.z))) {
-    throw new Error("Ambient traffic smoothing requires at least three finite route points and two subdivisions.");
+      route.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.z)) ||
+      route.slice(1).some((point, index) => Math.hypot(point.x - route[index].x, point.z - route[index].z) <= 1e-6)) {
+    throw new Error("Ambient traffic smoothing requires a finite open route with non-zero segments.");
   }
-
-  const count = route.length;
-  const approach: WorldRoadPoint[] = [];
-  const departure: WorldRoadPoint[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const previous = route[(index - 1 + count) % count];
-    const current = route[index];
-    const next = route[(index + 1) % count];
-    const incomingLength = Math.hypot(current.x - previous.x, current.z - previous.z);
-    const outgoingLength = Math.hypot(next.x - current.x, next.z - current.z);
-    if (incomingLength <= 1e-6 || outgoingLength <= 1e-6) {
-      throw new Error("Ambient traffic route cannot contain duplicate adjacent points.");
-    }
+  const sampled: WorldRoadPoint[] = [route[0]];
+  let current = route[0];
+  for (let index = 1; index < route.length - 1; index += 1) {
+    const previous = route[index - 1];
+    const corner = route[index];
+    const next = route[index + 1];
+    const incomingLength = Math.hypot(corner.x - previous.x, corner.z - previous.z);
+    const outgoingLength = Math.hypot(next.x - corner.x, next.z - corner.z);
     const cut = Math.min(20, incomingLength * 0.2, outgoingLength * 0.2);
-    approach.push({
-      x: current.x + ((previous.x - current.x) / incomingLength) * cut,
-      z: current.z + ((previous.z - current.z) / incomingLength) * cut
-    });
-    departure.push({
-      x: current.x + ((next.x - current.x) / outgoingLength) * cut,
-      z: current.z + ((next.z - current.z) / outgoingLength) * cut
-    });
-  }
-
-  const sampled: WorldRoadPoint[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const current = route[index];
-    const start = approach[index];
-    const end = departure[index];
-    for (let step = 0; step <= subdivisionsPerSegment; step += 1) {
+    const approach = {
+      x: corner.x - (corner.x - previous.x) / incomingLength * cut,
+      z: corner.z - (corner.z - previous.z) / incomingLength * cut
+    };
+    const departure = {
+      x: corner.x + (next.x - corner.x) / outgoingLength * cut,
+      z: corner.z + (next.z - corner.z) / outgoingLength * cut
+    };
+    for (let step = 1; step <= subdivisionsPerSegment; step += 1) {
+      const t = step / subdivisionsPerSegment;
+      sampled.push({ x: current.x + (approach.x - current.x) * t, z: current.z + (approach.z - current.z) * t });
+    }
+    for (let step = 1; step <= subdivisionsPerSegment; step += 1) {
       const t = step / subdivisionsPerSegment;
       const inverse = 1 - t;
       sampled.push({
-        x: inverse * inverse * start.x + 2 * inverse * t * current.x + t * t * end.x,
-        z: inverse * inverse * start.z + 2 * inverse * t * current.z + t * t * end.z
+        x: inverse * inverse * approach.x + 2 * inverse * t * corner.x + t * t * departure.x,
+        z: inverse * inverse * approach.z + 2 * inverse * t * corner.z + t * t * departure.z
       });
     }
-    const nextStart = approach[(index + 1) % count];
-    for (let step = 1; step < subdivisionsPerSegment; step += 1) {
-      const t = step / subdivisionsPerSegment;
-      sampled.push({
-        x: end.x + (nextStart.x - end.x) * t,
-        z: end.z + (nextStart.z - end.z) * t
-      });
-    }
+    current = departure;
+  }
+  const endpoint = route[route.length - 1];
+  for (let step = 1; step <= subdivisionsPerSegment; step += 1) {
+    const t = step / subdivisionsPerSegment;
+    sampled.push({ x: current.x + (endpoint.x - current.x) * t, z: current.z + (endpoint.z - current.z) * t });
   }
   return sampled;
 }
