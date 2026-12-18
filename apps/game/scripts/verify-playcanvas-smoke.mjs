@@ -23,7 +23,17 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     const failedLocalRequests = [];
+    const consoleErrors = [];
+    const failedResponses = [];
     page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+    page.on("response", response => {
+      if (response.url().startsWith(origin) && response.status() >= 400) {
+        failedResponses.push(response.status() + " " + response.url());
+      }
+    });
     page.on("requestfailed", request => {
       if (request.url().startsWith(origin)) {
         failedLocalRequests.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
@@ -36,10 +46,24 @@ try {
       throw new Error(target.name + ": root redirect did not open the PlayCanvas page: " + page.url());
     }
 
-    await page.waitForFunction(() => {
-      const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
-      return state === "true" || state === "false";
-    }, undefined, { timeout: 60000 });
+    try {
+      await page.waitForFunction(() => {
+        const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
+        return state === "true" || state === "false";
+      }, undefined, { timeout: 15000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        url: location.href,
+        title: document.title,
+        ready: document.documentElement.dataset.akwantuoPlayCanvasReady ?? "unset",
+        scripts: [...document.scripts].map(script => script.src || "inline"),
+        loadingText: document.querySelector("#loading-message")?.textContent ?? "",
+        html: document.documentElement.outerHTML.slice(0, 1800)
+      }));
+      throw new Error(target.name + ": PlayCanvas readiness marker never appeared. " +
+        JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedLocalRequests, failedResponses }) +
+        "; original=" + String(error));
+    }
 
     const boot = await page.evaluate(() => {
       const canvas = document.querySelector("#application");
