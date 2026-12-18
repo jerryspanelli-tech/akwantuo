@@ -904,7 +904,10 @@ async function boot() {
       // Road review captures use a true overhead inspection camera so the
       // complete junction footprint and lane markings are visible regardless
       // of the player's default heading. This affects audit URLs only.
-      camera.setPosition(focus.x, focus.y + 150, focus.z);
+      // Avoid a perfectly vertical look direction: it is parallel to the
+      // default world-up vector and can make the camera roll/flip toward the sky.
+      // A raised, offset inspection angle keeps the ground and road approaches visible.
+      camera.setPosition(focus.x + 72, focus.y + 88, focus.z - 72);
       camera.lookAt(focus.x, focus.y, focus.z);
     } else {
       const distance = inVehicle ? 10 : 7.5;
