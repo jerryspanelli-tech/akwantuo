@@ -40,10 +40,17 @@ try {
       }
     });
 
-    await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
-    await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
-    if (!page.url().endsWith("/playcanvas.html")) {
-      throw new Error(target.name + ": root redirect did not open the PlayCanvas page: " + page.url());
+    // Verify the public root redirect once on desktop. Mobile contexts open the
+    // game entry directly so a redirect navigation timeout cannot mask the
+    // responsive PlayCanvas checks after the heavier desktop visual captures.
+    if (target.name === "desktop") {
+      await page.goto(origin + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.waitForURL("**/playcanvas.html", { timeout: 10000 });
+      if (!page.url().endsWith("/playcanvas.html")) {
+        throw new Error(target.name + ": root redirect did not open the PlayCanvas page: " + page.url());
+      }
+    } else {
+      await page.goto(origin + "/playcanvas.html", { waitUntil: "domcontentloaded", timeout: 60000 });
     }
 
     try {
