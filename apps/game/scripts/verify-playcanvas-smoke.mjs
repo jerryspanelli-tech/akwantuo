@@ -128,9 +128,9 @@ try {
         await roadPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location, {
           waitUntil: "domcontentloaded", timeout: 30000
         });
-        await roadPage.waitForFunction(() =>
+        await roadPage.waitForFunction((expectedLocation) =>
           document.documentElement.dataset.akwantuoPlayCanvasReady === "true" &&
-          document.documentElement.dataset.akwantuoRoadAudit === location,
+          document.documentElement.dataset.akwantuoRoadAudit === expectedLocation,
         location, { timeout: 60000 });
         await roadPage.waitForFunction(() =>
           document.querySelector("#loading")?.classList.contains("done") === true,
