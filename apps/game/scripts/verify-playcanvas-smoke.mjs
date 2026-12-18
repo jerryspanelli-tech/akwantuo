@@ -2,9 +2,11 @@ import { chromium } from "playwright";
 
 const origin = "http://127.0.0.1:4173";
 const targets = [
-  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false, touch: false },
+  // Prioritize the reported device class so desktop-only road-audit timeouts
+  // cannot prevent the iPhone-sized startup result from being captured.
   { name: "iphone-8-plus-sized", viewport: { width: 414, height: 736 }, mobile: true, touch: true, scale: 3 },
-  { name: "compact-iphone-sized", viewport: { width: 375, height: 667 }, mobile: true, touch: true, scale: 2 }
+  { name: "compact-iphone-sized", viewport: { width: 375, height: 667 }, mobile: true, touch: true, scale: 2 },
+  { name: "desktop", viewport: { width: 1440, height: 1000 }, mobile: false, touch: false }
 ];
 const browser = await chromium.launch({
   headless: true,
