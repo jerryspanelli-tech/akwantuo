@@ -135,7 +135,10 @@ try {
         await roadPage.waitForFunction(() =>
           document.querySelector("#loading")?.classList.contains("done") === true,
         undefined, { timeout: 30000 });
-        await roadPage.waitForTimeout(1200);
+        await roadPage.waitForFunction((expectedLocation) =>
+          document.documentElement.dataset.akwantuoRoadAuditChunkReady === expectedLocation,
+        location, { timeout: 60000 });
+        await roadPage.waitForTimeout(250);
         await roadPage.screenshot({
           path: "artifacts/akwantuo-road-audit-" + location + ".png",
           fullPage: false, timeout: 60000
