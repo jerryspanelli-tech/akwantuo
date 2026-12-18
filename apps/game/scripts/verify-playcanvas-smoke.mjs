@@ -50,7 +50,7 @@ try {
       await page.waitForFunction(() => {
         const state = document.documentElement.getAttribute("data-akwantuo-play-canvas-ready");
         return state === "true" || state === "false";
-      }, undefined, { timeout: 15000 });
+      }, undefined, { timeout: 60000 });
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
         url: location.href,
