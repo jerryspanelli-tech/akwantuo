@@ -11,7 +11,6 @@ type RoadPoint = Readonly<{ x: number; z: number }>;
 import { ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 const ROAD_MARKING_Y = -0.035;
-const ROAD_KERB_Y = -0.02;
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -119,7 +118,6 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const centerlineDashesByChunk = new Map<string, Array<{ roadSegmentId: string; x: number; z: number; yawDegrees: number }>>();
   const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
-    const motorway = false;
     const width = path.widthM;
     // Smooth the complete authored route, then assign each ribbon quad to its
     // midpoint chunk. Adjacent chunks retain identical shared boundary vertices.
