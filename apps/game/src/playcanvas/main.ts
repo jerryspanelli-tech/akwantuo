@@ -182,7 +182,7 @@ async function boot() {
       const character = container.instantiateRenderEntity({ castShadows: true });
       character.name = "AKWANTUO Ghanaian 3D player";
       character.enabled = true;
-      character.setPosition(world.spawn.x, 0, world.spawn.z);
+      character.setPosition(roadAuditSpawn.x, 0, roadAuditSpawn.z);
       character.setLocalScale(0.92, 0.92, 0.92);
       app.root.addChild(character);
       character.syncHierarchy();
@@ -695,6 +695,9 @@ async function boot() {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    if (roadAuditName && roadStreaming.isChunkLoadedAt(streamFocus.x, streamFocus.z)) {
+      document.documentElement.dataset.akwantuoRoadAuditChunkReady = roadAuditName;
+    }
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
