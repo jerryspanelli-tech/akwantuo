@@ -218,3 +218,11 @@ test("creates continuous edge-line paths offset along a curved road", () => {
     assert.ok(Math.abs(Math.hypot(right[i].x-centreline[i].x,right[i].z-centreline[i].z)-5.8)<0.08);
   }
 });
+
+
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
+test("keeps road markings just above the asphalt surface", () => {
+  assert.ok(ROAD_MARKING_Y > ROAD_SURFACE_CENTER_Y);
+  assert.ok(Math.abs(ROAD_MARKING_Y - ROAD_SURFACE_CENTER_Y - 0.012) < 1e-9,
+    "paint should sit 12mm above asphalt, not float centimetres above it");
+});
