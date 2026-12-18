@@ -204,10 +204,18 @@ try {
           path: "artifacts/akwantuo-road-audit-" + location + ".png",
           fullPage: false, timeout: 60000
         });
+        // Release the first WebGL context before the no-shadow comparison.
+        // SwiftShader can otherwise starve the second page while both renderers
+        // construct the same airport chunk in CI.
+        await roadPage.close();
         // Compare the airport with the directional shadow map disabled. This
         // isolates shadows from missing or overlapping road/bridge geometry.
         if (location === "airport") {
           const noShadowPage = await context.newPage();
+          noShadowPage.on("pageerror", error => roadPageErrors.push(error.message));
+          noShadowPage.on("console", message => {
+            if (message.type() === "error") roadConsoleErrors.push(message.text());
+          });
           await noShadowPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=airport&akwantuoRoadAuditNoShadows=1", {
             waitUntil: "domcontentloaded", timeout: 30000
           });
@@ -225,7 +233,6 @@ try {
           });
           await noShadowPage.close();
         }
-        await roadPage.close();
       }
     }
 
