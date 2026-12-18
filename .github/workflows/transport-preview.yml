@@ -18,7 +18,7 @@ permissions:
 # Push and pull_request events for the same head branch share one audit slot.
 # Keep the newest run and prevent duplicate SwiftShader browser sessions.
 concurrency:
-  group: akwantuo-playcanvas-audit-${{ github.event.pull_request.head.ref || github.ref }}
+  group: akwantuo-playcanvas-audit-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
