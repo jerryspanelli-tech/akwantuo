@@ -65,7 +65,11 @@
       if (!loading || loading.classList.contains("done") || (retry && !retry.hidden)) return;
       const message = document.getElementById("loading-message");
       if (message) message.textContent = "The game did not finish starting. Check your connection, then retry.";
-      if (retry) retry.hidden = false;
+      if (retry) {
+        // main.ts may never load, so its normal retry click handler may not exist.
+        retry.addEventListener("click", () => window.location.reload(), { once: true });
+        retry.hidden = false;
+      }
       root.dataset.akwantuoStartupWatchdogFired = "true";
     }, 45000);
   </script>
