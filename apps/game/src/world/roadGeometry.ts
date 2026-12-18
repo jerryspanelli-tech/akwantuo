@@ -81,6 +81,22 @@ export function buildRoadRibbonGeometry(
   return { sampledPoints, positions, indices };
 }
 
+/** Builds smooth left/right edge-line centrelines offset from the sampled road path. */
+export function buildRoadEdgeLinePaths(sampledPoints: readonly RoadGeometryPoint[], offsetM: number): [RoadGeometryPoint[], RoadGeometryPoint[]] {
+  if (sampledPoints.length < 2) throw new Error("Road edge lines require at least two points");
+  if (!(offsetM > 0) || !Number.isFinite(offsetM)) throw new Error("Road edge offset must be positive");
+  const left: RoadGeometryPoint[] = [], right: RoadGeometryPoint[] = [];
+  for (let index = 0; index < sampledPoints.length; index++) {
+    const previous = sampledPoints[Math.max(0, index - 1)], next = sampledPoints[Math.min(sampledPoints.length - 1, index + 1)];
+    const dx = next.x - previous.x, dz = next.z - previous.z, length = Math.hypot(dx, dz);
+    if (length < 1e-6) throw new Error("Road edge path contains a degenerate tangent");
+    const nx = -dz / length, nz = dx / length, point = sampledPoints[index];
+    left.push({ x: point.x + nx * offsetM, z: point.z + nz * offsetM });
+    right.push({ x: point.x - nx * offsetM, z: point.z - nz * offsetM });
+  }
+  return [left, right];
+}
+
 /** Places broken centre-line dashes by cumulative distance along the rendered curve. */
 export type RoadCenterlineDash = Readonly<{ x: number; z: number; yawDegrees: number }>;
 
