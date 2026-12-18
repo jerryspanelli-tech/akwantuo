@@ -206,3 +206,15 @@ test("places broken centre-line dashes along cumulative distance on the smoothed
   assert.ok(distances.every(distance => distance > 20 && distance < 40),
     "dash centres should retain the authored 34m repeat along the route");
 });
+
+
+import { buildRoadEdgeLinePaths } from "../src/world/roadGeometry.ts";
+test("creates continuous edge-line paths offset along a curved road", () => {
+  const centreline = sampleRoadCenterline([{x:0,z:0},{x:60,z:0},{x:60,z:60}],3);
+  const [left,right] = buildRoadEdgeLinePaths(centreline,5.8);
+  assert.equal(left.length,centreline.length); assert.equal(right.length,centreline.length);
+  for(let i=0;i<centreline.length;i++){
+    assert.ok(Math.abs(Math.hypot(left[i].x-centreline[i].x,left[i].z-centreline[i].z)-5.8)<0.08);
+    assert.ok(Math.abs(Math.hypot(right[i].x-centreline[i].x,right[i].z-centreline[i].z)-5.8)<0.08);
+  }
+});
