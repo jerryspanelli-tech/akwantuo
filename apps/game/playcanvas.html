@@ -54,6 +54,21 @@
     <div class="loading" id="loading"><div class="loader-mark">A</div><strong>AKWANTUO</strong><span id="loading-message">Building your world…</span><button id="loading-retry" class="loading-retry" type="button" hidden>RETRY LOADING</button></div>
     <div class="notice" id="notice" role="status"></div>
   </main>
+  <script>
+    // This watchdog runs independently of the game module. If Safari fails to
+    // download or evaluate the module, the loading screen still offers recovery.
+    window.setTimeout(() => {
+      const root = document.documentElement;
+      if (root.dataset.akwantuoPlayCanvasReady === "true") return;
+      const loading = document.getElementById("loading");
+      const retry = document.getElementById("loading-retry");
+      if (!loading || loading.classList.contains("done") || (retry && !retry.hidden)) return;
+      const message = document.getElementById("loading-message");
+      if (message) message.textContent = "The game did not finish starting. Check your connection, then retry.";
+      if (retry) retry.hidden = false;
+      root.dataset.akwantuoStartupWatchdogFired = "true";
+    }, 45000);
+  </script>
   <script type="module" src="/src/playcanvas/main.ts"></script>
 </body>
 </html>
