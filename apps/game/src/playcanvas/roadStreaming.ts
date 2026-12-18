@@ -401,7 +401,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             const radians = bridge.headingDegrees * Math.PI / 180;
             const px = bridge.center.x + Math.sin(radians) * bridge.deckLengthM * along;
             const pz = bridge.center.z + Math.cos(radians) * bridge.deckLengthM * along;
-            await addBox(bridge.name + " support pier", px, deckY / 2, pz, 2.2, deckY, 2.2, concrete, 0, true);
+            await addBox(bridge.name + " support pier", px, deckY / 2, pz, 2.2, deckY, 2.2, concrete, 0, false);
           }
         }
       } catch (error) {
