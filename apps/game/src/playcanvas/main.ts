@@ -258,7 +258,8 @@ async function boot() {
   camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: true, shadowDistance: 70, shadowResolution: 512 });
+  const roadAuditNoShadows = new URLSearchParams(window.location.search).get("akwantuoRoadAuditNoShadows") === "1";
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !roadAuditNoShadows, shadowDistance: 70, shadowResolution: 512 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
