@@ -48,14 +48,14 @@ try {
 
     try {
       await page.waitForFunction(() => {
-        const state = document.documentElement.dataset.akwantuoPlayCanvasReady;
+        const state = document.documentElement.getAttribute("data-akwantuo-play-canvas-ready");
         return state === "true" || state === "false";
       }, undefined, { timeout: 15000 });
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
         url: location.href,
         title: document.title,
-        ready: document.documentElement.dataset.akwantuoPlayCanvasReady ?? "unset",
+        ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") ?? "unset",
         scripts: [...document.scripts].map(script => script.src || "inline"),
         loadingText: document.querySelector("#loading-message")?.textContent ?? "",
         html: document.documentElement.outerHTML.slice(0, 1800)
@@ -71,7 +71,7 @@ try {
       const gl = canvas?.getContext("webgl2");
       const controls = ["#stick", "#jump", "#interact", "#exit", "#accelerate", "#reverse", "#map-toggle"];
       return {
-        ready: document.documentElement.dataset.akwantuoPlayCanvasReady,
+        ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
         playerModel: document.documentElement.dataset.akwantuoPlayerModel ?? "",
         loadingDone: document.querySelector("#loading")?.classList.contains("done") ?? false,
         canvasVisible: !!rect && rect.width > 0 && rect.height > 0,
@@ -153,7 +153,7 @@ try {
           waitUntil: "domcontentloaded", timeout: 30000
         });
         await roadPage.waitForFunction((expectedLocation) =>
-          document.documentElement.dataset.akwantuoPlayCanvasReady === "true" &&
+          document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
           document.documentElement.dataset.akwantuoRoadAudit === expectedLocation,
         location, { timeout: 60000 });
         await roadPage.waitForFunction(() =>
@@ -182,7 +182,7 @@ try {
         waitUntil: "domcontentloaded", timeout: 30000
       });
       await lightingPage.waitForFunction(() =>
-        document.documentElement.dataset.akwantuoPlayCanvasReady === "true" &&
+        document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
         !!document.documentElement.dataset.akwantuoLightingAmbient,
       undefined, { timeout: 60000 });
       const lighting = await lightingPage.evaluate(() => ({
