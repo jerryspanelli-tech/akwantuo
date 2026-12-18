@@ -202,6 +202,27 @@ try {
           path: "artifacts/akwantuo-road-audit-" + location + ".png",
           fullPage: false, timeout: 60000
         });
+        // Compare the airport with the directional shadow map disabled. This
+        // isolates shadows from missing or overlapping road/bridge geometry.
+        if (location === "airport") {
+          const noShadowPage = await context.newPage();
+          await noShadowPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=airport&akwantuoRoadAuditNoShadows=1", {
+            waitUntil: "domcontentloaded", timeout: 30000
+          });
+          await noShadowPage.waitForFunction(() =>
+            document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
+            document.documentElement.dataset.akwantuoRoadAudit === "airport",
+          undefined, { timeout: 60000 });
+          await noShadowPage.waitForFunction(() =>
+            document.documentElement.dataset.akwantuoRoadAuditChunkReady === "airport",
+          undefined, { timeout: 120000 });
+          await noShadowPage.waitForTimeout(250);
+          await noShadowPage.screenshot({
+            path: "artifacts/akwantuo-road-audit-airport-no-shadows.png",
+            fullPage: false, timeout: 60000
+          });
+          await noShadowPage.close();
+        }
         await roadPage.close();
       }
     }
