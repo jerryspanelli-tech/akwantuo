@@ -262,6 +262,14 @@ export function buildRoadJunctionGeometry(
       const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
       radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
     }
+    // Some valid endpoint/shared-node joins have no arm pointing into a
+    // portion of the angular sweep. A zero radius would duplicate the fan
+    // centre as a boundary vertex and create zero-area triangles (visible as
+    // cracks or alternating ground-coloured slivers on mobile GPUs). Keep a
+    // conservative central apron at least as wide as the narrowest arm.
+    if (!Number.isFinite(radius) || radius < 1e-4) {
+      radius = Math.min(...junction.arms.map(arm => arm.widthM / 2));
+    }
     boundary.push({
       x: junction.center.x + ray.x * radius,
       z: junction.center.z + ray.z * radius

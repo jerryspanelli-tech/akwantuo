@@ -226,3 +226,22 @@ test("keeps road markings just above the asphalt surface", () => {
   assert.ok(Math.abs(ROAD_MARKING_Y - ROAD_SURFACE_CENTER_Y - 0.012) < 1e-9,
     "paint should sit 12mm above asphalt, not float centimetres above it");
 });
+
+
+test("junction fan never emits collapsed zero-area boundary triangles", () => {
+  const patch = buildRoadJunctionGeometry({
+    center: { x: 0, z: 0 },
+    arms: [
+      { direction: { x: 1, z: 0 }, widthM: 12 },
+      { direction: { x: 0, z: 1 }, widthM: 10 }
+    ]
+  });
+  for (let index = 0; index < patch.indices.length; index += 3) {
+    const [a, b, c] = patch.indices.slice(index, index + 3);
+    const ax = patch.positions[a * 3], az = patch.positions[a * 3 + 2];
+    const bx = patch.positions[b * 3], bz = patch.positions[b * 3 + 2];
+    const cx = patch.positions[c * 3], cz = patch.positions[c * 3 + 2];
+    const twiceArea = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    assert.ok(twiceArea > 1e-5, "junction boundary must not collapse onto its fan centre");
+  }
+});
