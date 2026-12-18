@@ -8,9 +8,8 @@ import type { DistrictVisualDescriptor } from "./world";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-import { ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
-const ROAD_MARKING_Y = -0.035;
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
   const material = new StandardMaterial();
@@ -364,7 +363,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
         for (const bridge of overpassesByChunk.get(key) ?? []) {
           const deckY = bridge.deckHeightM;
           await addBox(bridge.name + " elevated deck", bridge.center.x, deckY, bridge.center.z,
-            bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, true);
+            bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, false);
           // Four-lane style approach ramps connect the elevated deck to the
           // carriageway. The paired slopes use the same heading but reverse
           // orientation at the far end so both rise toward the deck.
@@ -380,14 +379,14 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             const rampCenterZ = bridge.center.z + directionZ * end * rampCenterOffset;
             const rampRotation = getOverpassRampRotation(bridge.headingDegrees, ramp.pitchDegrees, end as -1 | 1);
             await addBox(bridge.name + " approach ramp", rampCenterX, ramp.centerY, rampCenterZ,
-              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
+              bridge.deckWidthM, 0.9, ramp.lengthM, concrete, rampRotation.yawDegrees, false, rampRotation.pitchDegrees);
             for (const side of [-1, 1]) {
               const offset = side * (bridge.deckWidthM / 2 - 0.35);
               const radians = rampRotation.yawDegrees * Math.PI / 180;
               await addBox(bridge.name + " ramp safety barrier",
                 rampCenterX + Math.cos(radians) * offset, ramp.centerY + 0.75,
                 rampCenterZ - Math.sin(radians) * offset,
-                0.4, 1.35, ramp.lengthM, median, rampRotation.yawDegrees, true, rampRotation.pitchDegrees);
+                0.4, 1.35, ramp.lengthM, median, rampRotation.yawDegrees, false, rampRotation.pitchDegrees);
             }
           }
           for (const side of [-1, 1]) {
@@ -396,7 +395,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
             const nx = Math.cos(radians) * offset;
             const nz = -Math.sin(radians) * offset;
             await addBox(bridge.name + " safety barrier", bridge.center.x + nx, deckY + 0.65,
-              bridge.center.z + nz, 0.45, 1.3, bridge.deckLengthM, median, bridge.headingDegrees);
+              bridge.center.z + nz, 0.45, 1.3, bridge.deckLengthM, median, bridge.headingDegrees, false);
           }
           for (const along of [-0.34, 0.34]) {
             const radians = bridge.headingDegrees * Math.PI / 180;
