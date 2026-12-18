@@ -894,10 +894,18 @@ async function boot() {
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = roadAuditName ? 62 : inVehicle ? 10 : 7.5;
-    const height = roadAuditName ? 43 : inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + (roadAuditName ? 0 : cameraPitch * 0.08), focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + (roadAuditName ? 0 : 1.15), focus.z);
+    if (roadAuditName) {
+      // Road review captures use a true overhead inspection camera so the
+      // complete junction footprint and lane markings are visible regardless
+      // of the player's default heading. This affects audit URLs only.
+      camera.setPosition(focus.x, focus.y + 150, focus.z);
+      camera.lookAt(focus.x, focus.y, focus.z);
+    } else {
+      const distance = inVehicle ? 10 : 7.5;
+      const height = inVehicle ? 4.4 : 3.6;
+      camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
+      camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    }
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
     worldMapHud.update(step);
