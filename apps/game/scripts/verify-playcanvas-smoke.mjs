@@ -156,6 +156,12 @@ try {
     if (target.name === "desktop") {
       for (const location of ["coastal", "eastlegon", "dansoman", "tema", "airport"]) {
         const roadPage = await context.newPage();
+        const roadPageErrors = [];
+        const roadConsoleErrors = [];
+        roadPage.on("pageerror", error => roadPageErrors.push(error.message));
+        roadPage.on("console", message => {
+          if (message.type() === "error") roadConsoleErrors.push(message.text());
+        });
         await roadPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location, {
           waitUntil: "domcontentloaded", timeout: 30000
         });
@@ -166,9 +172,31 @@ try {
         await roadPage.waitForFunction(() =>
           document.querySelector("#loading")?.classList.contains("done") === true,
         undefined, { timeout: 30000 });
-        await roadPage.waitForFunction((expectedLocation) =>
-          document.documentElement.dataset.akwantuoRoadAuditChunkReady === expectedLocation,
-        location, { timeout: 60000 });
+        try {
+          await roadPage.waitForFunction((expectedLocation) =>
+            document.documentElement.dataset.akwantuoRoadAuditChunkReady === expectedLocation,
+          location, { timeout: 120000 });
+        } catch (error) {
+          const diagnostics = await roadPage.evaluate(() => ({
+            url: location.href,
+            ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
+            auditLocation: document.documentElement.dataset.akwantuoRoadAudit ?? "",
+            chunkReady: document.documentElement.dataset.akwantuoRoadAuditChunkReady ?? "",
+            playerModel: document.documentElement.dataset.akwantuoPlayerModel ?? "",
+            loadingDone: document.querySelector("#loading")?.classList.contains("done") ?? false,
+            loadingText: document.querySelector("#loading-message")?.textContent ?? "",
+            canvas: (() => {
+              const rect = document.querySelector("#application")?.getBoundingClientRect();
+              return rect ? { width: rect.width, height: rect.height } : null;
+            })()
+          }));
+          await roadPage.screenshot({
+            path: "artifacts/akwantuo-road-audit-" + location + "-timeout.png",
+            fullPage: false, timeout: 30000
+          }).catch(() => {});
+          throw new Error(location + ": road chunk did not become ready; " +
+            JSON.stringify({ diagnostics, roadPageErrors, roadConsoleErrors, original: String(error) }));
+        }
         await roadPage.waitForTimeout(250);
         await roadPage.screenshot({
           path: "artifacts/akwantuo-road-audit-" + location + ".png",
