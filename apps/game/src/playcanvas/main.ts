@@ -21,6 +21,8 @@ import { findLastSafePathPosition } from "../vehicles/vehicleCollision";
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
+const loadingRetry = document.querySelector<HTMLButtonElement>("#loading-retry");
+loadingRetry?.addEventListener("click", () => window.location.reload());
 const status = document.querySelector<HTMLElement>("#world-status");
 
 const interactButton = document.querySelector<HTMLButtonElement>("#interact");
@@ -927,16 +929,35 @@ async function boot() {
     if (healthValue) healthValue.textContent = "100";
   });
 
+  // Do not dismiss the loading screen just because the renderer exists.
+  // Wait until the player's actual starting road chunk is fully published.
+  const roadChunkWaitStartedAt = performance.now();
+  const startingChunkX = roadAuditSpawn.x;
+  const startingChunkZ = roadAuditSpawn.z;
+  while (!roadStreaming.isChunkLoadedAt(startingChunkX, startingChunkZ)) {
+    const failures = roadStreaming.getChunkFailureCountAt(startingChunkX, startingChunkZ);
+    if (failures >= 3) {
+      throw new Error("The starting road area failed after " + failures + " attempts.");
+    }
+    if (performance.now() - roadChunkWaitStartedAt > 45000) {
+      throw new Error("The starting road area did not finish loading within 45 seconds.");
+    }
+    if (loadingMessage) loadingMessage.textContent = "Preparing nearby roads and your starting area…";
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  document.documentElement.dataset.akwantuoStartingRoadReady = "true";
   window.addEventListener("resize", () => app.resizeCanvas());
   if (status) status.textContent = "GREATER ACCRA · GHANA";
   loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
-  window.setTimeout(() => loading?.classList.add("done"), 400);
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
+  window.setTimeout(() => loading?.classList.add("done"), 250);
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
 
 boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed", error);
-  loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
+  loadingMessage && (loadingMessage.textContent = "The world could not start. Check your connection, then retry.");
+  if (loadingRetry) loadingRetry.hidden = false;
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
+  document.documentElement.dataset.akwantuoStartingRoadReady = "false";
 });
