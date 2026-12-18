@@ -70,9 +70,15 @@ async function boot() {
     numWorkers: 1
   });
   loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] });
-  // Conservative default for older iPhones. Desktop can use a higher cap.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6);
+  const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+  // Older iPhones (including iPhone 8 Plus) rely on WebGL2 and can repeatedly
+  // lose the page while WebGPU is being initialized under memory pressure.
+  // Keep WebGPU available on desktop, but use the stable WebGL2 path on touch.
+  const device = await createGraphicsDevice(canvas, {
+    deviceTypes: isTouchDevice ? [DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2]
+  });
+  // Lower the render resolution on older mobile GPUs to reduce framebuffer memory.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1 : 1.6);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
