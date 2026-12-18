@@ -247,6 +247,10 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const entity = new Entity(batch.roadSegmentId + " continuous road ribbon");
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          // Road ribbons are viewed from above and below (bridges/ramps). Disable
+          // face culling so a winding reversal at a tight curve cannot expose
+          // alternating ground-coloured triangles through the carriageway.
+          meshInstance.cull = 0;
           meshInstance.castShadow = false;
           // Flat asphalt is not a useful shadow receiver: shadow-map aliasing
           // creates long striped acne across the road on desktop and large
@@ -272,6 +276,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const entity = new Entity("Connected road junction");
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
+          meshInstance.cull = 0;
           meshInstance.castShadow = false;
           meshInstance.receiveShadow = false;
           entity.addComponent("render", { meshInstances: [meshInstance] });
@@ -319,6 +324,7 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
           const entity = new Entity(batch.roadSegmentId + " continuous edge line");
           entity.setPosition(0, ROAD_MARKING_Y, 0);
           const meshInstance = new MeshInstance(mesh, white, entity);
+          meshInstance.cull = 0;
           meshInstance.castShadow = false; meshInstance.receiveShadow = false;
           entity.addComponent("render", { meshInstances: [meshInstance] });
           root.addChild(entity); await yieldAfterEntity();
