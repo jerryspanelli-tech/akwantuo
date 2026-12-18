@@ -6,6 +6,7 @@ import {
   RESOLUTION_AUTO, Entity
 } from "playcanvas";
 import "./style.css";
+import { waitForNextFrame } from "./startupRecovery";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
@@ -139,6 +140,8 @@ async function boot() {
   };
 
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
+  // Let Safari/iOS paint the loading state before the synchronous city build.
+  await waitForNextFrame();
   const world = createGreaterAccraWorld(app);
   const roadStreaming = createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
