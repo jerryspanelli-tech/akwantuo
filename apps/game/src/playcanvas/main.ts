@@ -17,7 +17,7 @@ import { createRoadStreaming } from "./roadStreaming";
 import { isWorldBlockerActive } from "../world/worldBlocker";
 import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
-import { findLastSafePathPosition } from "../vehicles/vehicleCollision";
+import { findLastSafePathPosition, findSafeVehicleExitPosition } from "../vehicles/vehicleCollision";
 import { getMobilePerformanceProfile } from "./mobilePerformance";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
@@ -756,11 +756,20 @@ async function boot() {
   };
   const enter = () => {
     if (inVehicle) {
+      const p = vehicle.getPosition();
+      const exitPosition = findSafeVehicleExitPosition(
+        { x: p.x, z: p.z },
+        vehicleYaw,
+        (point) => overlaps(point.x, point.z)
+      );
+      if (!exitPosition) {
+        showNotice("No clear space to exit. Move the taxi slightly and try again.");
+        return;
+      }
       playVehicleTone(250, 0.09);
       if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08);
       inVehicle = false;
-      const p = vehicle.getPosition();
-      player.setPosition(p.x - 2.4, 0, p.z);
+      player.setPosition(exitPosition.x, 0, exitPosition.z);
       player.enabled = true;
       vehicleSpeed = 0;
       grounded = true;

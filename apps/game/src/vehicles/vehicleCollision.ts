@@ -68,3 +68,27 @@ export function findLastSafePathPosition(
   }
   return lastSafe;
 }
+
+/**
+ * Finds a clear place to leave a vehicle. The preferred left-side exit is
+ * retained when clear; otherwise try the opposite side, then front and rear.
+ * Heading is in radians, with forward defined as (sin, cos), matching PlayCanvas.
+ */
+export function findSafeVehicleExitPosition(
+  vehicle: MovementPoint,
+  headingRadians: number,
+  isBlocked: (point: MovementPoint) => boolean
+): MovementPoint | null {
+  if (![vehicle.x, vehicle.z, headingRadians].every(Number.isFinite)) {
+    throw new Error("Invalid vehicle exit position or heading.");
+  }
+  const sin = Math.sin(headingRadians);
+  const cos = Math.cos(headingRadians);
+  const candidates: MovementPoint[] = [
+    { x: vehicle.x - cos * 2.4, z: vehicle.z + sin * 2.4 },
+    { x: vehicle.x + cos * 2.4, z: vehicle.z - sin * 2.4 },
+    { x: vehicle.x + sin * 3, z: vehicle.z + cos * 3 },
+    { x: vehicle.x - sin * 3, z: vehicle.z - cos * 3 }
+  ];
+  return candidates.find((point) => !isBlocked(point)) ?? null;
+}
