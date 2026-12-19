@@ -126,10 +126,11 @@ try {
     const ambientModels = await page.evaluate(() => ({
       pedestrianState: document.documentElement.dataset.akwantuoPedestrianModel ?? "",
       pedestrianCount: Number(document.documentElement.dataset.akwantuoPedestrianModels ?? "0"),
+      pedestrianMeshes: Number(document.documentElement.dataset.akwantuoPedestrianMeshes ?? "0"),
       trafficCount: Number(document.documentElement.dataset.akwantuoTrafficModels ?? "0"),
       trafficFailures: Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0")
     }));
-    if (ambientModels.pedestrianState !== "rigged-3d" || ambientModels.pedestrianCount !== 6) {
+    if (ambientModels.pedestrianState !== "rigged-3d" || ambientModels.pedestrianCount !== 6 || ambientModels.pedestrianMeshes < 6) {
       throw new Error(target.name + ": all six pedestrians did not upgrade to rigged 3D models: " +
         JSON.stringify(ambientModels) + "; console=" + JSON.stringify(consoleErrors));
     }
@@ -156,12 +157,14 @@ try {
         painted,
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
-        destinationList: !!document.querySelector("#map-destinations")
+        destinationList: !!document.querySelector("#map-destinations"),
+        regionLabels: Number(document.documentElement.dataset.akwantuoMapRegionLabels ?? "0")
       };
     });
-    if (!worldMap.visible || !worldMap.canvas || !worldMap.painted) {
+    if (!worldMap.visible || !worldMap.canvas || !worldMap.painted || worldMap.regionLabels < 5) {
       throw new Error(target.name + ": Greater Accra interactive map did not render: " + JSON.stringify(worldMap));
     }
+    await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-world-map-labels.png", fullPage: false });
     const mapCanvas = page.locator("#world-map-canvas");
     const mapBounds = await mapCanvas.boundingBox();
     if (!mapBounds) throw new Error(target.name + ": map canvas has no clickable bounds");
