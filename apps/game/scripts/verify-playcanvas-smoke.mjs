@@ -73,6 +73,15 @@ try {
         "; original=" + String(error));
     }
 
+    const roadShadowState = await page.evaluate(() => ({
+      castShadows: document.documentElement.dataset.akwantuoRoadSurfaceCastShadows ?? "unset",
+      receiveShadows: document.documentElement.dataset.akwantuoRoadSurfaceReceiveShadows ?? "unset"
+    }));
+    if (roadShadowState.castShadows !== "false" || roadShadowState.receiveShadows !== "false") {
+      throw new Error(target.name + ": road render component still casts or receives shadows: " +
+        JSON.stringify(roadShadowState));
+    }
+
     const boot = await page.evaluate(() => {
       const canvas = document.querySelector("#application");
       const rect = canvas?.getBoundingClientRect();

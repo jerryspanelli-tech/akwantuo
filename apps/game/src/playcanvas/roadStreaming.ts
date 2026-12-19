@@ -10,7 +10,7 @@ import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y } from "./roadSurfaceConfig";
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_RENDER_OPTIONS } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
@@ -255,12 +255,19 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
           // face culling so a winding reversal at a tight curve cannot expose
           // alternating ground-coloured triangles through the carriageway.
           meshInstance.cull = false;
-          meshInstance.castShadow = false;
-          // Flat asphalt is not a useful shadow receiver: shadow-map aliasing
-          // creates long striped acne across the road on desktop and large
-          // triangular artifacts on high-DPI mobile viewports.
-          meshInstance.receiveShadow = false;
-          entity.addComponent("render", { meshInstances: [meshInstance] });
+          meshInstance.castShadows = false;
+          meshInstance.receiveShadows = false;
+          // RenderComponent defaults to receiving shadows and reapplies its
+          // own setting to attached mesh instances. Set both levels explicitly:
+          // flat asphalt must not receive directional shadow-map acne.
+          entity.addComponent("render", {
+            meshInstances: [meshInstance],
+            ...ROAD_SURFACE_RENDER_OPTIONS
+          });
+          document.documentElement.dataset.akwantuoRoadSurfaceCastShadows =
+            String(entity.render?.castShadows ?? "missing");
+          document.documentElement.dataset.akwantuoRoadSurfaceReceiveShadows =
+            String(entity.render?.receiveShadows ?? "missing");
           root.addChild(entity);
           await yieldAfterEntity();
         }
@@ -281,9 +288,12 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
           meshInstance.cull = false;
-          meshInstance.castShadow = false;
-          meshInstance.receiveShadow = false;
-          entity.addComponent("render", { meshInstances: [meshInstance] });
+          meshInstance.castShadows = false;
+          meshInstance.receiveShadows = false;
+          entity.addComponent("render", {
+            meshInstances: [meshInstance],
+            ...ROAD_SURFACE_RENDER_OPTIONS
+          });
           root.addChild(entity);
           await yieldAfterEntity();
         }
@@ -330,8 +340,12 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
           entity.setPosition(0, ROAD_MARKING_Y, 0);
           const meshInstance = new MeshInstance(mesh, white, entity);
           meshInstance.cull = false;
-          meshInstance.castShadow = false; meshInstance.receiveShadow = false;
-          entity.addComponent("render", { meshInstances: [meshInstance] });
+          meshInstance.castShadows = false;
+          meshInstance.receiveShadows = false;
+          entity.addComponent("render", {
+            meshInstances: [meshInstance],
+            ...ROAD_SURFACE_RENDER_OPTIONS
+          });
           root.addChild(entity); await yieldAfterEntity();
         }
 

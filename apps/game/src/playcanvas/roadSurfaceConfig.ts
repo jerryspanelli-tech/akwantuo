@@ -4,3 +4,9 @@ export const ROAD_SURFACE_CENTER_Y = -0.13;
 export const ROAD_SURFACE_THICKNESS = 0.16;
 /** Paint sits just above the asphalt; it must not float above the road ribbon. */
 export const ROAD_MARKING_Y = ROAD_SURFACE_CENTER_Y + 0.012;
+
+/** Flat road surfaces and paint meshes must not receive shadow-map aliasing. */
+export const ROAD_SURFACE_RENDER_OPTIONS = {
+  castShadows: false,
+  receiveShadows: false
+} as const;
