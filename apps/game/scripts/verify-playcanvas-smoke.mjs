@@ -151,8 +151,13 @@ try {
     // Capture actual road corridors from deterministic map-space camera anchors.
     // These are visual-review artifacts, not just default-spawn boot screenshots.
     if (target.name === "desktop") {
+      // Render road-review captures through the same WebGL2 path used on touch devices.
+      // Keep the normal desktop smoke above on its default renderer so both paths remain covered.
+      const roadAuditContext = await browser.newContext({
+        viewport: target.viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 1
+      });
       for (const location of ["coastal", "eastlegon", "dansoman", "tema", "airport"]) {
-        const roadPage = await context.newPage();
+        const roadPage = await roadAuditContext.newPage();
         const roadPageErrors = [];
         const roadConsoleErrors = [];
         roadPage.on("pageerror", error => roadPageErrors.push(error.message));
@@ -162,6 +167,8 @@ try {
         await roadPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location, {
           waitUntil: "domcontentloaded", timeout: 30000
         });
+        const coarsePointer = await roadPage.evaluate(() => matchMedia("(pointer: coarse)").matches);
+        if (!coarsePointer) throw new Error(location + ": road audit did not select the touch/WebGL2 rendering path.");
         await roadPage.waitForFunction((expectedLocation) =>
           document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
           document.documentElement.dataset.akwantuoRoadAudit === expectedLocation,
@@ -206,7 +213,7 @@ try {
         // Compare the airport with the directional shadow map disabled. This
         // isolates shadows from missing or overlapping road/bridge geometry.
         if (location === "airport") {
-          const noShadowPage = await context.newPage();
+          const noShadowPage = await roadAuditContext.newPage();
           noShadowPage.on("pageerror", error => roadPageErrors.push(error.message));
           noShadowPage.on("console", message => {
             if (message.type() === "error") roadConsoleErrors.push(message.text());
@@ -229,6 +236,7 @@ try {
           await noShadowPage.close();
         }
       }
+      await roadAuditContext.close();
     }
 
     // Capture deterministic midday and midnight states so visual coverage does
