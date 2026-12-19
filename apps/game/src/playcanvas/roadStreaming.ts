@@ -80,6 +80,11 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
   };
   const sleeperMaterial = makeMaterial(0.29, 0.21, 0.16);
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
+  // Diagnostic-only capture switch: isolate junction apron overdraw without
+  // changing authored routes or the normal playable-world rendering path.
+  const roadAuditNoJunctions =
+    new URLSearchParams(window.location.search).get("akwantuoRoadAuditNoJunctions") === "1";
+  document.documentElement.dataset.akwantuoRoadAuditNoJunctions = String(roadAuditNoJunctions);
   const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
   const chunkKey = (x: number, z: number) => `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
   type Segment = { a: RoadPoint; b: RoadPoint };
@@ -285,7 +290,7 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
         // One continuous plus/T-shaped asphalt patch per detected junction.
         // It overlays the intersecting road ribbons so their edges cannot form
         // sharp scissor points or visible seams at the centre of the crossing.
-        for (const junction of roadJunctionsByChunk.get(key) ?? []) {
+        for (const junction of (roadAuditNoJunctions ? [] : roadJunctionsByChunk.get(key) ?? [])) {
           const geometry = buildRoadJunctionGeometry(junction);
           const mesh = new Mesh(app.graphicsDevice);
           mesh.setPositions(geometry.positions);
