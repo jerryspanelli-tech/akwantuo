@@ -84,6 +84,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     document.documentElement.dataset.akwantuoMapPlayerZ = String(playerPosition.z);
     document.documentElement.dataset.akwantuoMapHeading = String(view.headingRadians);
     document.documentElement.dataset.akwantuoMapZoom = String(zoom);
+    document.documentElement.dataset.akwantuoMapScale = String(view.scale);
     document.documentElement.dataset.akwantuoMapSelectedX = selected ? String(selected.x) : "";
     document.documentElement.dataset.akwantuoMapSelectedZ = selected ? String(selected.z) : "";
   };
