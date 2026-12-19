@@ -373,6 +373,26 @@ try {
   await drivePage.waitForFunction(() =>
     document.querySelector("#world-map-panel")?.hidden === true,
   undefined, { timeout: 5000 });
+  // Regression: exiting must restore the visible rigged player, not merely
+  // switch the HUD back to on-foot mode.
+  await drivePage.locator("#exit").click();
+  await drivePage.waitForFunction(() =>
+    document.querySelector("#vehicle-controls")?.hidden === true,
+  undefined, { timeout: 5000 });
+  await drivePage.waitForFunction(() =>
+    document.documentElement.dataset.akwantuoPlayerVisible === "true",
+  undefined, { timeout: 5000 });
+  await drivePage.keyboard.down("KeyW");
+  await drivePage.waitForTimeout(1200);
+  await drivePage.keyboard.up("KeyW");
+  const footState = await drivePage.evaluate(() => ({
+    playerModel: document.documentElement.dataset.akwantuoPlayerModel ?? "",
+    playerVisible: document.documentElement.dataset.akwantuoPlayerVisible ?? "",
+    vehicleControlsHidden: document.querySelector("#vehicle-controls")?.hidden === true
+  }));
+  if (footState.playerModel !== "3d-visible" || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
+    throw new Error("iPhone-sized exit-vehicle player visibility check failed: " + JSON.stringify(footState));
+  }
   const driveState = await drivePage.evaluate(() => ({
     ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
     vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
