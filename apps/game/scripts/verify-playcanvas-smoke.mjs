@@ -137,6 +137,8 @@ try {
     }
     await page.locator("#map-destinations button").filter({ hasText: "OSU" }).first().click();
     await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("OSU"));
+    await page.locator("#map-destinations button").filter({ hasText: "ACCRA ARTS CENTRE" }).first().click();
+    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("ACCRA ARTS CENTRE"));
     if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
       throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
     }
