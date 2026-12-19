@@ -245,6 +245,11 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           guidanceElapsed = 0;
           const position = options.getPlayerPosition();
           const route = findGreaterAccraRoadRoute(position, selected, options.roads);
+          // Keep the map route attached to the moving vehicle. Recompute from
+          // the live position so the highlighted line never remains behind
+          // at the point where the destination was originally selected.
+          routePoints = route?.points ?? [];
+          if (!panel.hidden) draw();
           const directDistanceM = Math.hypot(selected.x - position.x, selected.z - position.z);
           const bearingTarget = route?.points[1] ?? selected;
           const bearing = Math.atan2(bearingTarget.x - position.x, bearingTarget.z - position.z);
