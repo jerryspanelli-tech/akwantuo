@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
-import { buildRoadCenterlineDashes, buildRoadEdgeLinePaths, buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance, isRoadSegmentWithinJunctionClearance } from "../world/roadGeometry";
+import { buildRoadCenterlineDashes, buildRoadEdgeLinePaths, buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance, isRoadSegmentWithinJunctionClearance, isRoadPointWithinJunctionApron } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampCenterOffset, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -184,6 +184,10 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
     const points = ribbon.sampledPoints;
     if (getRoadMarkingPlan(path.class).centerLine) {
       for (const dash of buildRoadCenterlineDashes(points, 12, 34, 8)) {
+        // Keep centre paint out of the shared junction apron as well as the
+        // individual edge ribbons, so markings cannot visually cross lanes.
+        if (roadJunctions.some(junction =>
+          isRoadPointWithinJunctionApron({ x: dash.x, z: dash.z }, junction, 0.75))) continue;
         addToBucket(centerlineDashesByChunk, chunkKey(dash.x, dash.z), {
           roadSegmentId: path.id, ...dash
         });
