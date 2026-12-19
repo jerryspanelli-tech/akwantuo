@@ -75,7 +75,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   let selected: Place | null = null;
   let elapsed = 0;
   let routePoints: readonly MapPoint[] = [];
-  let routeDistanceM = 0;
   let guidanceElapsed = 0;
   const navHud = document.createElement("aside");
   navHud.className = "driving-navigation";
@@ -201,7 +200,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     const start = options.getPlayerPosition();
     const route = findGreaterAccraRoadRoute(start, place, options.roads);
     routePoints = route?.points ?? [];
-    routeDistanceM = route?.distanceM ?? Math.hypot(place.x - start.x, place.z - start.z);
     if (route) {
       status.textContent = `Route to ${place.label}: ${(route.distanceM / 1000).toFixed(1)} km via the current road network.`;
     } else {
@@ -248,7 +246,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           const position = options.getPlayerPosition();
           const route = findGreaterAccraRoadRoute(position, selected, options.roads);
           const remainingM = route?.distanceM ?? Math.hypot(selected.x - position.x, selected.z - position.z);
-          routeDistanceM = remainingM;
           const bearing = Math.atan2(selected.x - position.x, selected.z - position.z);
           const relative = bearing - options.getPlayerHeading();
           navName.textContent = selected.label;
@@ -259,7 +256,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           if (remainingM <= 12) {
             selected = null;
             routePoints = [];
-            routeDistanceM = 0;
             navHud.hidden = true;
             status.textContent = "You have reached your selected map destination.";
             list.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", "false"));
