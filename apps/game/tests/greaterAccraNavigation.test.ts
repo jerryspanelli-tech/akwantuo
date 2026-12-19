@@ -19,10 +19,10 @@ const roads: readonly MapRoadPath[] = [
 ];
 
 test("route includes the player and exact destination connectors", () => {
-  const route = findGreaterAccraRoadRoute({ x: 20, z: 8 }, { x: 100, z: 80 }, roads);
+  const route = findGreaterAccraRoadRoute({ x: 20, z: 8 }, { x: 108, z: 80 }, roads);
   assert.ok(route);
   assert.deepEqual(route.points[0], { x: 20, z: 8 });
-  assert.deepEqual(route.points.at(-1), { x: 100, z: 80 });
+  assert.deepEqual(route.points.at(-1), { x: 108, z: 80 });
   assert.ok(route.distanceM >= 152);
   assert.ok(route.startSnapM > 0);
   assert.ok(route.destinationSnapM > 0);
