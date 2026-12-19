@@ -97,48 +97,58 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // Label the five approved fictional districts and major neighbourhoods.
-    // Collision spacing keeps the overview readable instead of covering the map.
-    const districtPriority = ["westhaven-district", "northridge-district", "crown-city-district", "golden-heights-district", "azure-coast-district"];
+    // GTA-style map typography: names sit directly on the geography,
+    // with no badges or panels. Districts are larger; neighbourhoods quieter.
+    const districtIds = new Set([
+      "westhaven-district", "northridge-district", "crown-city-district",
+      "golden-heights-district", "azure-coast-district"
+    ]);
     const regionNames: Record<string, string> = {
       "westhaven-district": "WESTHAVEN", "northridge-district": "NORTHRIDGE",
       "crown-city-district": "CROWN CITY", "golden-heights-district": "GOLDEN HEIGHTS",
       "azure-coast-district": "AZURE COAST", "kaneshie": "KANESHIE",
       "dansoman": "DANSOMAN", "west-coast": "WEST COAST", "achimota": "ACHIMOTA",
       "legon": "LEGON", "madina-adenta": "MADINA · ADENTA", "nima-mamobi": "NIMA · MAMOBI",
-      "accra-central-makola": "ACCRA CENTRAL", "osu": "OSU", "osu-oxford-environs": "OXFORD STREET",
-      "osu-colonial-township": "OSU COLONIAL", "airport-city": "AIRPORT CITY",
+      "accra-central-makola": "ACCRA", "osu": "OSU", "osu-oxford-environs": "OXFORD ST",
+      "osu-colonial-township": "OSU", "airport-city": "AIRPORT CITY",
       "east-legon": "EAST LEGON", "spintex": "SPINTEX", "tema": "TEMA",
       "labadi": "LABADI", "nungua": "NUNGUA"
     };
-    const placedLabels: Array<{ x: number; y: number }> = [];
-    const orderedRegions = [...options.regions].sort((a, b) => {
-      const aPriority = districtPriority.indexOf(a.regionId);
-      const bPriority = districtPriority.indexOf(b.regionId);
-      return (aPriority < 0 ? 99 : aPriority) - (bPriority < 0 ? 99 : bPriority);
-    });
+    const placedLabels: Array<{ x: number; y: number; width: number }> = [];
+    const orderedRegions = [...options.regions].sort((a, b) =>
+      Number(districtIds.has(b.regionId)) - Number(districtIds.has(a.regionId))
+    );
     for (const region of orderedRegions) {
       const label = regionNames[region.regionId];
       if (!label) continue;
       const point = worldToMap(region);
-      if (placedLabels.some((placed) => Math.hypot(placed.x - point.x, placed.y - point.y) < 46)) continue;
-      placedLabels.push(point);
+      const isDistrict = districtIds.has(region.regionId);
       ctx.save();
-      ctx.font = districtPriority.includes(region.regionId) ? "800 10px system-ui" : "700 9px system-ui";
+      ctx.font = isDistrict ? "800 13px system-ui" : "700 10px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const width = ctx.measureText(label).width + 10;
-      ctx.fillStyle = "rgba(7, 20, 18, 0.82)";
-      ctx.fillRect(point.x - width / 2, point.y - 8, width, 16);
-      ctx.strokeStyle = districtPriority.includes(region.regionId) ? "#d9b66e" : "rgba(190, 207, 195, 0.55)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(point.x - width / 2, point.y - 8, width, 16);
-      ctx.fillStyle = districtPriority.includes(region.regionId) ? "#f1d49a" : "#e5eee8";
-      ctx.fillText(label, point.x, point.y + 0.5);
+      const width = ctx.measureText(label).width;
+      const minSpacing = isDistrict ? 52 : 34;
+      if (placedLabels.some((placed) =>
+        Math.hypot((placed.x - point.x) / Math.max(1, (placed.width + width) / 2), placed.y - point.y) < minSpacing / 10
+      )) {
+        ctx.restore();
+        continue;
+      }
+      placedLabels.push({ ...point, width });
+      ctx.globalAlpha = isDistrict ? 0.78 : 0.66;
+      ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = isDistrict ? "#f3ead6" : "#e5e8e5";
+      ctx.fillText(label, point.x, point.y);
       ctx.restore();
     }
 
-    document.documentElement.dataset.akwantuoMapRegionLabels = String(placedLabels.length);\n\n    for (const place of landmarks) {
+    document.documentElement.dataset.akwantuoMapRegionLabels = String(placedLabels.length);
+
+    for (const place of landmarks) {
       const { x, y } = worldToMap(place);
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, Math.PI * 2);
