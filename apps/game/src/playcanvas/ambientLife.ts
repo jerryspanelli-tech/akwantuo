@@ -213,6 +213,8 @@ export function createAmbientLife(app: AppBase, profile?: MobilePerformanceProfi
     createWalker("Labadi pedestrian 01", { x: 2220, z: -2360 }, [{ x: 2220, z: -2360 }, { x: 2360, z: -2360 }, { x: 2220, z: -2360 }], 0.7, materials.skin2, materials.shirt5, materials.trousers, 0.7),
     createWalker("Makola pedestrian 01", { x: -480, z: 485 }, [{ x: -480, z: 485 }, { x: -350, z: 485 }, { x: -480, z: 485 }], 0.58, materials.skin1, materials.shirt2, materials.trousers, 2.5)
   ];
+  const pedestrianLimit = Math.max(0, Math.min(walkers.length, profile?.maxRiggedPedestrians ?? walkers.length));
+  for (let index = pedestrianLimit; index < walkers.length; index++) walkers[index].root.enabled = false;
 
   // Replace the temporary crowd stand-ins with the same rigged GLB character
   // pipeline used by the player. Each pedestrian keeps its existing route and
@@ -221,7 +223,6 @@ export function createAmbientLife(app: AppBase, profile?: MobilePerformanceProfi
     let upgradedPedestrians = 0;
     let totalPedestrianMeshes = 0;
     const animationAssets = Array.isArray(container?.animations) ? container.animations : [];
-    const pedestrianLimit = Math.max(0, Math.min(walkers.length, profile?.maxRiggedPedestrians ?? walkers.length));
     for (let index = 0; index < walkers.length; index++) {
       const walker = walkers[index];
       if (index >= pedestrianLimit) {
