@@ -128,9 +128,10 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const width = ctx.measureText(label).width;
-      const minSpacing = isDistrict ? 52 : 34;
+      const minVerticalSpacing = isDistrict ? 22 : 17;
       if (placedLabels.some((placed) =>
-        Math.hypot((placed.x - point.x) / Math.max(1, (placed.width + width) / 2), placed.y - point.y) < minSpacing / 10
+        Math.abs(placed.x - point.x) < (placed.width + width) / 2 + 10 &&
+        Math.abs(placed.y - point.y) < minVerticalSpacing
       )) {
         ctx.restore();
         continue;
