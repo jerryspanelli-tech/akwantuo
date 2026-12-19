@@ -239,12 +239,37 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   });
 
   return {
-    update: (dt: number) => {
-      if (panel.hidden) return;
-      elapsed += Math.max(0, dt);
-      if (elapsed < 0.25) return;
-      elapsed = 0;
-      draw();
+    update: (dt: number, vehicleSpeedMps = 0, driving = false) => {
+      navHud.hidden = !driving || !selected;
+      if (selected && driving) {
+        guidanceElapsed += Math.max(0, dt);
+        if (guidanceElapsed >= 0.75) {
+          guidanceElapsed = 0;
+          const position = options.getPlayerPosition();
+          const route = findGreaterAccraRoadRoute(position, selected, options.roads);
+          const remainingM = route?.distanceM ?? Math.hypot(selected.x - position.x, selected.z - position.z);
+          routeDistanceM = remainingM;
+          const bearing = Math.atan2(selected.x - position.x, selected.z - position.z);
+          const relative = bearing - options.getPlayerHeading();
+          navName.textContent = selected.label;
+          navDistance.textContent = `${(remainingM / 1000).toFixed(1)} KM REMAINING`;
+          const etaMinutes = Math.max(1, Math.ceil(remainingM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
+          navEta.textContent = `${etaMinutes} MIN`;
+          navArrow.style.transform = `rotate(${relative}rad)`;
+          if (remainingM <= 12) {
+            selected = null;
+            routePoints = [];
+            routeDistanceM = 0;
+            navHud.hidden = true;
+            status.textContent = "You have reached your selected map destination.";
+            list.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", "false"));
+          }
+        }
+      }
+      if (!panel.hidden) {
+        elapsed += Math.max(0, dt);
+        if (elapsed >= 0.25) { elapsed = 0; draw(); }
+      }
     }
   };
 }
