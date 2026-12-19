@@ -368,6 +368,33 @@ try {
           });
           await noShadowPage.close();
         }
+        // Isolate the junction-apron mesh from the underlying road ribbons.
+        // This diagnostic capture is deliberately limited to East Legon to
+        // avoid multiplying expensive SwiftShader boots across all locations.
+        if (location === "eastlegon") {
+          const noJunctionPage = await roadAuditContext.newPage();
+          noJunctionPage.on("pageerror", error => roadPageErrors.push(error.message));
+          noJunctionPage.on("console", message => {
+            if (message.type() === "error") roadConsoleErrors.push(message.text());
+          });
+          await noJunctionPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=eastlegon&akwantuoRoadAuditNoJunctions=1", {
+            waitUntil: "domcontentloaded", timeout: 30000
+          });
+          await noJunctionPage.waitForFunction(() =>
+            document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
+            document.documentElement.dataset.akwantuoRoadAudit === "eastlegon",
+          undefined, { timeout: 60000 });
+          await noJunctionPage.waitForFunction(() =>
+            document.querySelector("#loading")?.classList.contains("done") === true &&
+            document.documentElement.dataset.akwantuoRoadAuditChunkReady === "eastlegon",
+          undefined, { timeout: 120000 });
+          await noJunctionPage.waitForTimeout(350);
+          await noJunctionPage.screenshot({
+            path: "artifacts/akwantuo-road-audit-eastlegon-no-junctions.png",
+            fullPage: false, timeout: 60000
+          });
+          await noJunctionPage.close();
+        }
       }
       await roadAuditContext.close();
     }
