@@ -329,7 +329,27 @@ export function isRoadSegmentWithinJunctionClearance(
     throw new Error("Junction clearance margin must be non-negative");
   }
   const midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-  return isWithinRoadJunctionClearance(midpoint, junction, marginM);
+  const dx = midpoint.x - junction.center.x, dz = midpoint.z - junction.center.z;
+  const distanceFromCenter = Math.hypot(dx, dz);
+  if (distanceFromCenter < 1e-6) return true;
+  const ray = { x: dx / distanceFromCenter, z: dz / distanceFromCenter };
+  let boundaryRadius = 0;
+  for (const arm of junction.arms) {
+    const along = dot2(ray, arm.direction);
+    if (along < -1e-6) continue;
+    const across = Math.abs(cross2(arm.direction, ray));
+    const crossingWidth = Math.max(0, ...junction.arms
+      .filter(other => Math.abs(dot2(arm.direction, other.direction)) < 0.94)
+      .map(other => other.widthM));
+    const extension = crossingWidth / 2 + marginM;
+    const lengthLimit = along <= 1e-6 ? Number.POSITIVE_INFINITY : extension / along;
+    const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
+    boundaryRadius = Math.max(boundaryRadius, Math.min(lengthLimit, widthLimit));
+  }
+  if (!Number.isFinite(boundaryRadius) || boundaryRadius < 1e-4) {
+    boundaryRadius = Math.min(...junction.arms.map(arm => arm.widthM / 2));
+  }
+  return distanceFromCenter <= boundaryRadius;
 }
 
 
