@@ -28,11 +28,11 @@ test("route includes the player and exact destination connectors", () => {
   assert.ok(route.destinationSnapM > 0);
 });
 
-test("route chooses the shorter path along a shared road segment", () => {
+test("route chooses the shorter path along a connected road polyline", () => {
   const route = findGreaterAccraRoadRoute({ x: 25, z: 0 }, { x: 175, z: 0 }, roads);
   assert.ok(route);
   assert.ok(Math.abs(route.distanceM - 150) < 0.01);
-  assert.equal(route.roadPoints.length, 2);
+  assert.deepEqual(route.roadPoints, [{ x: 25, z: 0 }, { x: 100, z: 0 }, { x: 175, z: 0 }]);
 });
 
 test("route refuses a destination outside the road snapping radius", () => {
