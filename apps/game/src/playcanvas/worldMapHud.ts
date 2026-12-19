@@ -76,24 +76,22 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   let elapsed = 0;
   let routePoints: readonly MapPoint[] = [];
 
-  const mapX = (x: number) => {
+  // One world-to-canvas transform is shared by roads, pins, labels,
+  // route geometry and the live player marker to prevent map-layer drift.
+  const worldToMap = (point: MapPoint): { x: number; y: number } => {
     const pad = 34;
-    const scale = Math.min(
-      (canvas.width - pad * 2) / (GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX),
-      (canvas.height - pad * 2) / (GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ)
-    );
-    const usedWidth = (GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX) * scale;
-    return (canvas.width - usedWidth) / 2 + (x - GREATER_ACCRA_MAP_EXTENT.minX) * scale;
+    const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
+    const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
+    const scale = Math.min((canvas.width - pad * 2) / worldWidth, (canvas.height - pad * 2) / worldDepth);
+    const usedWidth = worldWidth * scale;
+    const usedHeight = worldDepth * scale;
+    return {
+      x: (canvas.width - usedWidth) / 2 + (point.x - GREATER_ACCRA_MAP_EXTENT.minX) * scale,
+      y: (canvas.height - usedHeight) / 2 + (GREATER_ACCRA_MAP_EXTENT.maxZ - point.z) * scale
+    };
   };
-  const mapY = (z: number) => {
-    const pad = 34;
-    const scale = Math.min(
-      (canvas.width - pad * 2) / (GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX),
-      (canvas.height - pad * 2) / (GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ)
-    );
-    const usedHeight = (GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ) * scale;
-    return (canvas.height - usedHeight) / 2 + (GREATER_ACCRA_MAP_EXTENT.maxZ - z) * scale;
-  };
+  const mapX = (x: number) => worldToMap({ x, z: 0 }).x;
+  const mapY = (z: number) => worldToMap({ x: 0, z }).y;
 
   const draw = () => {
     const ctx = context;
