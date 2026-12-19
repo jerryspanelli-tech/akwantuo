@@ -94,7 +94,7 @@ async function boot() {
     deviceTypes: isTouchDevice ? [DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2]
   });
   // Lower the render resolution on older mobile GPUs to reduce framebuffer memory.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1 : 1.6);
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 0.85 : 1.6);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -302,7 +302,7 @@ async function boot() {
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
   const roadAuditNoShadows = new URLSearchParams(window.location.search).get("akwantuoRoadAuditNoShadows") === "1";
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !roadAuditNoShadows, shadowDistance: 70, shadowResolution: 512 });
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !roadAuditNoShadows, shadowDistance: 70, shadowResolution: isTouchDevice ? 256 : 512 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
