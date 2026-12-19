@@ -476,9 +476,14 @@ try {
     x: Number(document.documentElement.dataset.akwantuoMapCenterX),
     z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
   }));
-  await drivePage.keyboard.down("KeyW");
-  await drivePage.waitForTimeout(1600);
-  await drivePage.keyboard.up("KeyW");
+  // The straight-ahead leg can stop at a nearby collision blocker. Reverse
+  // while steering so this follow check proves the live map tracks a genuine
+  // vehicle position change rather than repeatedly pushing into that blocker.
+  await drivePage.keyboard.down("KeyS");
+  await drivePage.keyboard.down("KeyA");
+  await drivePage.waitForTimeout(2400);
+  await drivePage.keyboard.up("KeyA");
+  await drivePage.keyboard.up("KeyS");
   await drivePage.waitForTimeout(250);
   const vehicleMapAfter = await drivePage.evaluate(() => ({
     follow: document.documentElement.dataset.akwantuoMapFollow === "true",
