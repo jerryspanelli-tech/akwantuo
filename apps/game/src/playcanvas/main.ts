@@ -197,7 +197,9 @@ async function boot() {
   } as const;
   const roadAuditName = new URLSearchParams(window.location.search).get("akwantuoRoadAudit") as keyof typeof roadAuditLocations | null;
   const roadAuditPoint = roadAuditName ? roadAuditLocations[roadAuditName] : undefined;
-  const roadAuditSpawn = roadAuditPoint ? approvedMapPointToWorld(roadAuditPoint) : world.spawn;
+  const vehicleAudit = new URLSearchParams(window.location.search).get("akwantuoVehicleAudit") === "1";
+  const roadAuditSpawn = roadAuditPoint ? approvedMapPointToWorld(roadAuditPoint) : vehicleAudit ? world.taxiSpawn : world.spawn;
+  if (vehicleAudit) document.documentElement.dataset.akwantuoVehicleAudit = "true";
   if (roadAuditName && !roadAuditPoint) throw new Error("Unknown AKWANTUO road audit location: " + roadAuditName);
   const player = new Entity("Player");
   player.setPosition(roadAuditSpawn.x, 0, roadAuditSpawn.z);
