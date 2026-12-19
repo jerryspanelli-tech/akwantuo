@@ -218,6 +218,7 @@ async function boot() {
     document.documentElement.dataset.akwantuoPlayerModel = "3d-unavailable";
     document.documentElement.dataset.akwantuoPedestrianModel = "procedural-fallback";
     document.documentElement.dataset.akwantuoPedestrianModels = "0";
+    document.documentElement.dataset.akwantuoPedestrianMeshes = "0";
     console.error("[AKWANTUO] Player GLB unavailable:", reason, error ?? "");
     showNotice("3D player failed to load");
   };
