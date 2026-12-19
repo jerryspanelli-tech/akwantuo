@@ -10,3 +10,6 @@ export const ROAD_SURFACE_RENDER_OPTIONS = {
   castShadows: false,
   receiveShadows: false
 } as const;
+
+/** PlayCanvas CULLFACE_NONE: do not discard either winding of a road ribbon. */
+export const ROAD_SURFACE_CULL_MODE = 0;

@@ -10,7 +10,7 @@ import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_RENDER_OPTIONS } from "./roadSurfaceConfig";
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_RENDER_OPTIONS, ROAD_SURFACE_CULL_MODE } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
@@ -59,6 +59,15 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
   const asphalt = makeMaterial(0.23, 0.24, 0.25);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
+  // MeshInstance.cull controls frustum culling, not triangle face culling.
+  // Road ribbons can reverse winding at sharp sampled turns, so the materials
+  // themselves must be double-sided to avoid missing strips and black corridors.
+  asphalt.cull = ROAD_SURFACE_CULL_MODE;
+  asphalt.update();
+  white.cull = ROAD_SURFACE_CULL_MODE;
+  white.update();
+  document.documentElement.dataset.akwantuoRoadSurfaceFaceCull = String(asphalt.cull);
+  document.documentElement.dataset.akwantuoRoadEdgeFaceCull = String(white.cull);
   const concrete = makeMaterial(0.63, 0.61, 0.55);
   const median = makeMaterial(0.43, 0.44, 0.40);
   const sand = makeMaterial(0.76, 0.66, 0.48);
@@ -251,9 +260,10 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
           const entity = new Entity(batch.roadSegmentId + " continuous road ribbon");
           entity.setPosition(0, ROAD_SURFACE_CENTER_Y, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
-          // Road ribbons are viewed from above and below (bridges/ramps). Disable
-          // face culling so a winding reversal at a tight curve cannot expose
-          // alternating ground-coloured triangles through the carriageway.
+          // Keep the long streamed ribbon out of per-instance frustum culling;
+          // material face culling is separately disabled on the asphalt material.
+          // The material is double-sided; this flag only disables frustum culling.
+          // The edge material is double-sided; this flag only disables frustum culling.
           meshInstance.cull = false;
           meshInstance.castShadows = false;
           meshInstance.receiveShadows = false;

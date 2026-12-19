@@ -81,6 +81,14 @@ try {
       throw new Error(target.name + ": road render component still casts or receives shadows: " +
         JSON.stringify(roadShadowState));
     }
+    const roadFaceCullState = await page.evaluate(() => ({
+      asphalt: document.documentElement.dataset.akwantuoRoadSurfaceFaceCull ?? "unset",
+      edge: document.documentElement.dataset.akwantuoRoadEdgeFaceCull ?? "unset"
+    }));
+    if (roadFaceCullState.asphalt !== "0" || roadFaceCullState.edge !== "0") {
+      throw new Error(target.name + ": road materials still cull triangle faces: " +
+        JSON.stringify(roadFaceCullState));
+    }
 
     const boot = await page.evaluate(() => {
       const canvas = document.querySelector("#application");
