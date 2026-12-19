@@ -101,53 +101,41 @@ try {
     }, undefined, { timeout: 30000 });
     await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
 
-    // Exercise the actual PlayCanvas Greater Accra map HUD, not the retired Babylon preview.
+    // Exercise free-point map pin placement and the compact map interaction on desktop and mobile.
     await page.locator("#map-toggle").click();
     await page.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
     const worldMap = await page.evaluate(() => {
       const canvas = document.querySelector("#world-map-canvas");
       const ctx = canvas?.getContext("2d");
-      const destinations = [...document.querySelectorAll("#map-destinations button")].map(button => button.textContent?.trim() ?? "");
       let painted = false;
       if (canvas && ctx) {
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        for (let i = 3; i < pixels.length; i += 4) {
-          if (pixels[i] > 0) { painted = true; break; }
-        }
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) { painted = true; break; }
       }
       return {
         visible: document.querySelector("#world-map-panel")?.hidden === false,
         canvas: !!canvas && !!ctx,
         painted,
-        destinations,
         viewportWidth: window.innerWidth,
-        documentWidth: document.documentElement.scrollWidth
+        documentWidth: document.documentElement.scrollWidth,
+        destinationList: !!document.querySelector("#map-destinations")
       };
     });
     if (!worldMap.visible || !worldMap.canvas || !worldMap.painted) {
-      throw new Error(target.name + ": Greater Accra world map did not render: " + JSON.stringify(worldMap));
+      throw new Error(target.name + ": Greater Accra interactive map did not render: " + JSON.stringify(worldMap));
     }
-    for (const required of ["OSU", "LABADI", "TEMA", "ACCRA ARTS CENTRE", "UNIVERSITY OF GHANA"]) {
-      if (!worldMap.destinations.some(label => label.toUpperCase().includes(required))) {
-        throw new Error(target.name + ": Greater Accra map is missing destination " + required + ": " + JSON.stringify(worldMap.destinations));
-      }
-    }
-    if (worldMap.destinations.length < 20) {
-      throw new Error(target.name + ": Greater Accra destination list looks incomplete: " + JSON.stringify(worldMap.destinations));
-    }
-    await page.locator("#map-destinations button").filter({ hasText: "OSU" }).first().click();
-    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("OSU"));
-    await page.locator("#map-destinations button").filter({ hasText: "ACCRA ARTS CENTRE" }).first().click();
-    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("ACCRA ARTS CENTRE"));
+    const mapCanvas = page.locator("#world-map-canvas");
+    const mapBounds = await mapCanvas.boundingBox();
+    if (!mapBounds) throw new Error(target.name + ": map canvas has no clickable bounds");
+    await mapCanvas.click({ position: { x: Math.round(mapBounds.width * 0.52), y: Math.round(mapBounds.height * 0.48) } });
+    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("Pin placed:") ||
+      (document.querySelector("#map-route-status")?.textContent ?? "").includes("Pinned destination:"));
+    await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
     if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
       throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
     }
-    await page.locator("#map-close").click();
-    await page.waitForTimeout(500);
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-playcanvas-smoke.png", fullPage: false });
 
-    // Release the first PlayCanvas/WebGL page before opening the lighting
-    // scenarios. Keeping both GPU contexts alive can starve SwiftShader in CI.
     await page.close();
 
     // Capture actual road corridors from deterministic map-space camera anchors.
