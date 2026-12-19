@@ -192,7 +192,102 @@ async function boot() {
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app, performanceProfile);
   const blockers = world.blockers;
+  // Preserve the two authored district-building plots added on main. These
+  // blockers are registered before the spatial index so player/vehicle
+  // collision remains consistent with the imported building footprints.
+  blockers.push(
+    { x: 4600, z: 2300, hx: 13, hz: 13, yaw: 0 }, // East Legon detached villa
+    { x: 1150, z: 1100, hx: 10, hz: 13, yaw: 0 }  // Airport City mixed-use block
+  );
   const blockerIndex = createWorldBlockerIndex(blockers);
+
+  // Load the two authored district GLBs from the project's existing 3dCMS
+  // library. Measure their actual bounds before fitting to world-scale heights.
+  // A failed external request is non-fatal: the rest of the world remains playable.
+  const loadDistrictBuilding = (
+    name: string,
+    url: string,
+    x: number,
+    z: number,
+    targetHeight: number,
+    datasetKey: string
+  ) => {
+    document.documentElement.dataset[datasetKey] = "loading";
+    app.assets.loadFromUrl(url, "container", (error, asset) => {
+      if (error || !asset?.resource) {
+        document.documentElement.dataset[datasetKey] = "failed";
+        console.error(`[AKWANTUO] ${name} GLB failed to load`, error ?? "No container resource");
+        return;
+      }
+      let model: Entity | null = null;
+      try {
+        const container = asset.resource as any;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          throw new Error("GLB container has no render assets.");
+        }
+        const instance = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+        model = instance;
+        instance.name = name;
+        instance.enabled = true;
+        app.root.addChild(instance);
+        instance.syncHierarchy();
+
+        const meshes: any[] = [];
+        const collectMeshes = (node: any) => {
+          node.enabled = true;
+          for (const mesh of node.render?.meshInstances ?? []) {
+            mesh.visible = true;
+            meshes.push(mesh);
+          }
+          for (const child of node.children ?? []) collectMeshes(child);
+        };
+        collectMeshes(instance);
+        if (!meshes.length) throw new Error("GLB produced no visible render meshes.");
+
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        let minZ = Infinity, maxZ = -Infinity;
+        for (const mesh of meshes) {
+          const bounds = mesh.aabb;
+          minX = Math.min(minX, bounds.getMin().x);
+          minY = Math.min(minY, bounds.getMin().y);
+          minZ = Math.min(minZ, bounds.getMin().z);
+          maxX = Math.max(maxX, bounds.getMax().x);
+          maxY = Math.max(maxY, bounds.getMax().y);
+          maxZ = Math.max(maxZ, bounds.getMax().z);
+        }
+        const height = maxY - minY;
+        if (!Number.isFinite(height) || height < 0.01 || height > 1000000) {
+          throw new Error(`Invalid imported GLB bounds (height: ${height}).`);
+        }
+        const fit = targetHeight / height;
+        const centerX = (minX + maxX) * 0.5;
+        const centerZ = (minZ + maxZ) * 0.5;
+        instance.setLocalScale(fit, fit, fit);
+        instance.setPosition(x - centerX * fit, -minY * fit + 0.04, z - centerZ * fit);
+        instance.syncHierarchy();
+        document.documentElement.dataset[datasetKey] = "visible";
+        console.info(`[AKWANTUO] ${name} attached`, {
+          meshCount: meshes.length, fittedHeight: targetHeight, position: instance.getPosition().toString()
+        });
+      } catch (modelError) {
+        model?.destroy();
+        document.documentElement.dataset[datasetKey] = "failed";
+        console.error(`[AKWANTUO] ${name} could not be placed`, modelError);
+      }
+    });
+  };
+
+  loadDistrictBuilding(
+    "AKWANTUO East Legon Family Villa GLB",
+    "https://3dcms.info/assets/92852945-ae62-45b6-82ff-6bcb7ab3ae8b.glb",
+    4600, 2300, 12, "akwantuoVillaModel"
+  );
+  loadDistrictBuilding(
+    "AKWANTUO Accra Mixed-Use Apartment GLB",
+    "https://3dcms.info/assets/9c220afa-fa70-41fb-8ffa-fc5c9c1c3908.glb",
+    1150, 1100, 16, "akwantuoApartmentModel"
+  );
 
   setStartupStage("player-scene", "Preparing the player, camera and vehicle…");
   const roadAuditLocations = {
