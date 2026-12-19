@@ -197,12 +197,6 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapFollow === "true");
     const clickX = Math.round(mapBounds.width * 0.58);
     const clickY = Math.round(mapBounds.height * 0.48);
-    const mapTransform = await page.evaluate(() => ({
-      centerX: Number(document.documentElement.dataset.akwantuoMapCenterX),
-      centerZ: Number(document.documentElement.dataset.akwantuoMapCenterZ),
-      heading: Number(document.documentElement.dataset.akwantuoMapHeading),
-      scale: Number(document.documentElement.dataset.akwantuoMapScale)
-    }));
     await mapCanvas.click({ position: { x: clickX, y: clickY } });
     await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected destination:") ||
       (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected map point:"));
@@ -212,17 +206,26 @@ try {
       mapStillOpen: document.querySelector("#world-map-panel")?.hidden === false,
       confirmEnabled: !(document.querySelector("#map-set-destination")?.disabled ?? true)
     }));
-    const screenX = clickX / mapBounds.width * 960 - 480;
-    const screenY = clickY / mapBounds.height * 620 - 310;
-    const expectedX = mapTransform.centerX +
-      (screenX * Math.cos(mapTransform.heading) - screenY * Math.sin(mapTransform.heading)) / mapTransform.scale;
-    const expectedZ = mapTransform.centerZ -
-      (screenX * Math.sin(mapTransform.heading) + screenY * Math.cos(mapTransform.heading)) / mapTransform.scale;
+    const clickTransform = await page.evaluate(() => ({
+      screenX: Number(document.documentElement.dataset.akwantuoMapClickScreenX),
+      screenY: Number(document.documentElement.dataset.akwantuoMapClickScreenY),
+      centerX: Number(document.documentElement.dataset.akwantuoMapClickCenterX),
+      centerZ: Number(document.documentElement.dataset.akwantuoMapClickCenterZ),
+      heading: Number(document.documentElement.dataset.akwantuoMapClickHeading),
+      scale: Number(document.documentElement.dataset.akwantuoMapClickScale)
+    }));
+    const expectedX = clickTransform.centerX +
+      ((clickTransform.screenX - 480) * Math.cos(clickTransform.heading) -
+       (clickTransform.screenY - 310) * Math.sin(clickTransform.heading)) / clickTransform.scale;
+    const expectedZ = clickTransform.centerZ -
+      ((clickTransform.screenX - 480) * Math.sin(clickTransform.heading) +
+       (clickTransform.screenY - 310) * Math.cos(clickTransform.heading)) / clickTransform.scale;
     if (!Number.isFinite(selectedMapPoint.x) || !Number.isFinite(selectedMapPoint.z) ||
+        !Number.isFinite(clickTransform.scale) || clickTransform.scale <= 0 ||
         Math.hypot(selectedMapPoint.x - expectedX, selectedMapPoint.z - expectedZ) > 0.1 ||
         !selectedMapPoint.mapStillOpen || !selectedMapPoint.confirmEnabled) {
       throw new Error(target.name + ": exact map cursor selection did not match the world coordinate beneath it: " +
-        JSON.stringify({ selectedMapPoint, expected: { x: expectedX, z: expectedZ }, mapTransform }));
+        JSON.stringify({ selectedMapPoint, expected: { x: expectedX, z: expectedZ }, clickTransform }));
     }
     await page.locator("#map-set-destination").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
