@@ -82,9 +82,17 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
   const railMaterial = makeMaterial(0.69, 0.66, 0.58);
   // Diagnostic-only capture switch: isolate junction apron overdraw without
   // changing authored routes or the normal playable-world rendering path.
+  const roadAuditParams = new URLSearchParams(window.location.search);
+  const isRoadAudit = roadAuditParams.has("akwantuoRoadAudit");
   const roadAuditNoJunctions =
-    new URLSearchParams(window.location.search).get("akwantuoRoadAuditNoJunctions") === "1";
+    isRoadAudit && roadAuditParams.get("akwantuoRoadAuditNoJunctions") === "1";
+  // Diagnostic-only: remove elevated bridge decks/ramps while retaining the
+  // approved road ribbons, so East Legon striping can be isolated from bridge
+  // geometry. Normal gameplay is unaffected unless a road-audit URL is used.
+  const roadAuditNoOverpasses =
+    isRoadAudit && roadAuditParams.get("akwantuoRoadAuditNoOverpasses") === "1";
   document.documentElement.dataset.akwantuoRoadAuditNoJunctions = String(roadAuditNoJunctions);
+  document.documentElement.dataset.akwantuoRoadAuditNoOverpasses = String(roadAuditNoOverpasses);
   const coast = subdividePolyline(GREATER_ACCRA_COASTLINE.slice().sort((a, b) => a.order - b.order));
   const chunkKey = (x: number, z: number) => `${Math.floor(x / 600)}:${Math.floor(z / 600)}`;
   type Segment = { a: RoadPoint; b: RoadPoint };
@@ -395,7 +403,7 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
 
 
         // Grade-separated crossings are placed at the three approved map symbols.
-        for (const bridge of overpassesByChunk.get(key) ?? []) {
+        for (const bridge of (roadAuditNoOverpasses ? [] : overpassesByChunk.get(key) ?? [])) {
           const deckY = bridge.deckHeightM;
           await addBox(bridge.name + " elevated deck", bridge.center.x, deckY, bridge.center.z,
             bridge.deckWidthM, 0.9, bridge.deckLengthM, concrete, bridge.headingDegrees, false);
