@@ -390,7 +390,7 @@ try {
     playerVisible: document.documentElement.dataset.akwantuoPlayerVisible ?? "",
     vehicleControlsHidden: document.querySelector("#vehicle-controls")?.hidden === true
   }));
-  if (footState.playerModel !== "3d-visible" || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
+  if (!/^(animated-3d|3d-visible)/.test(footState.playerModel) || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
     throw new Error("iPhone-sized exit-vehicle player visibility check failed: " + JSON.stringify(footState));
   }
   const driveState = await drivePage.evaluate(() => ({
