@@ -260,6 +260,9 @@ test("road ribbons are cut back where the shared junction apron replaces overlap
   assert.equal(isRoadSegmentWithinJunctionClearance(
     { x: 20, z: 0 }, { x: 24, z: 0 }, junction, 0.75
   ), false, "road surfaces outside the junction must remain intact");
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: 6, z: 0 }, { x: 8, z: 0 }, junction, 0.75
+  ), false, "a quad crossing the apron boundary must remain whole to avoid a gap");
 });
 
 test("centre-line dashes are suppressed inside the shared junction apron", () => {
