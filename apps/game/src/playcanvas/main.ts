@@ -108,6 +108,30 @@ async function boot() {
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
 
+  // PlayCanvas reports GPU loss/restoration for both WebGL2 and WebGPU.
+  // Keep recovery outside the canvas so the message remains visible while
+  // rendering is paused by the browser or GPU driver.
+  device.on("devicelost", () => {
+    document.documentElement.dataset.akwantuoGraphicsDeviceLost = "true";
+    setStartupStage("graphics-device-lost", "Graphics paused by the browser. Waiting for the device to recover…");
+    loading?.classList.remove("done");
+  });
+  device.on("devicerestored", () => {
+    document.documentElement.dataset.akwantuoGraphicsDeviceLost = "false";
+    if (document.documentElement.dataset.akwantuoPlayCanvasReady === "true") {
+      setStartupStage("ready", "Graphics restored. Welcome back to Accra.");
+      window.setTimeout(() => loading?.classList.add("done"), 450);
+    } else {
+      setStartupStage("renderer-restored", "Graphics restored. Finishing world startup…");
+    }
+  });
+  device.on("devicerestorefailed", (error: Error) => {
+    console.error("[AKWANTUO] Graphics device restoration failed", error);
+    setStartupStage("graphics-device-restore-failed", "Graphics could not recover. Reload to restart the world.");
+    loading?.classList.remove("done");
+    if (loadingRetry) loadingRetry.hidden = false;
+  });
+
   // Start downloading the unchanged player GLB immediately, in parallel with
   // world construction. Parsing/instantiation remains asynchronous below.
   const playerAssetPromise = decoderSetup.then(() => new Promise<Asset>((resolve, reject) => {
@@ -981,18 +1005,6 @@ async function boot() {
   window.setTimeout(() => loading?.classList.add("done"), 250);
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
-
-canvas.addEventListener("webglcontextlost", (event) => {
-  event.preventDefault();
-  setStartupStage("graphics-context-lost", "Graphics paused by the browser. Restore the game to continue.");
-  loading?.classList.remove("done");
-  if (loadingRetry) loadingRetry.hidden = false;
-});
-canvas.addEventListener("webglcontextrestored", () => {
-  setStartupStage("graphics-context-restored", "Graphics returned. Reload to safely rebuild the world.");
-  loading?.classList.remove("done");
-  if (loadingRetry) loadingRetry.hidden = false;
-});
 
 boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed at stage:", startupStage, error);
