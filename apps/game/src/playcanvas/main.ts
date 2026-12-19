@@ -6,7 +6,7 @@ import {
   RESOLUTION_AUTO, Entity
 } from "playcanvas";
 import "./style.css";
-import { waitForNextFrame } from "./startupRecovery";
+import { formatStartupFailure, waitForNextFrame } from "./startupRecovery";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
@@ -46,6 +46,14 @@ const notice = document.querySelector<HTMLElement>("#notice");
 
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
 
+let startupStage = "module-loaded";
+const setStartupStage = (stage: string, message?: string) => {
+  startupStage = stage;
+  document.documentElement.dataset.akwantuoStartupStage = stage;
+  if (message && loadingMessage) loadingMessage.textContent = message;
+  console.info("[AKWANTUO] Startup stage:", stage);
+};
+
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const showNotice = (message: string) => {
   if (!notice) return;
@@ -64,15 +72,20 @@ const mat = (r: number, g: number, b: number) => {
 };
 
 async function boot() {
-  // The external sports-car GLB uses compressed geometry and textures.
-  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs" });
-  basisInitialize({
-    glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
-    wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
-    fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
-    numWorkers: 1
-  });
-  loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
+  // Decoder setup is optional for entering the world. Wait for it only before
+  // requesting compressed GLBs, never before renderer/world startup.
+  const decoderSetup = Promise.allSettled([
+    Promise.resolve().then(() => meshoptInitialize({
+      url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs"
+    })),
+    Promise.resolve().then(() => basisInitialize({
+      glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
+      wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
+      fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
+      numWorkers: 1
+    }))
+  ]);
+  setStartupStage("renderer", "Starting WebGL / WebGPU renderer…");
   const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
   // Older iPhones (including iPhone 8 Plus) rely on WebGL2 and can repeatedly
   // lose the page while WebGPU is being initialized under memory pressure.
@@ -97,12 +110,12 @@ async function boot() {
 
   // Start downloading the unchanged player GLB immediately, in parallel with
   // world construction. Parsing/instantiation remains asynchronous below.
-  const playerAssetPromise = new Promise<Asset>((resolve, reject) => {
+  const playerAssetPromise = decoderSetup.then(() => new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl("/assets/characters/generated/player.glb", "container", (error, asset) => {
       if (error || !asset?.resource) reject(error ?? new Error("Player GLB returned no container resource."));
       else resolve(asset);
     });
-  });
+  }));
 
   const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, blocker = false) => {
     const entity = new Entity(name);
@@ -139,18 +152,18 @@ async function boot() {
     tyre: mat(0.025, 0.03, 0.03), vehicle: mat(0.78, 0.67, 0.34)
   };
 
-  loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
-  // Let Safari/iOS paint the loading state before the synchronous city build.
+  setStartupStage("world-construction", "Building Greater Accra districts, coastline and landmarks…");
+  // Let the browser paint the loading state before the city build.
   await waitForNextFrame();
   const world = await createGreaterAccraWorld(app);
-  loadingMessage && (loadingMessage.textContent = "Preparing road network…");
+  setStartupStage("road-data-preparation", "Preparing the Greater Accra road network…");
   const roadStreaming = await createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
-  loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
+  setStartupStage("player-scene", "Preparing the player, camera and vehicle…");
   const roadAuditLocations = {
     coastal: { x: 380, y: 455 },
     eastlegon: { x: 387, y: 263 },
@@ -933,9 +946,11 @@ async function boot() {
     if (healthValue) healthValue.textContent = "100";
   });
 
-  // Do not dismiss the loading screen just because the renderer exists.
-  // Wait until the player's actual starting road chunk is fully published.
+  // Do not dismiss the loading screen until the real starting road chunk is
+  // published. Report the stage and retry count instead of leaving a silent logo.
+  setStartupStage("starting-road-chunk", "Finishing the roads around your starting area…");
   const roadChunkWaitStartedAt = performance.now();
+  let lastRoadWaitStatusAt = roadChunkWaitStartedAt;
   const startingChunkX = roadAuditSpawn.x;
   const startingChunkZ = roadAuditSpawn.z;
   while (!roadStreaming.isChunkLoadedAt(startingChunkX, startingChunkZ)) {
@@ -946,21 +961,44 @@ async function boot() {
     if (performance.now() - roadChunkWaitStartedAt > 45000) {
       throw new Error("The starting road area did not finish loading within 45 seconds.");
     }
-    if (loadingMessage) loadingMessage.textContent = "Preparing nearby roads and your starting area…";
+    const now = performance.now();
+    if (now - lastRoadWaitStatusAt >= 5000) {
+      lastRoadWaitStatusAt = now;
+      if (loadingMessage) {
+        const seconds = Math.floor((now - roadChunkWaitStartedAt) / 1000);
+        loadingMessage.textContent = "Preparing nearby roads… " + seconds + "s elapsed · retry " + (failures + 1) + "/3";
+      }
+      document.documentElement.dataset.akwantuoStartingRoadWaitSeconds =
+        String(Math.floor((now - roadChunkWaitStartedAt) / 1000));
+    }
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }
   document.documentElement.dataset.akwantuoStartingRoadReady = "true";
+  setStartupStage("ready", "Ready — welcome to Accra.");
   window.addEventListener("resize", () => app.resizeCanvas());
   if (status) status.textContent = "GREATER ACCRA · GHANA";
-  loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
   window.setTimeout(() => loading?.classList.add("done"), 250);
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
 
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault();
+  setStartupStage("graphics-context-lost", "Graphics paused by the browser. Restore the game to continue.");
+  loading?.classList.remove("done");
+  if (loadingRetry) loadingRetry.hidden = false;
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  setStartupStage("graphics-context-restored", "Graphics returned. Reload to safely rebuild the world.");
+  loading?.classList.remove("done");
+  if (loadingRetry) loadingRetry.hidden = false;
+});
+
 boot().catch((error) => {
-  console.error("AKWANTUO PlayCanvas startup failed", error);
-  loadingMessage && (loadingMessage.textContent = "The world could not start. Check your connection, then retry.");
+  console.error("AKWANTUO PlayCanvas startup failed at stage:", startupStage, error);
+  const failedStage = startupStage;
+  setStartupStage("failed");
+  loadingMessage && (loadingMessage.textContent = formatStartupFailure(failedStage, error));
   if (loadingRetry) loadingRetry.hidden = false;
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
   document.documentElement.dataset.akwantuoStartingRoadReady = "false";
