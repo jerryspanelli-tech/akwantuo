@@ -261,3 +261,12 @@ test("road ribbons are cut back where the shared junction apron replaces overlap
     { x: 20, z: 0 }, { x: 24, z: 0 }, junction, 0.75
   ), false, "road surfaces outside the junction must remain intact");
 });
+
+test("centre-line dashes are suppressed inside the shared junction apron", () => {
+  const [junction] = findRoadJunctions([
+    { id: "main-dashes", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "cross-dashes", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] }
+  ]);
+  assert.equal(isRoadPointWithinJunctionApron({ x: 0, z: 0 }, junction, 0.75), true);
+  assert.equal(isRoadPointWithinJunctionApron({ x: 20, z: 0 }, junction, 0.75), false);
+});
