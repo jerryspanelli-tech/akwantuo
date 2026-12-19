@@ -175,18 +175,48 @@ function addJunctionArms(
 /** Detects true centreline crossings and shared-node joins between different roads. */
 export function findRoadJunctions(paths: readonly RoadJunctionPath[]): RoadJunction[] {
   const found: RoadJunction[] = [];
+  // Sample once per road. Index segment bounds so distant roads do not
+  // require billions of exact intersection tests during game startup.
+  const cellSize = 100;
+  const sampled = paths.map(path => sampleRoadCenterline(path.points, 4));
+  const cellsFor = (a: RoadGeometryPoint, b: RoadGeometryPoint): string[] => {
+    // Match the intersection test's endpoint tolerance on both segments.
+    const pad = Math.max(0.001, Math.hypot(b.x - a.x, b.z - a.z) * 0.00002);
+    const keys: string[] = [];
+    for (let x = Math.floor((Math.min(a.x, b.x) - pad) / cellSize);
+      x <= Math.floor((Math.max(a.x, b.x) + pad) / cellSize); x++) {
+      for (let z = Math.floor((Math.min(a.z, b.z) - pad) / cellSize);
+        z <= Math.floor((Math.max(a.z, b.z) + pad) / cellSize); z++) keys.push(x + ":" + z);
+    }
+    return keys;
+  };
+  const indexes = sampled.map(points => {
+    const cells = new Map<string, number[]>();
+    for (let i = 0; i < points.length - 1; i++) {
+      for (const key of cellsFor(points[i], points[i + 1])) {
+        const bucket = cells.get(key);
+        if (bucket) bucket.push(i); else cells.set(key, [i]);
+      }
+    }
+    return cells;
+  });
   for (let first = 0; first < paths.length; first++) {
     for (let second = first + 1; second < paths.length; second++) {
       const roadA = paths[first], roadB = paths[second];
       // Junctions must be detected against the exact smoothed centreline used
       // by buildRoadRibbonGeometry; authored control segments can miss curve
       // crossings or report intersections that disappear after smoothing.
-      const sampledA = sampleRoadCenterline(roadA.points, 4);
-      const sampledB = sampleRoadCenterline(roadB.points, 4);
+      const sampledA = sampled[first];
+      const sampledB = sampled[second];
       for (let aIndex = 0; aIndex < sampledA.length - 1; aIndex++) {
         const a = sampledA[aIndex], b = sampledA[aIndex + 1];
         const r = { x: b.x - a.x, z: b.z - a.z };
-        for (let bIndex = 0; bIndex < sampledB.length - 1; bIndex++) {
+        const candidates = new Set<number>();
+        for (const key of cellsFor(a, b)) {
+          for (const index of indexes[second].get(key) ?? []) candidates.add(index);
+        }
+        // Preserve the original traversal order for deterministic clustering.
+        for (const bIndex of [...candidates].sort((a, b) => a - b)) {
           const c = sampledB[bIndex], d = sampledB[bIndex + 1];
           const s = { x: d.x - c.x, z: d.z - c.z };
           const denominator = cross2(r, s);
