@@ -19,3 +19,20 @@ test("waitForNextFrame yields control until the next animation frame", async () 
   await waiting;
   assert.equal(framePainted, true);
 });
+
+
+test("startup failures identify the stage and preserve a useful error message", async () => {
+  const { formatStartupFailure } = await import("../src/playcanvas/startupRecovery.ts");
+  assert.equal(
+    formatStartupFailure("starting-road", new Error("chunk timed out")),
+    "Startup stopped during starting-road: chunk timed out"
+  );
+});
+
+test("startup failures handle non-Error rejection values", async () => {
+  const { formatStartupFailure } = await import("../src/playcanvas/startupRecovery.ts");
+  assert.equal(
+    formatStartupFailure("renderer", "WebGL context unavailable"),
+    "Startup stopped during renderer: WebGL context unavailable"
+  );
+});
