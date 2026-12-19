@@ -221,6 +221,22 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
         model.setLocalScale(0.92 + (index % 3) * 0.035, 0.92 + (index % 3) * 0.035, 0.92 + (index % 3) * 0.035);
         app.root.addChild(model);
         model.syncHierarchy();
+        // Imported GLBs can contain disabled hierarchy nodes. Explicitly enable
+        // every node and mesh instance before replacing the visible fallback.
+        let visibleMeshCount = 0;
+        const enablePedestrianMeshes = (node: any): void => {
+          node.enabled = true;
+          for (const mesh of node.render?.meshInstances ?? []) {
+            mesh.visible = true;
+            visibleMeshCount++;
+          }
+          for (const child of node.children ?? []) enablePedestrianMeshes(child);
+        };
+        enablePedestrianMeshes(model);
+        if (visibleMeshCount === 0) {
+          model.destroy();
+          throw new Error("Pedestrian GLB instance contains no visible render meshes.");
+        }
         walker.root.destroy();
         walker.root = model;
         upgradedPedestrians++;
