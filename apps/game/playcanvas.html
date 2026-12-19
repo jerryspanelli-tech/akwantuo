@@ -9,6 +9,7 @@
   <link rel="preload" href="/assets/characters/generated/player.glb" as="fetch" crossorigin="anonymous" />
 </head>
 <body>
+  <script>document.documentElement.dataset.akwantuoStartupStage = "html-loaded";</script>
   <main id="game">
     <canvas id="application" aria-label="AKWANTUO playable Ghana-inspired 3D world"></canvas>
     <header class="top-hud"><a href="./" class="wordmark">AKWANTUO<span>.</span></a><div><strong id="district">OSU · ACCRA</strong><small id="world-status">LOADING WORLD</small></div></header>
@@ -64,7 +65,12 @@
       const retry = document.getElementById("loading-retry");
       if (!loading || loading.classList.contains("done") || (retry && !retry.hidden)) return;
       const message = document.getElementById("loading-message");
-      if (message) message.textContent = "The game did not finish starting. Check your connection, then retry.";
+      const stage = root.dataset.akwantuoStartupStage || "module-loading";
+      if (message) {
+        message.textContent = stage === "html-loaded"
+          ? "The game code did not start loading. Check the connection and retry."
+          : "The game is still starting at stage: " + stage + ". Retry if it remains here.";
+      }
       if (retry) {
         // main.ts may never load, so its normal retry click handler may not exist.
         retry.addEventListener("click", () => window.location.reload(), { once: true });
