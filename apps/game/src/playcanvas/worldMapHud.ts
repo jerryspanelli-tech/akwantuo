@@ -3,8 +3,7 @@ import type { LandmarkFootprint } from "../world/greaterAccraLandmarkData";
 import { GREATER_ACCRA_MAP_EXTENT } from "../world/greaterAccraLayout";
 import { findGreaterAccraRoadRoute } from "../world/greaterAccraNavigation";
 
-type Place = MapPoint & { id: string; label: string; kind: "district" | "landmark" };
-
+type Place = MapPoint & { id: string; label: string; kind: "landmark" | "pin" };
 type Options = {
   roads: readonly MapRoadPath[];
   coastline: readonly CoastlinePoint[];
@@ -14,68 +13,32 @@ type Options = {
   getPlayerHeading: () => number;
 };
 
-const regionLabels: Record<string, string> = {
-  "greater-accra": "GREATER ACCRA",
-  "westhaven-district": "WESTHAVEN DISTRICT",
-  "northridge-district": "NORTHRIDGE DISTRICT",
-  "crown-city-district": "CROWN CITY DISTRICT",
-  "golden-heights-district": "GOLDEN HEIGHTS DISTRICT",
-  "azure-coast-district": "AZURE COAST DISTRICT",
-  "airport-city": "AIRPORT CITY",
-  "east-legon": "EAST LEGON",
-  legon: "LEGON",
-  "madina-adenta": "MADINA / ADENTA",
-  achimota: "ACHIMOTA",
-  "accra-central-makola": "ACCRA CENTRAL / MAKOLA",
-  osu: "OSU — WEST OF OXFORD STREET",
-  "osu-oxford-environs": "OSU — OXFORD STREET",
-  "osu-colonial-township": "OSU COLONIAL TOWNSHIP",
-  labadi: "LABADI",
-  dansoman: "DANSOMAN",
-  kaneshie: "KANESHIE",
-  "west-coast": "WEST COAST",
-  "nima-mamobi": "NIMA / MAMOBI",
-  spintex: "SPINTEX",
-  tema: "TEMA",
-  nungua: "NUNGUA"
-};
+export function formatRemainingDistance(distanceM: number): string {
+  if (!Number.isFinite(distanceM) || distanceM < 0) return "—";
+  if (distanceM < 1000) return `${Math.ceil(distanceM)} M REMAINING`;
+  return `${(distanceM / 1000).toFixed(1)} KM REMAINING`;
+}
 
 export function attachGreaterAccraWorldMap(options: Options): { update: (dt: number, vehicleSpeedMps?: number, driving?: boolean) => void } {
   const toggle = document.querySelector<HTMLButtonElement>("#map-toggle");
   const panel = document.querySelector<HTMLElement>("#world-map-panel");
   const close = document.querySelector<HTMLButtonElement>("#map-close");
   const canvas = document.querySelector<HTMLCanvasElement>("#world-map-canvas");
-  const list = document.querySelector<HTMLElement>("#map-destinations");
   const status = document.querySelector<HTMLElement>("#map-route-status");
   const context = canvas?.getContext("2d") ?? null;
-  if (!toggle || !panel || !close || !canvas || !list || !status || !context) {
+  if (!toggle || !panel || !close || !canvas || !status || !context) {
     console.warn("[AKWANTUO] World map HUD markup is incomplete.");
     return { update: () => undefined };
   }
 
-  const places: Place[] = [
-    ...options.regions
-      .filter((region) => region.regionId !== "greater-accra")
-      .map((region) => ({
-        id: region.regionId,
-        label: regionLabels[region.regionId] ?? region.regionId.replace(/-/g, " ").toUpperCase(),
-        x: region.x,
-        z: region.z,
-        kind: "district" as const
-      })),
-    ...options.landmarks.map((landmark) => ({
-      id: landmark.id,
-      label: landmark.label.toUpperCase(),
-      x: landmark.x,
-      z: landmark.z,
-      kind: "landmark" as const
-    }))
-  ];
-
+  const landmarks: Place[] = options.landmarks.map((landmark) => ({
+    id: landmark.id, label: landmark.label.toUpperCase(), x: landmark.x, z: landmark.z, kind: "landmark"
+  }));
   let selected: Place | null = null;
   let elapsed = 0;
-  let routePoints: readonly MapPoint[] = [];
   let guidanceElapsed = 0;
+  let routePoints: readonly MapPoint[] = [];
+
   const navHud = document.createElement("aside");
   navHud.className = "driving-navigation";
   navHud.setAttribute("aria-live", "polite");
@@ -87,15 +50,12 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   const navEta = navHud.querySelector<HTMLElement>(".driving-navigation-eta")!;
   const navArrow = navHud.querySelector<HTMLElement>(".driving-navigation-arrow")!;
 
-  // One world-to-canvas transform is shared by roads, pins, labels,
-  // route geometry and the live player marker to prevent map-layer drift.
   const worldToMap = (point: MapPoint): { x: number; y: number } => {
     const pad = 34;
     const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
     const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
     const scale = Math.min((canvas.width - pad * 2) / worldWidth, (canvas.height - pad * 2) / worldDepth);
-    const usedWidth = worldWidth * scale;
-    const usedHeight = worldDepth * scale;
+    const usedWidth = worldWidth * scale, usedHeight = worldDepth * scale;
     return {
       x: (canvas.width - usedWidth) / 2 + (point.x - GREATER_ACCRA_MAP_EXTENT.minX) * scale,
       y: (canvas.height - usedHeight) / 2 + (GREATER_ACCRA_MAP_EXTENT.maxZ - point.z) * scale
@@ -110,7 +70,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     ctx.fillStyle = "#10231f";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Gulf of Guinea below the authored southern shoreline.
     if (options.coastline.length > 1) {
       ctx.beginPath();
       options.coastline.forEach((point, index) => {
@@ -127,12 +86,11 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // Primary and secondary authored road network.
     for (const road of options.roads) {
       if (!road.playableInFirstRelease || road.points.length < 2) continue;
       ctx.beginPath();
       road.points.forEach((point, index) => {
-        const x = mapX(point.x), y = mapY(point.z);
+        const { x, y } = worldToMap(point);
         if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       const highway = /^(n1|n4|n6)-/.test(road.roadSegmentId);
@@ -143,19 +101,19 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // District labels keep the geography readable at a glance.
-    ctx.font = "600 13px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    for (const region of options.regions) {
-      if (region.regionId === "greater-accra") continue;
-      ctx.fillStyle = "#b8c7bd";
-      ctx.fillText(regionLabels[region.regionId] ?? region.regionId.toUpperCase(), mapX(region.x), mapY(region.z) - 12);
+    // Keep the GTA-style map clean: roads and POI dots remain, district text does not.
+    for (const place of landmarks) {
+      const { x, y } = worldToMap(place);
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#e9bd70";
+      ctx.fill();
     }
 
     if (routePoints.length > 1) {
       ctx.beginPath();
       routePoints.forEach((point, index) => {
-        const x = mapX(point.x), y = mapY(point.z);
+        const { x, y } = worldToMap(point);
         if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.strokeStyle = "#64d5c1";
@@ -165,19 +123,24 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    for (const place of places) {
-      const x = mapX(place.x), y = mapY(place.z);
+    if (selected) {
+      const { x, y } = worldToMap(selected);
       ctx.beginPath();
-      ctx.arc(x, y, place.id === selected?.id ? 7 : place.kind === "landmark" ? 5 : 4, 0, Math.PI * 2);
-      ctx.fillStyle = place.id === selected?.id ? "#64d5c1" : place.kind === "landmark" ? "#e9bd70" : "#f1eee4";
+      ctx.arc(x, y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = "#f2b84b";
       ctx.fill();
-      ctx.strokeStyle = "#10201d";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3;
       ctx.stroke();
+      ctx.fillStyle = "#17231f";
+      ctx.font = "800 15px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("★", x, y + 5);
     }
 
+    // This marker follows the live in-game player/vehicle transform, not phone GPS.
     const player = options.getPlayerPosition();
-    const px = mapX(player.x), py = mapY(player.z);
+    const { x: px, y: py } = worldToMap(player);
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(-options.getPlayerHeading());
@@ -197,40 +160,42 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
 
   const choosePlace = (place: Place) => {
     selected = place;
-    const start = options.getPlayerPosition();
-    const route = findGreaterAccraRoadRoute(start, place, options.roads);
+    const route = findGreaterAccraRoadRoute(options.getPlayerPosition(), place, options.roads);
     routePoints = route?.points ?? [];
-    if (route) {
-      status.textContent = `Route to ${place.label}: ${(route.distanceM / 1000).toFixed(1)} km via the current road network.`;
-    } else {
-      const direct = Math.hypot(place.x - start.x, place.z - start.z);
-      status.textContent = `No connected road route is mapped to ${place.label} yet. Straight-line distance: ${(direct / 1000).toFixed(1)} km.`;
-    }
+    status.textContent = route
+      ? `Pinned destination: ${place.label} · ${formatRemainingDistance(route.distanceM)}`
+      : `Pin placed: ${place.label}. No connected road route is mapped to this point yet.`;
     draw();
-    list.querySelectorAll("button").forEach((button) => {
-      button.setAttribute("aria-pressed", button.dataset.placeId === place.id ? "true" : "false");
-    });
+    navHud.hidden = true;
   };
 
-  for (const place of places) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "map-place-button";
-    button.textContent = place.label;
-    button.dataset.placeId = place.id;
-    button.addEventListener("click", () => choosePlace(place));
-    list.appendChild(button);
-  }
+  canvas.addEventListener("pointerdown", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const pad = 34;
+    const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
+    const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
+    const scale = Math.min((canvas.width - pad * 2) / worldWidth, (canvas.height - pad * 2) / worldDepth);
+    const usedWidth = worldWidth * scale, usedHeight = worldDepth * scale;
+    const left = (canvas.width - usedWidth) / 2, top = (canvas.height - usedHeight) / 2;
+    const canvasX = (event.clientX - rect.left) / rect.width * canvas.width;
+    const canvasY = (event.clientY - rect.top) / rect.height * canvas.height;
+    const x = Math.max(GREATER_ACCRA_MAP_EXTENT.minX, Math.min(GREATER_ACCRA_MAP_EXTENT.maxX,
+      GREATER_ACCRA_MAP_EXTENT.minX + (canvasX - left) / scale));
+    const z = Math.max(GREATER_ACCRA_MAP_EXTENT.minZ, Math.min(GREATER_ACCRA_MAP_EXTENT.maxZ,
+      GREATER_ACCRA_MAP_EXTENT.maxZ - (canvasY - top) / scale));
+    choosePlace({ id: "map-pin", label: "PINNED LOCATION", x, z, kind: "pin" });
+  });
 
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
       draw();
-      status.textContent = selected ? status.textContent : "Choose a district or landmark to plot a road route.";
+      status.textContent = selected ? status.textContent : "Tap anywhere on the map to place a destination pin.";
     }
   };
-  toggle.addEventListener("click", () => setOpen(panel.hasAttribute("hidden")));
+  toggle.addEventListener("click", () => setOpen(panel.hidden));
   close.addEventListener("click", () => setOpen(false));
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) setOpen(false);
@@ -241,38 +206,26 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       navHud.hidden = !driving || !selected;
       if (selected && driving) {
         guidanceElapsed += Math.max(0, dt);
-        if (guidanceElapsed >= 0.75) {
+        if (guidanceElapsed >= 0.25) {
           guidanceElapsed = 0;
           const position = options.getPlayerPosition();
           const route = findGreaterAccraRoadRoute(position, selected, options.roads);
-          // Keep the map route attached to the moving vehicle. Recompute from
-          // the live position so the highlighted line never remains behind
-          // at the point where the destination was originally selected.
           routePoints = route?.points ?? [];
           if (!panel.hidden) draw();
           const directDistanceM = Math.hypot(selected.x - position.x, selected.z - position.z);
+          const remainingM = route?.distanceM ?? directDistanceM;
           const bearingTarget = route?.points[1] ?? selected;
           const bearing = Math.atan2(bearingTarget.x - position.x, bearingTarget.z - position.z);
-          const relative = bearing - options.getPlayerHeading();
           navName.textContent = selected.label;
-          if (directDistanceM <= 12) {
-            navDistance.textContent = "ARRIVED";
-            navEta.textContent = "";
-          } else if (route) {
-            navDistance.textContent = `${(route.distanceM / 1000).toFixed(1)} KM REMAINING`;
-            const etaMinutes = Math.max(1, Math.ceil(route.distanceM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
-            navEta.textContent = `${etaMinutes} MIN`;
-          } else {
-            navDistance.textContent = "NO CONNECTED ROAD ROUTE";
-            navEta.textContent = "—";
-          }
-          navArrow.style.transform = `rotate(${relative}rad)`;
-          if (directDistanceM <= 12) {
+          navDistance.textContent = remainingM <= 12 ? "ARRIVED" : formatRemainingDistance(remainingM);
+          const etaMinutes = Math.max(1, Math.ceil(remainingM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
+          navEta.textContent = remainingM <= 12 ? "" : `${etaMinutes} MIN`;
+          navArrow.style.transform = `rotate(${bearing - options.getPlayerHeading()}rad)`;
+          if (remainingM <= 12) {
             selected = null;
             routePoints = [];
             navHud.hidden = true;
             status.textContent = "You have reached your selected map destination.";
-            list.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", "false"));
           }
         }
       }
