@@ -143,7 +143,8 @@ async function boot() {
   // Let Safari/iOS paint the loading state before the synchronous city build.
   await waitForNextFrame();
   const world = createGreaterAccraWorld(app);
-  const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  loadingMessage && (loadingMessage.textContent = "Preparing road network…");
+  const roadStreaming = await createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
   const upgradeAmbientPedestrians = createAmbientLife(app);
   const blockers = world.blockers;
