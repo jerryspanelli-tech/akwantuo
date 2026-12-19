@@ -561,6 +561,10 @@ try {
   // the map overlay is closed. The open map intentionally captures drags for panning.
   const footStick = await drivePage.locator("#stick").boundingBox();
   if (!footStick) throw new Error("On-foot joystick is not available after exiting the taxi.");
+  const footPlayerBeforeStick = await drivePage.evaluate(() => ({
+    x: Number(document.documentElement.dataset.akwantuoMapPlayerX),
+    z: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
+  }));
   const footStickX = footStick.x + footStick.width / 2;
   const footStickY = footStick.y + footStick.height / 2;
   await drivePage.mouse.move(footStickX, footStickY);
@@ -573,6 +577,10 @@ try {
     x: Number(document.documentElement.dataset.akwantuoMapPlayerX),
     z: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
   }));
+  const footPlayerMoved = Math.hypot(
+    footPlayerBeforeMap.x - footPlayerBeforeStick.x,
+    footPlayerBeforeMap.z - footPlayerBeforeStick.z
+  );
   await drivePage.locator("#map-toggle").click();
   await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
   const footMapOnOpen = await drivePage.evaluate(() => ({
