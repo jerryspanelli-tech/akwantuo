@@ -167,6 +167,9 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       : `Pin placed: ${place.label}. No connected road route is mapped to this point yet.`;
     draw();
     navHud.hidden = true;
+    // Return immediately to the driving view; the compact HUD carries guidance.
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
   };
 
   canvas.addEventListener("pointerdown", (event) => {
