@@ -573,14 +573,8 @@ try {
   await drivePage.waitForTimeout(1200);
   await drivePage.mouse.up();
   await drivePage.waitForTimeout(250);
-  const footPlayerBeforeMap = await drivePage.evaluate(() => ({
-    x: Number(document.documentElement.dataset.akwantuoMapPlayerX),
-    z: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
-  }));
-  const footPlayerMoved = Math.hypot(
-    footPlayerBeforeMap.x - footPlayerBeforeStick.x,
-    footPlayerBeforeMap.z - footPlayerBeforeStick.z
-  );
+  // The map HUD only refreshes its player-position diagnostics while drawing.
+  // Read the live position after opening it; the previous closed-map dataset is stale.
   await drivePage.locator("#map-toggle").click();
   await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
   const footMapOnOpen = await drivePage.evaluate(() => ({
@@ -590,6 +584,10 @@ try {
     playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
     playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
   }));
+  const footPlayerMoved = Math.hypot(
+    footMapOnOpen.playerX - footPlayerBeforeStick.x,
+    footMapOnOpen.playerZ - footPlayerBeforeStick.z
+  );
   const footMapCenterError = Math.hypot(
     footMapOnOpen.x - footMapOnOpen.playerX,
     footMapOnOpen.z - footMapOnOpen.playerZ
@@ -599,7 +597,7 @@ try {
   // the map by design and intentionally disable player-follow mode.
   if (footPlayerMoved < 0.1 || !footMapOnOpen.follow || footMapCenterError > 0.001) {
     throw new Error("On-foot movement/map-open centering regression: " +
-      JSON.stringify({ footPlayerBeforeMap, footPlayerMoved, footMapOnOpen, footMapCenterError }));
+      JSON.stringify({ footPlayerBeforeStick, footPlayerMoved, footMapOnOpen, footMapCenterError }));
   }
   await drivePage.locator("#map-close").click();
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
