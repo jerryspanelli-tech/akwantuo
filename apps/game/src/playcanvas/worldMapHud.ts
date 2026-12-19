@@ -49,6 +49,17 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   let lastPointer: { x: number; y: number } | null = null;
   let pointerDragged = false;
 
+  const navHud = document.createElement("aside");
+  navHud.className = "driving-navigation";
+  navHud.setAttribute("aria-live", "polite");
+  navHud.hidden = true;
+  navHud.innerHTML = `<span class="driving-navigation-arrow" aria-hidden="true">➤</span><div><strong class="driving-navigation-name"></strong><small class="driving-navigation-distance"></small></div><b class="driving-navigation-eta"></b>`;
+  document.body.appendChild(navHud);
+  const navName = navHud.querySelector<HTMLElement>(".driving-navigation-name")!;
+  const navDistance = navHud.querySelector<HTMLElement>(".driving-navigation-distance")!;
+  const navEta = navHud.querySelector<HTMLElement>(".driving-navigation-eta")!;
+  const navArrow = navHud.querySelector<HTMLElement>(".driving-navigation-arrow")!;
+
   const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
   const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
   const baseScale = () => Math.min((canvas.width - 68) / worldWidth, (canvas.height - 68) / worldDepth);
@@ -64,8 +75,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     };
   };
   const worldToMap = (point: MapPoint) => worldToMapScreen(point, viewport());
-  const mapX = (x: number) => worldToMap({ x, z: 0 }).x;
-  const mapY = (z: number) => worldToMap({ x: 0, z }).y;
   const setMapDiagnostics = (view: ReturnType<typeof viewport>) => {
     document.documentElement.dataset.akwantuoMapFollow = String(followPlayer);
     document.documentElement.dataset.akwantuoMapCenterX = String(view.centerX);
