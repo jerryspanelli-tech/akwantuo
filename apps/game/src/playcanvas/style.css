@@ -138,3 +138,35 @@ html.vehicle-driving .speedometer{display:flex}
 @media(max-width:390px){.vehicle-controls{gap:8px!important}.vehicle-stick{width:92px!important;height:92px!important}.vehicle-stick .stick-ring{inset:15px!important}.vehicle-stick .stick-knob{width:42px!important;height:42px!important;left:24px!important;top:24px!important}.vehicle-control.reverse-control,.vehicle-control.accelerate-control,.vehicle-exit{width:58px!important;min-height:46px!important;font-size:8px!important}.speedometer{bottom:146px;right:12px;min-width:86px;padding:8px 10px}.speedometer strong{font-size:25px}}
 
 .loading span{max-width:min(90vw,520px);text-align:center;line-height:1.5;overflow-wrap:anywhere}.loading-retry{min-height:44px;margin-top:8px;padding:0 20px;border:1px solid #e8bd70;border-radius:9px;background:#b4874b;color:#fff;font-size:11px;font-weight:900;letter-spacing:.12em;touch-action:manipulation}.loading-retry:active{transform:scale(.97);background:#946a3b}
+
+
+/* Approved consolidated HUD layout: driving-only top corners and bottom-centre speed. */
+html.vehicle-driving .top-hud{display:none!important}
+html.vehicle-driving .health-hud{top:calc(env(safe-area-inset-top,0px) + 12px)!important;left:12px!important}
+html.vehicle-driving .map-toggle{top:calc(env(safe-area-inset-top,0px) + 12px)!important;right:12px!important}
+html.vehicle-driving .speedometer{left:50%!important;right:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;transform:translateX(-50%)!important;min-width:94px!important;padding:7px 11px!important;background:rgba(15,24,23,.62)!important}
+html.vehicle-driving .touch-ui{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)!important;padding:0 12px!important}
+html.vehicle-driving .vehicle-controls{display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:8px!important}
+html.vehicle-driving .vehicle-pedals{display:flex!important;flex-direction:row!important;align-items:flex-end!important;justify-content:flex-end!important;gap:7px!important}
+html.vehicle-driving .vehicle-control.reverse-control,
+html.vehicle-driving .vehicle-control.accelerate-control,
+html.vehicle-driving .vehicle-exit{width:clamp(54px,17vw,76px)!important;min-width:0!important;min-height:48px!important;padding:6px 4px!important;font-size:8px!important;opacity:.76!important;backdrop-filter:blur(5px)}
+html.vehicle-driving .vehicle-control.reverse-control{background:rgba(117,69,56,.68)!important}
+html.vehicle-driving .vehicle-control.accelerate-control{background:rgba(43,107,76,.68)!important}
+html.vehicle-driving .vehicle-exit{display:flex!important;flex-direction:column!important;gap:2px!important;background:rgba(23,37,31,.68)!important}
+html.vehicle-driving .vehicle-stick{width:clamp(88px,25vw,116px)!important;height:clamp(88px,25vw,116px)!important;opacity:.78!important}
+html.vehicle-driving .vehicle-stick .stick-ring{inset:18px!important}
+html.vehicle-driving .vehicle-stick .stick-knob{width:44px!important;height:44px!important;left:calc(50% - 22px)!important;top:calc(50% - 22px)!important}
+html.vehicle-driving .vehicle-stick,html.vehicle-driving .vehicle-control,html.vehicle-driving .vehicle-exit{touch-action:none}
+html.vehicle-driving .vehicle-controls,html.vehicle-driving .vehicle-pedals{pointer-events:none}
+html.vehicle-driving .vehicle-stick,html.vehicle-driving .vehicle-control,html.vehicle-driving .vehicle-exit{pointer-events:auto}
+.world-map-panel{inset:0!important;border-radius:0!important;padding:calc(env(safe-area-inset-top,0px) + 14px) max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(14px,env(safe-area-inset-left,0px))!important;background:rgba(8,17,16,.88)!important}
+.world-map-layout{grid-template-columns:minmax(0,1fr) minmax(210px,260px)!important}
+#world-map-canvas{max-height:none!important;min-height:0!important}
+@media(max-width:700px){
+ .world-map-layout{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr) auto!important}
+ #world-map-canvas{height:100%!important;max-height:none!important;min-height:0!important}
+ .map-destinations{display:flex!important;flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;max-height:none!important;padding:2px 0 6px!important}
+ .map-place-button{flex:0 0 auto!important;min-width:132px!important}
+ .map-destination-panel{min-height:100px!important}
+}
