@@ -18,6 +18,7 @@ import { isWorldBlockerActive } from "../world/worldBlocker";
 import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { findLastSafePathPosition } from "../vehicles/vehicleCollision";
+import { getMobilePerformanceProfile } from "./mobilePerformance";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -87,6 +88,7 @@ async function boot() {
   ]);
   setStartupStage("renderer", "Starting WebGL / WebGPU renderer…");
   const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+  const performanceProfile = getMobilePerformanceProfile(isTouchDevice);
   // Older iPhones (including iPhone 8 Plus) rely on WebGL2 and can repeatedly
   // lose the page while WebGPU is being initialized under memory pressure.
   // Keep WebGPU available on desktop, but use the stable WebGL2 path on touch.
@@ -94,7 +96,7 @@ async function boot() {
     deviceTypes: isTouchDevice ? [DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2]
   });
   // Lower the render resolution on older mobile GPUs to reduce framebuffer memory.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 0.85 : 1.6);
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, performanceProfile.maxPixelRatio);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -113,11 +115,15 @@ async function boot() {
   // rendering is paused by the browser or GPU driver.
   device.on("devicelost", () => {
     document.documentElement.dataset.akwantuoGraphicsDeviceLost = "true";
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "lost";
+    console.warn("[AKWANTUO] Graphics device lost at", Math.round(performance.now()), "ms; stage:", startupStage);
     setStartupStage("graphics-device-lost", "Graphics paused by the browser. Waiting for the device to recover…");
     loading?.classList.remove("done");
   });
   device.on("devicerestored", () => {
     document.documentElement.dataset.akwantuoGraphicsDeviceLost = "false";
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "restored";
+    console.info("[AKWANTUO] Graphics device restored at", Math.round(performance.now()), "ms");
     if (document.documentElement.dataset.akwantuoPlayCanvasReady === "true") {
       setStartupStage("ready", "Graphics restored. Welcome back to Accra.");
       window.setTimeout(() => loading?.classList.add("done"), 450);
@@ -126,6 +132,7 @@ async function boot() {
     }
   });
   device.on("devicerestorefailed", (error: Error) => {
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "restore-failed";
     console.error("[AKWANTUO] Graphics device restoration failed", error);
     setStartupStage("graphics-device-restore-failed", "Graphics could not recover. Reload to restart the world.");
     loading?.classList.remove("done");
@@ -179,11 +186,11 @@ async function boot() {
   setStartupStage("world-construction", "Building Greater Accra districts, coastline and landmarks…");
   // Let the browser paint the loading state before the city build.
   await waitForNextFrame();
-  const world = await createGreaterAccraWorld(app);
+  const world = await createGreaterAccraWorld(app, performanceProfile);
   setStartupStage("road-data-preparation", "Preparing the Greater Accra road network…");
-  const roadStreaming = await createRoadStreaming(app, world.districtVisuals);
+  const roadStreaming = await createRoadStreaming(app, world.districtVisuals, performanceProfile);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app);
+  const upgradeAmbientPedestrians = createAmbientLife(app, performanceProfile);
   const blockers = world.blockers;
   const blockerIndex = createWorldBlockerIndex(blockers);
 
@@ -786,8 +793,17 @@ async function boot() {
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   roadStreaming.setRoadWetness(roadWetness);
+  let diagnosticElapsed = 0;
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    diagnosticElapsed += step;
+    if (diagnosticElapsed >= 15) {
+      diagnosticElapsed = 0;
+      document.documentElement.dataset.akwantuoRuntimeHeartbeat = String(Math.floor(performance.now() / 1000));
+      const memory = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
+      if (memory?.usedJSHeapSize) document.documentElement.dataset.akwantuoJsHeapMb = String(Math.round(memory.usedJSHeapSize / 1048576));
+      console.info("[AKWANTUO] Runtime health", { seconds: Math.round(performance.now() / 1000), stage: startupStage, graphicsLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true", jsHeapMb: memory?.usedJSHeapSize ? Math.round(memory.usedJSHeapSize / 1048576) : "unavailable on this browser" });
+    }
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
     if (roadAuditName && roadStreaming.isChunkLoadedAt(streamFocus.x, streamFocus.z)) {
@@ -1056,6 +1072,23 @@ async function boot() {
   window.setTimeout(() => loading?.classList.add("done"), 250);
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
+
+window.addEventListener("error", (event) => {
+  document.documentElement.dataset.akwantuoLastRuntimeError = String(event.message || "window-error").slice(0, 180);
+  console.error("[AKWANTUO] Uncaught browser error", event.message, event.error ?? "");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  document.documentElement.dataset.akwantuoLastUnhandledRejection = String(event.reason ?? "unknown").slice(0, 180);
+  console.error("[AKWANTUO] Unhandled promise rejection", event.reason);
+});
+document.addEventListener("visibilitychange", () => {
+  document.documentElement.dataset.akwantuoLastVisibility = document.visibilityState;
+  console.info("[AKWANTUO] Page visibility changed:", document.visibilityState, "at", Math.round(performance.now()), "ms");
+});
+window.addEventListener("pagehide", (event) => {
+  document.documentElement.dataset.akwantuoPageHide = String(Math.round(performance.now()));
+  console.info("[AKWANTUO] Page is being hidden", { persisted: event.persisted, stage: startupStage });
+});
 
 boot().catch((error) => {
   console.error("AKWANTUO PlayCanvas startup failed at stage:", startupStage, error);
