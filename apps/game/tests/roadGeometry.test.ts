@@ -247,7 +247,7 @@ test("junction fan never emits collapsed zero-area boundary triangles", () => {
 });
 
 
-import { isRoadSegmentWithinJunctionClearance } from "../src/world/roadGeometry.ts";
+import { isRoadPointWithinJunctionApron, isRoadSegmentWithinJunctionClearance } from "../src/world/roadGeometry.ts";
 
 test("road ribbons are cut back where the shared junction apron replaces overlapping asphalt", () => {
   const [junction] = findRoadJunctions([
