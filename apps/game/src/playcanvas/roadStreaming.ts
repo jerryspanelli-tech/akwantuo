@@ -1,5 +1,5 @@
 import { AppBase, Color, Entity, Mesh, MeshInstance, StandardMaterial } from "playcanvas";
-import { buildRoadCenterlineDashes, buildRoadEdgeLinePaths, buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance } from "../world/roadGeometry";
+import { buildRoadCenterlineDashes, buildRoadEdgeLinePaths, buildRoadJunctionGeometry, buildRoadRibbonGeometry, findRoadJunctions, isWithinRoadJunctionClearance, isRoadSegmentWithinJunctionClearance } from "../world/roadGeometry";
 import { GREATER_ACCRA_COASTLINE } from "../world/greaterAccraLayout";
 import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, getOverpassRampCenterOffset, getOverpassRampPlan, getOverpassRampRotation } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
@@ -141,6 +141,14 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
   const roadRibbonsByChunk = new Map<string, Map<string, RoadRibbonChunk>>();
   const centerlineDashesByChunk = new Map<string, Array<{ roadSegmentId: string; x: number; z: number; yawDegrees: number }>>();
   const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
+  // Build the shared intersection aprons before individual ribbons so the
+  // overlapping portions can be removed from each road surface.
+  const roadJunctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
+    id: path.id, widthM: path.widthM, points: path.points
+  })));
+  for (const junction of roadJunctions) {
+    addToBucket(roadJunctionsByChunk, chunkKey(junction.center.x, junction.center.z), junction);
+  }
   for (const path of APPROVED_MAP_ROAD_PATHS) {
     // Let the browser paint and service input between road preparation batches.
     await waitForNextFrame();
@@ -150,6 +158,11 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
     const ribbon = buildRoadRibbonGeometry(path.points, width, 4);
     for (let index = 0; index < ribbon.sampledPoints.length - 1; index++) {
       const a = ribbon.sampledPoints[index], b = ribbon.sampledPoints[index + 1];
+      // The shared apron owns the intersection footprint. Do not also draw
+      // the original coplanar road quad beneath it: that creates overlapping
+      // asphalt surfaces and depth flicker at busy crossings.
+      if (roadJunctions.some(junction =>
+        isRoadSegmentWithinJunctionClearance(a, b, junction, 0.75))) continue;
       const key = chunkKey((a.x + b.x) / 2, (a.z + b.z) / 2);
       let byRoad = roadRibbonsByChunk.get(key);
       if (!byRoad) { byRoad = new Map(); roadRibbonsByChunk.set(key, byRoad); }
@@ -182,6 +195,9 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
         const edgeRibbon = buildRoadRibbonGeometry(edgePath, 0.18, 4);
         for (let index = 0; index < edgeRibbon.sampledPoints.length - 1; index++) {
           const a = edgeRibbon.sampledPoints[index], b = edgeRibbon.sampledPoints[index + 1];
+          // Edge paint must stop where the shared asphalt apron takes over.
+          if (roadJunctions.some(junction =>
+            isRoadSegmentWithinJunctionClearance(a, b, junction, 0.75))) continue;
           const key = chunkKey((a.x + b.x) / 2, (a.z + b.z) / 2);
           let byRoad = edgeLineRibbonsByChunk.get(key);
           if (!byRoad) { byRoad = new Map(); edgeLineRibbonsByChunk.set(key, byRoad); }
@@ -194,16 +210,6 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
         }
       }
     }
-  }
-
-  // Build shared junction footprints from the authored centreline network.
-  // These patches sit above the individual ribbons and remove scissor-shaped
-  // surface overlaps without moving or rewriting any approved road route.
-  const roadJunctions = findRoadJunctions(APPROVED_MAP_ROAD_PATHS.map(path => ({
-    id: path.id, widthM: path.widthM, points: path.points
-  })));
-  for (const junction of roadJunctions) {
-    addToBucket(roadJunctionsByChunk, chunkKey(junction.center.x, junction.center.z), junction);
   }
 
   for (const overpass of APPROVED_MAP_OVERPASSES) {
