@@ -330,20 +330,20 @@ try {
           await noShadowPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location + "&akwantuoRoadAuditNoShadows=1", {
             waitUntil: "domcontentloaded", timeout: 30000
           });
-          await noShadowPage.waitForFunction(() =>
+          await noShadowPage.waitForFunction((expectedLocation) =>
             document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
-            document.documentElement.dataset.akwantuoRoadAudit === location,
-          undefined, { timeout: 60000 });
+            document.documentElement.dataset.akwantuoRoadAudit === expectedLocation,
+          location, { timeout: 60000 });
           // Match the normal road capture's complete loading gate before
-          // waiting for the streamed airport chunk. A ready canvas alone can
+          // waiting for the streamed road chunk. A ready canvas alone can
           // still show the loading backdrop rather than the world.
           await noShadowPage.waitForFunction(() =>
             document.querySelector("#loading")?.classList.contains("done") === true,
           undefined, { timeout: 30000 });
           try {
-            await noShadowPage.waitForFunction(() =>
-              document.documentElement.dataset.akwantuoRoadAuditChunkReady === location,
-            undefined, { timeout: 120000 });
+            await noShadowPage.waitForFunction((expectedLocation) =>
+              document.documentElement.dataset.akwantuoRoadAuditChunkReady === expectedLocation,
+            location, { timeout: 120000 });
           } catch (error) {
             const diagnostics = await noShadowPage.evaluate(() => ({
               url: location.href,
