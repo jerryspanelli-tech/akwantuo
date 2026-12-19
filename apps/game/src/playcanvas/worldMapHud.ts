@@ -3,6 +3,7 @@ import type { LandmarkFootprint } from "../world/greaterAccraLandmarkData";
 import { GREATER_ACCRA_MAP_EXTENT } from "../world/greaterAccraLayout";
 import { findGreaterAccraRoadRoute } from "../world/greaterAccraNavigation";
 import { formatRemainingDistance } from "./navigationDistance";
+import { getMapPlayerMarkerRotation, getNavigationArrowRotation } from "./navigationDirection";
 
 type Place = MapPoint & { id: string; label: string; kind: "landmark" | "pin" };
 type Options = {
@@ -96,7 +97,45 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // Keep the GTA-style map clean: roads and POI dots remain, district text does not.
+    // Label the five approved fictional districts and major neighbourhoods.
+    // Collision spacing keeps the overview readable instead of covering the map.
+    const districtPriority = ["westhaven-district", "northridge-district", "crown-city-district", "golden-heights-district", "azure-coast-district"];
+    const regionNames: Record<string, string> = {
+      "westhaven-district": "WESTHAVEN", "northridge-district": "NORTHRIDGE",
+      "crown-city-district": "CROWN CITY", "golden-heights-district": "GOLDEN HEIGHTS",
+      "azure-coast-district": "AZURE COAST", "kaneshie": "KANESHIE",
+      "dansoman": "DANSOMAN", "west-coast": "WEST COAST", "achimota": "ACHIMOTA",
+      "legon": "LEGON", "madina-adenta": "MADINA · ADENTA", "nima-mamobi": "NIMA · MAMOBI",
+      "accra-central-makola": "ACCRA CENTRAL", "osu": "OSU", "osu-oxford-environs": "OXFORD STREET",
+      "osu-colonial-township": "OSU COLONIAL", "airport-city": "AIRPORT CITY",
+      "east-legon": "EAST LEGON", "spintex": "SPINTEX", "tema": "TEMA",
+      "labadi": "LABADI", "nungua": "NUNGUA"
+    };
+    const placedLabels: Array<{ x: number; y: number }> = [];
+    const orderedRegions = [...options.regions].sort((a, b) =>
+      districtPriority.indexOf(a.regionId) - districtPriority.indexOf(b.regionId)
+    );
+    for (const region of orderedRegions) {
+      const label = regionNames[region.regionId];
+      if (!label) continue;
+      const point = worldToMap(region);
+      if (placedLabels.some((placed) => Math.hypot(placed.x - point.x, placed.y - point.y) < 46)) continue;
+      placedLabels.push(point);
+      ctx.save();
+      ctx.font = districtPriority.includes(region.regionId) ? "800 10px system-ui" : "700 9px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const width = ctx.measureText(label).width + 10;
+      ctx.fillStyle = "rgba(7, 20, 18, 0.82)";
+      ctx.fillRect(point.x - width / 2, point.y - 8, width, 16);
+      ctx.strokeStyle = districtPriority.includes(region.regionId) ? "#d9b66e" : "rgba(190, 207, 195, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(point.x - width / 2, point.y - 8, width, 16);
+      ctx.fillStyle = districtPriority.includes(region.regionId) ? "#f1d49a" : "#e5eee8";
+      ctx.fillText(label, point.x, point.y + 0.5);
+      ctx.restore();
+    }
+
     for (const place of landmarks) {
       const { x, y } = worldToMap(place);
       ctx.beginPath();
@@ -138,7 +177,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     const { x: px, y: py } = worldToMap(player);
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(-options.getPlayerHeading());
+    ctx.rotate(getMapPlayerMarkerRotation(options.getPlayerHeading()));
     ctx.beginPath();
     ctx.moveTo(0, -10);
     ctx.lineTo(7, 8);
@@ -218,7 +257,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           navDistance.textContent = remainingM <= 12 ? "ARRIVED" : formatRemainingDistance(remainingM);
           const etaMinutes = Math.max(1, Math.ceil(remainingM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
           navEta.textContent = remainingM <= 12 ? "" : `${etaMinutes} MIN`;
-          navArrow.style.transform = `rotate(${bearing - options.getPlayerHeading()}rad)`;
+          navArrow.style.transform = `rotate(${getNavigationArrowRotation(bearing, options.getPlayerHeading())}rad)`;
           if (remainingM <= 12) {
             selected = null;
             routePoints = [];
