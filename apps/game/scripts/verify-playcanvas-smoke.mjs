@@ -321,6 +321,78 @@ try {
     });
     await context.close();
   }
+
+  // Reproduce the reported sequence on an iPhone-sized WebGL2 context:
+  // enter the car, drive continuously, open the world map, then return to play.
+  const driveContext = await browser.newContext({
+    viewport: { width: 414, height: 736 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3
+  });
+  const drivePage = await driveContext.newPage();
+  const drivePageErrors = [];
+  let mainFrameNavigations = 0;
+  let crashed = false;
+  drivePage.on("pageerror", error => drivePageErrors.push(error.message));
+  drivePage.on("crash", () => { crashed = true; });
+  drivePage.on("framenavigated", frame => {
+    if (frame === drivePage.mainFrame()) mainFrameNavigations++;
+  });
+  await drivePage.addInitScript(() => {
+    (window as any).__akwantuoWebglContextLost = false;
+    window.addEventListener("webglcontextlost", () => {
+      (window as any).__akwantuoWebglContextLost = true;
+    }, true);
+  });
+  await drivePage.goto(origin + "/playcanvas.html?akwantuoVehicleAudit=1", {
+    waitUntil: "domcontentloaded", timeout: 30000
+  });
+  await drivePage.waitForFunction(() =>
+    document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
+    document.documentElement.dataset.akwantuoVehicleAudit === "true",
+  undefined, { timeout: 90000 });
+  await drivePage.waitForFunction(() =>
+    document.documentElement.dataset.akwantuoPlayerModel?.startsWith("animated-3d") ||
+    document.documentElement.dataset.akwantuoPlayerModel?.startsWith("3d-visible"),
+  undefined, { timeout: 60000 });
+  await drivePage.waitForFunction(() =>
+    document.documentElement.dataset.akwantuoVehicleModel === "sports-car-3d",
+  undefined, { timeout: 60000 });
+  await drivePage.locator("#interact").waitFor({ state: "visible", timeout: 15000 });
+  await drivePage.locator("#interact").click();
+  await drivePage.waitForFunction(() =>
+    document.querySelector("#vehicle-controls")?.hidden === false,
+  undefined, { timeout: 5000 });
+  await drivePage.keyboard.down("KeyW");
+  await drivePage.waitForTimeout(8000);
+  await drivePage.keyboard.up("KeyW");
+  await drivePage.locator("#map-toggle").click();
+  await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
+  await drivePage.locator("#map-close").click();
+  await drivePage.waitForFunction(() =>
+    document.querySelector("#world-map-panel")?.hidden === true,
+  undefined, { timeout: 5000 });
+  const driveState = await drivePage.evaluate(() => ({
+    ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
+    vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
+    vehicleControlsVisible: document.querySelector("#vehicle-controls")?.hidden === false,
+    graphicsDeviceLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true",
+    webglContextLost: (window as any).__akwantuoWebglContextLost === true,
+    mapClosed: document.querySelector("#world-map-panel")?.hidden === true
+  }));
+  if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
+      driveState.ready !== "true" || driveState.vehicleModel !== "sports-car-3d" ||
+      !driveState.vehicleControlsVisible || driveState.graphicsDeviceLost ||
+      driveState.webglContextLost || !driveState.mapClosed) {
+    throw new Error("iPhone-sized enter-drive-map recovery test failed: " + JSON.stringify({
+      crashed, mainFrameNavigations, drivePageErrors, driveState
+    }));
+  }
+  await drivePage.screenshot({
+    path: "artifacts/akwantuo-iphone-8-plus-driving.png", fullPage: false, timeout: 60000
+  });
+  console.log("iPhone-sized enter-drive-map stress check passed", {
+    mainFrameNavigations, driveState
+  });
+  await driveContext.close();
 } finally {
   await browser.close();
 }
