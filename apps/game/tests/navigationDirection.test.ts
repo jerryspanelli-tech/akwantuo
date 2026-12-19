@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getMapPlayerMarkerRotation, getNavigationArrowRotation } from "../src/playcanvas/navigationDirection.ts";
+import { getMapPlayerMarkerRotation, getNavigationArrowRotation, getNavigationGuidanceTarget } from "../src/playcanvas/navigationDirection.ts";
 
 test("map marker points north when player faces world north", () => {
   assert.equal(getMapPlayerMarkerRotation(0), 0);
