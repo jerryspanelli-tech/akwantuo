@@ -245,3 +245,19 @@ test("junction fan never emits collapsed zero-area boundary triangles", () => {
     assert.ok(twiceArea > 1e-5, "junction boundary must not collapse onto its fan centre");
   }
 });
+
+
+import { isRoadSegmentWithinJunctionClearance } from "../src/world/roadGeometry.ts";
+
+test("road ribbons are cut back where the shared junction apron replaces overlapping asphalt", () => {
+  const [junction] = findRoadJunctions([
+    { id: "main", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "connector", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] }
+  ]);
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: -4, z: 0 }, { x: 4, z: 0 }, junction, 0.75
+  ), true, "segments under the junction apron must be omitted from individual road ribbons");
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: 20, z: 0 }, { x: 24, z: 0 }, junction, 0.75
+  ), false, "road surfaces outside the junction must remain intact");
+});
