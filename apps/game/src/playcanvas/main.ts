@@ -214,6 +214,8 @@ async function boot() {
 
   const markPlayerUnavailable = (reason: string, error?: unknown) => {
     document.documentElement.dataset.akwantuoPlayerModel = "3d-unavailable";
+    document.documentElement.dataset.akwantuoPedestrianModel = "procedural-fallback";
+    document.documentElement.dataset.akwantuoPedestrianModels = "0";
     console.error("[AKWANTUO] Player GLB unavailable:", reason, error ?? "");
     showNotice("3D player failed to load");
   };
