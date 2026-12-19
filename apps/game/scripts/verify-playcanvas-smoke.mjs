@@ -36,14 +36,14 @@ try {
       if (response.status() >= 400 && response.url().startsWith(origin)) {
         failedResponses.push(response.status() + " " + response.url());
       }
-      if (response.status() >= 400 && /tevy\\.dev|jsdelivr\\.net|raw\\.githubusercontent\\.com/.test(response.url())) {
+      if (response.status() >= 400 && /tevy[.]dev|jsdelivr[.]net|raw[.]githubusercontent[.]com/.test(response.url())) {
         failedAssetRequests.push(response.status() + " " + response.url());
       }
     });
     page.on("requestfailed", request => {
       const failure = request.url() + " — " + (request.failure()?.errorText ?? "request failed");
       if (request.url().startsWith(origin)) failedLocalRequests.push(failure);
-      if (/tevy\\.dev|jsdelivr\\.net|raw\\.githubusercontent\\.com/.test(request.url())) failedAssetRequests.push(failure);
+      if (/tevy[.]dev|jsdelivr[.]net|raw[.]githubusercontent[.]com/.test(request.url())) failedAssetRequests.push(failure);
     });
 
     // Every viewport, including mobile Safari-sized contexts, must enter the
