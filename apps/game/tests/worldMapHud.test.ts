@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatRemainingDistance } from "../src/playcanvas/worldMapHud.ts";
+import { formatRemainingDistance } from "../src/playcanvas/navigationDistance.ts";
 
 test("navigation countdown displays metres for the final kilometre", () => {
   assert.equal(formatRemainingDistance(84.2), "85 M REMAINING");
