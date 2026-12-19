@@ -25,6 +25,7 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     const failedLocalRequests = [];
+    const failedAssetRequests = [];
     const consoleErrors = [];
     const failedResponses = [];
     page.on("pageerror", error => pageErrors.push(error.message));
@@ -32,14 +33,17 @@ try {
       if (message.type() === "error") consoleErrors.push(message.text());
     });
     page.on("response", response => {
-      if (response.url().startsWith(origin) && response.status() >= 400) {
+      if (response.status() >= 400 && response.url().startsWith(origin)) {
         failedResponses.push(response.status() + " " + response.url());
+      }
+      if (response.status() >= 400 && /tevy\\.dev|jsdelivr\\.net|raw\\.githubusercontent\\.com/.test(response.url())) {
+        failedAssetRequests.push(response.status() + " " + response.url());
       }
     });
     page.on("requestfailed", request => {
-      if (request.url().startsWith(origin)) {
-        failedLocalRequests.push(request.url() + " — " + (request.failure()?.errorText ?? "request failed"));
-      }
+      const failure = request.url() + " — " + (request.failure()?.errorText ?? "request failed");
+      if (request.url().startsWith(origin)) failedLocalRequests.push(failure);
+      if (/tevy\\.dev|jsdelivr\\.net|raw\\.githubusercontent\\.com/.test(request.url())) failedAssetRequests.push(failure);
     });
 
     // Every viewport, including mobile Safari-sized contexts, must enter the
@@ -99,6 +103,20 @@ try {
       const model = document.documentElement.dataset.akwantuoPlayerModel ?? "";
       return model !== "" && model !== "loading";
     }, undefined, { timeout: 30000 });
+    const playerModel = await page.evaluate(() => document.documentElement.dataset.akwantuoPlayerModel ?? "");
+    if (!/^(animated-3d|3d-visible)/.test(playerModel)) {
+      throw new Error(target.name + ": player did not load a visible 3D model: " + playerModel +
+        "; asset failures=" + JSON.stringify(failedAssetRequests) + "; console=" + JSON.stringify(consoleErrors));
+    }
+    await page.waitForFunction(() => {
+      const model = document.documentElement.dataset.akwantuoVehicleModel ?? "";
+      return model !== "" && model !== "loading";
+    }, undefined, { timeout: 45000 });
+    const vehicleModel = await page.evaluate(() => document.documentElement.dataset.akwantuoVehicleModel ?? "");
+    if (vehicleModel !== "sports-car-3d") {
+      throw new Error(target.name + ": player vehicle did not load its detailed 3D model: " + vehicleModel +
+        "; asset failures=" + JSON.stringify(failedAssetRequests) + "; console=" + JSON.stringify(consoleErrors));
+    }
     await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
 
     // Exercise free-point map pin placement and the compact map interaction on desktop and mobile.
@@ -273,8 +291,10 @@ try {
 
     }
 
-    if (pageErrors.length || failedLocalRequests.length) {
-      throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) + "; failed local requests=" + JSON.stringify(failedLocalRequests));
+    if (pageErrors.length || failedLocalRequests.length || failedAssetRequests.length) {
+      throw new Error(target.name + ": page errors=" + JSON.stringify(pageErrors) +
+        "; failed local requests=" + JSON.stringify(failedLocalRequests) +
+        "; failed external asset requests=" + JSON.stringify(failedAssetRequests));
     }
     console.log(target.name + ": PlayCanvas boot, WebGL2, controls, world map and viewport checks passed", {
       ...boot, playerModel: boot.playerModel
