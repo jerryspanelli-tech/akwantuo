@@ -318,18 +318,16 @@ export function buildRoadJunctionGeometry(
 }
 
 
-/** True when a road ribbon segment is covered by the shared junction apron. */
-export function isRoadSegmentWithinJunctionClearance(
-  a: RoadGeometryPoint,
-  b: RoadGeometryPoint,
+/** True inside the shared junction apron footprint used by the rendered patch. */
+export function isRoadPointWithinJunctionApron(
+  point: RoadGeometryPoint,
   junction: RoadJunction,
   marginM = 0
 ): boolean {
   if (!(marginM >= 0) || !Number.isFinite(marginM)) {
     throw new Error("Junction clearance margin must be non-negative");
   }
-  const midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-  const dx = midpoint.x - junction.center.x, dz = midpoint.z - junction.center.z;
+  const dx = point.x - junction.center.x, dz = point.z - junction.center.z;
   const distanceFromCenter = Math.hypot(dx, dz);
   if (distanceFromCenter < 1e-6) return true;
   const ray = { x: dx / distanceFromCenter, z: dz / distanceFromCenter };
@@ -352,6 +350,17 @@ export function isRoadSegmentWithinJunctionClearance(
   return distanceFromCenter <= boundaryRadius;
 }
 
+/** True when a road ribbon segment is covered by the shared junction apron. */
+export function isRoadSegmentWithinJunctionClearance(
+  a: RoadGeometryPoint,
+  b: RoadGeometryPoint,
+  junction: RoadJunction,
+  marginM = 0
+): boolean {
+  return isRoadPointWithinJunctionApron(
+    { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, junction, marginM
+  );
+}
 
 /** True inside the central junction apron, where lane markings and kerbs must stop. */
 export function isWithinRoadJunctionClearance(
