@@ -117,12 +117,14 @@ try {
       throw new Error(target.name + ": player vehicle did not load its detailed 3D model: " + vehicleModel +
         "; asset failures=" + JSON.stringify(failedAssetRequests) + "; console=" + JSON.stringify(consoleErrors));
     }
-    await page.waitForFunction(() => {
+    const expectedPedestrians = target.mobile ? 3 : 6;
+    const expectedTraffic = target.mobile ? 2 : 4;
+    await page.waitForFunction(({ expectedTraffic }) => {
       const pedestrians = document.documentElement.dataset.akwantuoPedestrianModel ?? "";
       const traffic = Number(document.documentElement.dataset.akwantuoTrafficModels ?? "0");
       const failures = Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0");
-      return pedestrians !== "" && pedestrians !== "loading" && traffic + failures >= 4;
-    }, undefined, { timeout: 60000 });
+      return pedestrians !== "" && pedestrians !== "loading" && traffic + failures >= expectedTraffic;
+    }, { expectedTraffic }, { timeout: 60000 });
     const ambientModels = await page.evaluate(() => ({
       pedestrianState: document.documentElement.dataset.akwantuoPedestrianModel ?? "",
       pedestrianCount: Number(document.documentElement.dataset.akwantuoPedestrianModels ?? "0"),
@@ -130,12 +132,16 @@ try {
       trafficCount: Number(document.documentElement.dataset.akwantuoTrafficModels ?? "0"),
       trafficFailures: Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0")
     }));
-    if (ambientModels.pedestrianState !== "rigged-3d" || ambientModels.pedestrianCount !== 6 || ambientModels.pedestrianMeshes < 6) {
-      throw new Error(target.name + ": all six pedestrians did not upgrade to rigged 3D models: " +
+    if (ambientModels.pedestrianState !== "rigged-3d-budgeted" ||
+        ambientModels.pedestrianCount !== expectedPedestrians ||
+        ambientModels.pedestrianMeshes < expectedPedestrians) {
+      throw new Error(target.name + ": expected " + expectedPedestrians +
+        " budgeted pedestrians to upgrade to rigged 3D models: " +
         JSON.stringify(ambientModels) + "; console=" + JSON.stringify(consoleErrors));
     }
-    if (ambientModels.trafficCount !== 4 || ambientModels.trafficFailures !== 0) {
-      throw new Error(target.name + ": all four ambient traffic vehicles did not load detailed 3D models: " +
+    if (ambientModels.trafficCount !== expectedTraffic || ambientModels.trafficFailures !== 0) {
+      throw new Error(target.name + ": expected " + expectedTraffic +
+        " detailed ambient traffic vehicles to load: " +
         JSON.stringify(ambientModels) + "; failed assets=" + JSON.stringify(failedAssetRequests));
     }
     await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
