@@ -68,8 +68,8 @@ test("detects a perpendicular four-way junction and builds one connected plus-sh
   assert.ok(patch.indices.every(index => index >= 0 && index < patch.positions.length / 3));
   const xs = patch.positions.filter((_, index) => index % 3 === 0);
   const zs = patch.positions.filter((_, index) => index % 3 === 2);
-  assert.ok(Math.max(...xs) > 10 && Math.min(...xs) < -10);
-  assert.ok(Math.max(...zs) > 6 && Math.min(...zs) < -6);
+  assert.ok(Math.max(...xs) > 6 && Math.min(...xs) < -6);
+  assert.ok(Math.max(...zs) > 10 && Math.min(...zs) < -10);
 });
 
 
@@ -85,6 +85,21 @@ test("detects crossings on the rendered smoothed centreline, not only raw contro
   assert.equal(junctions.length, 1,
     "the road ribbons cross after Catmull-Rom smoothing even though raw control segments do not");
   assert.ok(junctions[0].arms.length >= 3);
+});
+
+
+test("junction patch extends only to the half-width of the crossing road", () => {
+  const [junction] = findRoadJunctions([
+    { id: "north-south", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] },
+    { id: "west-east", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const xs = patch.positions.filter((_, index) => index % 3 === 0);
+  const zs = patch.positions.filter((_, index) => index % 3 === 2);
+  assert.ok(Math.max(...xs) <= 7 && Math.min(...xs) >= -7,
+    "east/west arms should extend only across half the north/south road width");
+  assert.ok(Math.max(...zs) <= 11 && Math.min(...zs) >= -11,
+    "north/south arms should extend only across half the east/west road width");
 });
 
 test("does not create junctions where roads merely pass close and parallel", () => {
@@ -156,4 +171,105 @@ test("both overpass approach ramps rise toward the elevated deck", () => {
   };
   assert.equal(risesTowardDeck(near, heading), true);
   assert.equal(risesTowardDeck(far, heading + 180), true);
+});
+
+
+test("T-junction patch keeps the through-road width across the closed side", () => {
+  const [junction] = findRoadJunctions([
+    { id: "through-road", widthM: 12, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "north-approach", widthM: 8, points: [{ x: 0, z: 0 }, { x: 0, z: 100 }] }
+  ]);
+  const patch = buildRoadJunctionGeometry(junction, 0.75);
+  const southCentrelineBoundary = patch.positions.reduce((maximum, _, index, positions) => {
+    if (index % 3 !== 0) return maximum;
+    const x = positions[index], z = positions[index + 2];
+    return Math.abs(x) < 0.01 && z < 0 ? Math.max(maximum, Math.abs(z)) : maximum;
+  }, 0);
+  assert.ok(southCentrelineBoundary >= 5.9,
+    "the through road must remain connected across its full half-width even where the T has no south arm");
+});
+
+
+import { buildRoadCenterlineDashes } from "../src/world/roadGeometry.ts";
+
+test("places broken centre-line dashes along cumulative distance on the smoothed curve", () => {
+  const curve = buildRoadRibbonGeometry([
+    { x: 0, z: 0 }, { x: 70, z: 0 }, { x: 70, z: 70 }
+  ], 12, 4).sampledPoints;
+  const dashes = buildRoadCenterlineDashes(curve, 12, 26, 8);
+  assert.ok(dashes.length >= 3, "a long curved road must retain its centre-line dashes");
+  assert.ok(dashes.every(dash => Number.isFinite(dash.x) && Number.isFinite(dash.z) && Number.isFinite(dash.yawDegrees)));
+  assert.ok(dashes.some(dash => dash.x > 70 && dash.z > 0),
+    "dashes must follow the rounded curve rather than the original straight control-point chords");
+  const distances = dashes.slice(1).map((dash, index) =>
+    Math.hypot(dash.x - dashes[index].x, dash.z - dashes[index].z));
+  assert.ok(distances.every(distance => distance > 20 && distance < 40),
+    "dash centres should retain the authored 34m repeat along the route");
+});
+
+
+import { buildRoadEdgeLinePaths } from "../src/world/roadGeometry.ts";
+test("creates continuous edge-line paths offset along a curved road", () => {
+  const centreline = sampleRoadCenterline([{x:0,z:0},{x:60,z:0},{x:60,z:60}],3);
+  const [left,right] = buildRoadEdgeLinePaths(centreline,5.8);
+  assert.equal(left.length,centreline.length); assert.equal(right.length,centreline.length);
+  for(let i=0;i<centreline.length;i++){
+    assert.ok(Math.abs(Math.hypot(left[i].x-centreline[i].x,left[i].z-centreline[i].z)-5.8)<0.08);
+    assert.ok(Math.abs(Math.hypot(right[i].x-centreline[i].x,right[i].z-centreline[i].z)-5.8)<0.08);
+  }
+});
+
+
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y } from "../src/playcanvas/roadSurfaceConfig.ts";
+test("keeps road markings just above the asphalt surface", () => {
+  assert.ok(ROAD_MARKING_Y > ROAD_SURFACE_CENTER_Y);
+  assert.ok(Math.abs(ROAD_MARKING_Y - ROAD_SURFACE_CENTER_Y - 0.012) < 1e-9,
+    "paint should sit 12mm above asphalt, not float centimetres above it");
+});
+
+
+test("junction fan never emits collapsed zero-area boundary triangles", () => {
+  const patch = buildRoadJunctionGeometry({
+    center: { x: 0, z: 0 },
+    arms: [
+      { direction: { x: 1, z: 0 }, widthM: 12 },
+      { direction: { x: 0, z: 1 }, widthM: 10 }
+    ]
+  });
+  for (let index = 0; index < patch.indices.length; index += 3) {
+    const [a, b, c] = patch.indices.slice(index, index + 3);
+    const ax = patch.positions[a * 3], az = patch.positions[a * 3 + 2];
+    const bx = patch.positions[b * 3], bz = patch.positions[b * 3 + 2];
+    const cx = patch.positions[c * 3], cz = patch.positions[c * 3 + 2];
+    const twiceArea = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    assert.ok(twiceArea > 1e-5, "junction boundary must not collapse onto its fan centre");
+  }
+});
+
+
+import { isRoadPointWithinJunctionApron, isRoadSegmentWithinJunctionClearance } from "../src/world/roadGeometry.ts";
+
+test("road ribbons are cut back where the shared junction apron replaces overlapping asphalt", () => {
+  const [junction] = findRoadJunctions([
+    { id: "main", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "connector", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] }
+  ]);
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: -4, z: 0 }, { x: 4, z: 0 }, junction, 0.75
+  ), true, "segments under the junction apron must be omitted from individual road ribbons");
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: 20, z: 0 }, { x: 24, z: 0 }, junction, 0.75
+  ), false, "road surfaces outside the junction must remain intact");
+  assert.equal(isRoadSegmentWithinJunctionClearance(
+    { x: 6, z: 0 }, { x: 8, z: 0 }, junction, 0.75
+  ), false, "a quad crossing the apron boundary must remain whole to avoid a gap");
+});
+
+test("centre-line dashes are suppressed inside the shared junction apron", () => {
+  const [junction] = findRoadJunctions([
+    { id: "main-dashes", widthM: 20, points: [{ x: -100, z: 0 }, { x: 100, z: 0 }] },
+    { id: "cross-dashes", widthM: 12, points: [{ x: 0, z: -100 }, { x: 0, z: 100 }] }
+  ]);
+  assert.equal(isRoadPointWithinJunctionApron({ x: 0, z: 0 }, junction, 0.75), true);
+  assert.equal(isRoadPointWithinJunctionApron({ x: 20, z: 0 }, junction, 0.75), false);
 });

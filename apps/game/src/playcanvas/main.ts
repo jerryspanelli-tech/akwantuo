@@ -6,21 +6,25 @@ import {
   RESOLUTION_AUTO, Entity
 } from "playcanvas";
 import "./style.css";
+import { formatStartupFailure, waitForNextFrame } from "./startupRecovery";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getOverpassDrivingHeight } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, approvedMapPointToWorld, getOverpassDrivingHeight } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { isWorldBlockerActive } from "../world/worldBlocker";
 import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
-import { findLastSafePathPosition } from "../vehicles/vehicleCollision";
+import { findLastSafePathPosition, findSafeVehicleExitPosition } from "../vehicles/vehicleCollision";
+import { getMobilePerformanceProfile } from "./mobilePerformance";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
+const loadingRetry = document.querySelector<HTMLButtonElement>("#loading-retry");
+loadingRetry?.addEventListener("click", () => window.location.reload());
 const status = document.querySelector<HTMLElement>("#world-status");
 
 const interactButton = document.querySelector<HTMLButtonElement>("#interact");
@@ -43,6 +47,14 @@ const notice = document.querySelector<HTMLElement>("#notice");
 
 if (!canvas) throw new Error("AKWANTUO PlayCanvas canvas is missing.");
 
+let startupStage = "module-loaded";
+const setStartupStage = (stage: string, message?: string) => {
+  startupStage = stage;
+  document.documentElement.dataset.akwantuoStartupStage = stage;
+  if (message && loadingMessage) loadingMessage.textContent = message;
+  console.info("[AKWANTUO] Startup stage:", stage);
+};
+
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const showNotice = (message: string) => {
   if (!notice) return;
@@ -61,18 +73,30 @@ const mat = (r: number, g: number, b: number) => {
 };
 
 async function boot() {
-  // The external sports-car GLB uses compressed geometry and textures.
-  meshoptInitialize({ url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs" });
-  basisInitialize({
-    glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
-    wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
-    fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
-    numWorkers: 1
+  // Decoder setup is optional for entering the world. Wait for it only before
+  // requesting compressed GLBs, never before renderer/world startup.
+  const decoderSetup = Promise.allSettled([
+    Promise.resolve().then(() => meshoptInitialize({
+      url: "https://cdn.jsdelivr.net/npm/meshoptimizer@1.0.1/meshopt_decoder.mjs"
+    })),
+    Promise.resolve().then(() => basisInitialize({
+      glueUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.js",
+      wasmUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.wasm.wasm",
+      fallbackUrl: "https://raw.githubusercontent.com/playcanvas/engine/v2.24.1/examples/assets/wasm/basis/basis.js",
+      numWorkers: 1
+    }))
+  ]);
+  setStartupStage("renderer", "Starting WebGL / WebGPU renderer…");
+  const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+  const performanceProfile = getMobilePerformanceProfile(isTouchDevice);
+  // Older iPhones (including iPhone 8 Plus) rely on WebGL2 and can repeatedly
+  // lose the page while WebGPU is being initialized under memory pressure.
+  // Keep WebGPU available on desktop, but use the stable WebGL2 path on touch.
+  const device = await createGraphicsDevice(canvas, {
+    deviceTypes: isTouchDevice ? [DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2]
   });
-  loadingMessage && (loadingMessage.textContent = "Starting WebGL / WebGPU renderer…");
-  const device = await createGraphicsDevice(canvas, { deviceTypes: [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] });
-  // Conservative default for older iPhones. Desktop can use a higher cap.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1.25 : 1.6);
+  // Lower the render resolution on older mobile GPUs to reduce framebuffer memory.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, performanceProfile.maxPixelRatio);
 
   const options = new AppOptions();
   options.graphicsDevice = device;
@@ -86,14 +110,43 @@ async function boot() {
   // Warm Accra daylight with a soft ambient fill, avoiding harsh flat lighting.
   app.start();
 
+  // PlayCanvas reports GPU loss/restoration for both WebGL2 and WebGPU.
+  // Keep recovery outside the canvas so the message remains visible while
+  // rendering is paused by the browser or GPU driver.
+  device.on("devicelost", () => {
+    document.documentElement.dataset.akwantuoGraphicsDeviceLost = "true";
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "lost";
+    console.warn("[AKWANTUO] Graphics device lost at", Math.round(performance.now()), "ms; stage:", startupStage);
+    setStartupStage("graphics-device-lost", "Graphics paused by the browser. Waiting for the device to recover…");
+    loading?.classList.remove("done");
+  });
+  device.on("devicerestored", () => {
+    document.documentElement.dataset.akwantuoGraphicsDeviceLost = "false";
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "restored";
+    console.info("[AKWANTUO] Graphics device restored at", Math.round(performance.now()), "ms");
+    if (document.documentElement.dataset.akwantuoPlayCanvasReady === "true") {
+      setStartupStage("ready", "Graphics restored. Welcome back to Accra.");
+      window.setTimeout(() => loading?.classList.add("done"), 450);
+    } else {
+      setStartupStage("renderer-restored", "Graphics restored. Finishing world startup…");
+    }
+  });
+  device.on("devicerestorefailed", (error: Error) => {
+    document.documentElement.dataset.akwantuoLastGraphicsEvent = "restore-failed";
+    console.error("[AKWANTUO] Graphics device restoration failed", error);
+    setStartupStage("graphics-device-restore-failed", "Graphics could not recover. Reload to restart the world.");
+    loading?.classList.remove("done");
+    if (loadingRetry) loadingRetry.hidden = false;
+  });
+
   // Start downloading the unchanged player GLB immediately, in parallel with
   // world construction. Parsing/instantiation remains asynchronous below.
-  const playerAssetPromise = new Promise<Asset>((resolve, reject) => {
+  const playerAssetPromise = decoderSetup.then(() => new Promise<Asset>((resolve, reject) => {
     app.assets.loadFromUrl("/assets/characters/generated/player.glb", "container", (error, asset) => {
       if (error || !asset?.resource) reject(error ?? new Error("Player GLB returned no container resource."));
       else resolve(asset);
     });
-  });
+  }));
 
   const addBox = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: StandardMaterial, blocker = false) => {
     const entity = new Entity(name);
@@ -130,17 +183,130 @@ async function boot() {
     tyre: mat(0.025, 0.03, 0.03), vehicle: mat(0.78, 0.67, 0.34)
   };
 
-  loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
-  const world = createGreaterAccraWorld(app);
-  const roadStreaming = createRoadStreaming(app, world.districtVisuals);
+  setStartupStage("world-construction", "Building Greater Accra districts, coastline and landmarks…");
+  // Let the browser paint the loading state before the city build.
+  await waitForNextFrame();
+  const world = await createGreaterAccraWorld(app, performanceProfile);
+  setStartupStage("road-data-preparation", "Preparing the Greater Accra road network…");
+  const roadStreaming = await createRoadStreaming(app, world.districtVisuals, performanceProfile);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
-  const upgradeAmbientPedestrians = createAmbientLife(app);
+  const upgradeAmbientPedestrians = createAmbientLife(app, performanceProfile);
   const blockers = world.blockers;
+  // Preserve the two authored district-building plots added on main. These
+  // blockers are registered before the spatial index so player/vehicle
+  // collision remains consistent with the imported building footprints.
+  blockers.push(
+    { x: 4600, z: 2300, hx: 13, hz: 13, yaw: 0 }, // East Legon detached villa
+    { x: 1150, z: 1100, hx: 10, hz: 13, yaw: 0 }  // Airport City mixed-use block
+  );
   const blockerIndex = createWorldBlockerIndex(blockers);
 
-  loadingMessage && (loadingMessage.textContent = "Preparing the player and vehicle…");
+  // Load the two authored district GLBs from the project's existing 3dCMS
+  // library. Measure their actual bounds before fitting to world-scale heights.
+  // A failed external request is non-fatal: the rest of the world remains playable.
+  const loadDistrictBuilding = (
+    name: string,
+    url: string,
+    x: number,
+    z: number,
+    targetHeight: number,
+    datasetKey: string
+  ) => {
+    document.documentElement.dataset[datasetKey] = "loading";
+    app.assets.loadFromUrl(url, "container", (error, asset) => {
+      if (error || !asset?.resource) {
+        document.documentElement.dataset[datasetKey] = "failed";
+        console.error(`[AKWANTUO] ${name} GLB failed to load`, error ?? "No container resource");
+        return;
+      }
+      let model: Entity | null = null;
+      try {
+        const container = asset.resource as any;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          throw new Error("GLB container has no render assets.");
+        }
+        const instance = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+        model = instance;
+        instance.name = name;
+        instance.enabled = true;
+        app.root.addChild(instance);
+        instance.syncHierarchy();
+
+        const meshes: any[] = [];
+        const collectMeshes = (node: any) => {
+          node.enabled = true;
+          for (const mesh of node.render?.meshInstances ?? []) {
+            mesh.visible = true;
+            meshes.push(mesh);
+          }
+          for (const child of node.children ?? []) collectMeshes(child);
+        };
+        collectMeshes(instance);
+        if (!meshes.length) throw new Error("GLB produced no visible render meshes.");
+
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        let minZ = Infinity, maxZ = -Infinity;
+        for (const mesh of meshes) {
+          const bounds = mesh.aabb;
+          minX = Math.min(minX, bounds.getMin().x);
+          minY = Math.min(minY, bounds.getMin().y);
+          minZ = Math.min(minZ, bounds.getMin().z);
+          maxX = Math.max(maxX, bounds.getMax().x);
+          maxY = Math.max(maxY, bounds.getMax().y);
+          maxZ = Math.max(maxZ, bounds.getMax().z);
+        }
+        const height = maxY - minY;
+        if (!Number.isFinite(height) || height < 0.01 || height > 1000000) {
+          throw new Error(`Invalid imported GLB bounds (height: ${height}).`);
+        }
+        const fit = targetHeight / height;
+        const centerX = (minX + maxX) * 0.5;
+        const centerZ = (minZ + maxZ) * 0.5;
+        instance.setLocalScale(fit, fit, fit);
+        instance.setPosition(x - centerX * fit, -minY * fit + 0.04, z - centerZ * fit);
+        instance.syncHierarchy();
+        document.documentElement.dataset[datasetKey] = "visible";
+        console.info(`[AKWANTUO] ${name} attached`, {
+          meshCount: meshes.length, fittedHeight: targetHeight, position: instance.getPosition().toString()
+        });
+      } catch (modelError) {
+        model?.destroy();
+        document.documentElement.dataset[datasetKey] = "failed";
+        console.error(`[AKWANTUO] ${name} could not be placed`, modelError);
+      }
+    });
+  };
+
+  loadDistrictBuilding(
+    "AKWANTUO East Legon Family Villa GLB",
+    "https://3dcms.info/assets/92852945-ae62-45b6-82ff-6bcb7ab3ae8b.glb",
+    4600, 2300, 12, "akwantuoVillaModel"
+  );
+  loadDistrictBuilding(
+    "AKWANTUO Accra Mixed-Use Apartment GLB",
+    "https://3dcms.info/assets/9c220afa-fa70-41fb-8ffa-fc5c9c1c3908.glb",
+    1150, 1100, 16, "akwantuoApartmentModel"
+  );
+
+  setStartupStage("player-scene", "Preparing the player, camera and vehicle…");
+  const roadAuditLocations = {
+    coastal: { x: 380, y: 455 },
+    eastlegon: { x: 387, y: 263 },
+    dansoman: { x: 138, y: 244 },
+    tema: { x: 587, y: 377 },
+    // Stay on the airport arterial but outside the approved Kotoka overpass deck.
+    airport: { x: 340, y: 263 }
+  } as const;
+  const roadAuditName = new URLSearchParams(window.location.search).get("akwantuoRoadAudit") as keyof typeof roadAuditLocations | null;
+  const roadAuditPoint = roadAuditName ? roadAuditLocations[roadAuditName] : undefined;
+  const vehicleAudit = new URLSearchParams(window.location.search).get("akwantuoVehicleAudit") === "1";
+  const roadAuditSpawn = roadAuditPoint ? approvedMapPointToWorld(roadAuditPoint) : vehicleAudit ? world.taxiSpawn : world.spawn;
+  if (vehicleAudit) document.documentElement.dataset.akwantuoVehicleAudit = "true";
+  if (roadAuditName && !roadAuditPoint) throw new Error("Unknown AKWANTUO road audit location: " + roadAuditName);
   const player = new Entity("Player");
-  player.setPosition(world.spawn.x, 0, world.spawn.z);
+  player.setPosition(roadAuditSpawn.x, 0, roadAuditSpawn.z);
+  if (roadAuditName) document.documentElement.dataset.akwantuoRoadAudit = roadAuditName;
   app.root.addChild(player);
 
   // Load the rigged player through PlayCanvas' supported URL loader. Keep the
@@ -149,10 +315,31 @@ async function boot() {
   let playerCharacter: Entity | null = null;
   let playerAnimationNames = { idle: "", walk: "", run: "" };
   let activePlayerAnimation = "";
+  let inVehicle = false;
+  const setPlayerCharacterVisible = (visible: boolean) => {
+    if (!playerCharacter) {
+      document.documentElement.dataset.akwantuoPlayerVisible = "false";
+      return;
+    }
+    const restoreMeshes = (node: any) => {
+      node.enabled = visible;
+      for (const mesh of node.render?.meshInstances ?? []) mesh.visible = visible;
+      for (const child of node.children ?? []) restoreMeshes(child);
+    };
+    restoreMeshes(playerCharacter);
+    playerCharacter.syncHierarchy();
+    document.documentElement.dataset.akwantuoPlayerVisible = String(
+      visible && playerCharacter.enabled
+    );
+  };
   document.documentElement.dataset.akwantuoPlayerModel = "loading";
+  document.documentElement.dataset.akwantuoPlayerVisible = "false";
 
   const markPlayerUnavailable = (reason: string, error?: unknown) => {
     document.documentElement.dataset.akwantuoPlayerModel = "3d-unavailable";
+    document.documentElement.dataset.akwantuoPedestrianModel = "procedural-fallback";
+    document.documentElement.dataset.akwantuoPedestrianModels = "0";
+    document.documentElement.dataset.akwantuoPedestrianMeshes = "0";
     console.error("[AKWANTUO] Player GLB unavailable:", reason, error ?? "");
     showNotice("3D player failed to load");
   };
@@ -170,7 +357,7 @@ async function boot() {
       const character = container.instantiateRenderEntity({ castShadows: true });
       character.name = "AKWANTUO Ghanaian 3D player";
       character.enabled = true;
-      character.setPosition(world.spawn.x, 0, world.spawn.z);
+      character.setPosition(roadAuditSpawn.x, 0, roadAuditSpawn.z);
       character.setLocalScale(0.92, 0.92, 0.92);
       app.root.addChild(character);
       character.syncHierarchy();
@@ -191,6 +378,7 @@ async function boot() {
       }
 
       playerCharacter = character;
+      setPlayerCharacterVisible(!inVehicle);
       document.documentElement.dataset.akwantuoPlayerModel = "3d-visible";
       console.info("[AKWANTUO] Player render entity attached to scene", {
         renderAssets: container.renders.length,
@@ -240,7 +428,8 @@ async function boot() {
   camera.addComponent("camera", { clearColor: new Color(0.68, 0.78, 0.83), fov: 62, farClip: 260 });
   app.root.addChild(camera);
   const sun = new Entity("Ghana afternoon sun");
-  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: true, shadowDistance: 70, shadowResolution: 512 });
+  const roadAuditNoShadows = new URLSearchParams(window.location.search).get("akwantuoRoadAuditNoShadows") === "1";
+  sun.addComponent("light", { type: "directional", color: new Color(1, 0.82, 0.66), intensity: 1.35, castShadows: !roadAuditNoShadows, shadowDistance: 70, shadowResolution: isTouchDevice ? 256 : 512 });
   sun.setEulerAngles(48, 32, 0);
   app.root.addChild(sun);
 
@@ -597,7 +786,7 @@ async function boot() {
   window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
+  let vehicleSpeed = 0, vehicleYaw = 0;
   
   const worldMapHud = attachGreaterAccraWorldMap({
     roads: APPROVED_MAP_ROAD_PATHS.map((road) => ({
@@ -662,8 +851,38 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
-    if (inVehicle) { playVehicleTone(250, 0.09); if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08); inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { unlockGameAudio(); playVehicleTone(420, 0.11); inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    if (inVehicle) {
+      const p = vehicle.getPosition();
+      const exitPosition = findSafeVehicleExitPosition(
+        { x: p.x, z: p.z },
+        vehicleYaw,
+        (point) => overlaps(point.x, point.z)
+      );
+      if (!exitPosition) {
+        showNotice("No clear space to exit. Move the taxi slightly and try again.");
+        return;
+      }
+      playVehicleTone(250, 0.09);
+      if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08);
+      inVehicle = false;
+      player.setPosition(exitPosition.x, 0, exitPosition.z);
+      player.enabled = true;
+      vehicleSpeed = 0;
+      grounded = true;
+      setPlayerCharacterVisible(true);
+      showNotice("You exited the taxi");
+    }
+    else if (canEnter()) {
+      unlockGameAudio();
+      playVehicleTone(420, 0.11);
+      inVehicle = true;
+      const p = vehicle.getPosition();
+      player.setPosition(p.x, 0, p.z);
+      player.enabled = false;
+      vehicleSpeed = 0;
+      setPlayerCharacterVisible(false);
+      showNotice("Taxi entered · use accelerator, reverse and steering controls");
+    }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
@@ -679,10 +898,22 @@ async function boot() {
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
   roadStreaming.setRoadWetness(roadWetness);
+  let diagnosticElapsed = 0;
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
+    diagnosticElapsed += step;
+    if (diagnosticElapsed >= 15) {
+      diagnosticElapsed = 0;
+      document.documentElement.dataset.akwantuoRuntimeHeartbeat = String(Math.floor(performance.now() / 1000));
+      const memory = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
+      if (memory?.usedJSHeapSize) document.documentElement.dataset.akwantuoJsHeapMb = String(Math.round(memory.usedJSHeapSize / 1048576));
+      console.info("[AKWANTUO] Runtime health", { seconds: Math.round(performance.now() / 1000), stage: startupStage, graphicsLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true", jsHeapMb: memory?.usedJSHeapSize ? Math.round(memory.usedJSHeapSize / 1048576) : "unavailable on this browser" });
+    }
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    if (roadAuditName && roadStreaming.isChunkLoadedAt(streamFocus.x, streamFocus.z)) {
+      document.documentElement.dataset.akwantuoRoadAuditChunkReady = roadAuditName;
+    }
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
@@ -873,19 +1104,36 @@ async function boot() {
     // affected by the movement controller's parent transforms. Mirror the
     // controller transform every frame while the player is on foot.
     if (playerCharacter && !inVehicle) {
+      // Keep the imported character visible after every vehicle exit. A
+      // transition can occur while the GLB is still loading, so restore the
+      // complete imported hierarchy rather than toggling only its root node.
+      if (!playerCharacter.enabled) setPlayerCharacterVisible(true);
       const playerPosition = player.getPosition();
       playerCharacter.setPosition(playerPosition.x, playerPosition.y, playerPosition.z);
       playerCharacter.setEulerAngles(player.getEulerAngles());
+      playerCharacter.syncHierarchy();
+      document.documentElement.dataset.akwantuoPlayerVisible = String(playerCharacter.enabled);
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
-    const distance = inVehicle ? 10 : 7.5;
-    const height = inVehicle ? 4.4 : 3.6;
-    camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
-    camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    if (roadAuditName) {
+      // Road review captures use a true overhead inspection camera so the
+      // complete junction footprint and lane markings are visible regardless
+      // of the player's default heading. This affects audit URLs only.
+      // Avoid a perfectly vertical look direction: it is parallel to the
+      // default world-up vector and can make the camera roll/flip toward the sky.
+      // A raised, offset inspection angle keeps the ground and road approaches visible.
+      camera.setPosition(focus.x + 72, focus.y + 88, focus.z - 72);
+      camera.lookAt(focus.x, focus.y, focus.z);
+    } else {
+      const distance = inVehicle ? 10 : 7.5;
+      const height = inVehicle ? 4.4 : 3.6;
+      camera.setPosition(focus.x - Math.sin(yaw) * distance, focus.y + height + cameraPitch * 0.08, focus.z - Math.cos(yaw) * distance);
+      camera.lookAt(focus.x, focus.y + 1.15, focus.z);
+    }
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
-    worldMapHud.update(step);
+    worldMapHud.update(step, Math.abs(vehicleSpeed), inVehicle);
     if (status) status.textContent = inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (speedValue) speedValue.textContent = formatSpeedometerKmh(vehicleSpeed);
     if (gearValue) gearValue.textContent = vehicleSpeed < -0.2 ? "R" : Math.abs(vehicleSpeed) < 0.2 ? "N" : "D";
@@ -894,16 +1142,65 @@ async function boot() {
     if (healthValue) healthValue.textContent = "100";
   });
 
+  // Do not dismiss the loading screen until the real starting road chunk is
+  // published. Report the stage and retry count instead of leaving a silent logo.
+  setStartupStage("starting-road-chunk", "Finishing the roads around your starting area…");
+  const roadChunkWaitStartedAt = performance.now();
+  let lastRoadWaitStatusAt = roadChunkWaitStartedAt;
+  const startingChunkX = roadAuditSpawn.x;
+  const startingChunkZ = roadAuditSpawn.z;
+  while (!roadStreaming.isChunkLoadedAt(startingChunkX, startingChunkZ)) {
+    const failures = roadStreaming.getChunkFailureCountAt(startingChunkX, startingChunkZ);
+    if (failures >= 3) {
+      throw new Error("The starting road area failed after " + failures + " attempts.");
+    }
+    if (performance.now() - roadChunkWaitStartedAt > 45000) {
+      throw new Error("The starting road area did not finish loading within 45 seconds.");
+    }
+    const now = performance.now();
+    if (now - lastRoadWaitStatusAt >= 5000) {
+      lastRoadWaitStatusAt = now;
+      if (loadingMessage) {
+        const seconds = Math.floor((now - roadChunkWaitStartedAt) / 1000);
+        loadingMessage.textContent = "Preparing nearby roads… " + seconds + "s elapsed · retry " + (failures + 1) + "/3";
+      }
+      document.documentElement.dataset.akwantuoStartingRoadWaitSeconds =
+        String(Math.floor((now - roadChunkWaitStartedAt) / 1000));
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  document.documentElement.dataset.akwantuoStartingRoadReady = "true";
+  setStartupStage("ready", "Ready — welcome to Accra.");
   window.addEventListener("resize", () => app.resizeCanvas());
   if (status) status.textContent = "GREATER ACCRA · GHANA";
-  loadingMessage && (loadingMessage.textContent = "Ready — welcome to Accra.");
-  window.setTimeout(() => loading?.classList.add("done"), 400);
   document.documentElement.dataset.akwantuoPlayCanvasReady = "true";
+  window.setTimeout(() => loading?.classList.add("done"), 250);
   document.documentElement.dataset.akwantuoWorldSlice = "osu-labadi-prototype";
 }
 
+window.addEventListener("error", (event) => {
+  document.documentElement.dataset.akwantuoLastRuntimeError = String(event.message || "window-error").slice(0, 180);
+  console.error("[AKWANTUO] Uncaught browser error", event.message, event.error ?? "");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  document.documentElement.dataset.akwantuoLastUnhandledRejection = String(event.reason ?? "unknown").slice(0, 180);
+  console.error("[AKWANTUO] Unhandled promise rejection", event.reason);
+});
+document.addEventListener("visibilitychange", () => {
+  document.documentElement.dataset.akwantuoLastVisibility = document.visibilityState;
+  console.info("[AKWANTUO] Page visibility changed:", document.visibilityState, "at", Math.round(performance.now()), "ms");
+});
+window.addEventListener("pagehide", (event) => {
+  document.documentElement.dataset.akwantuoPageHide = String(Math.round(performance.now()));
+  console.info("[AKWANTUO] Page is being hidden", { persisted: event.persisted, stage: startupStage });
+});
+
 boot().catch((error) => {
-  console.error("AKWANTUO PlayCanvas startup failed", error);
-  loadingMessage && (loadingMessage.textContent = "The world could not start. Refresh to retry.");
+  console.error("AKWANTUO PlayCanvas startup failed at stage:", startupStage, error);
+  const failedStage = startupStage;
+  setStartupStage("failed");
+  loadingMessage && (loadingMessage.textContent = formatStartupFailure(failedStage, error));
+  if (loadingRetry) loadingRetry.hidden = false;
   document.documentElement.dataset.akwantuoPlayCanvasReady = "false";
+  document.documentElement.dataset.akwantuoStartingRoadReady = "false";
 });

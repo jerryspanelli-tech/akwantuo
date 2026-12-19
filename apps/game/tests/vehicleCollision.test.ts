@@ -34,3 +34,19 @@ test("swept movement rejects invalid step sizes", () => {
     /step size/
   );
 });
+
+import { findSafeVehicleExitPosition } from "../src/vehicles/vehicleCollision.ts";
+
+test("vehicle exit chooses the first clear side when the preferred side is blocked", () => {
+  const result = findSafeVehicleExitPosition({ x: 10, z: 20 }, 0, (point) => point.x < 10);
+  assert.deepEqual(result, { x: 12.4, z: 20 });
+});
+
+test("vehicle exit checks forward and rear positions when both sides are blocked", () => {
+  const result = findSafeVehicleExitPosition({ x: 10, z: 20 }, 0, (point) => point.z === 20);
+  assert.deepEqual(result, { x: 10, z: 23 });
+});
+
+test("vehicle exit returns null when every candidate position is blocked", () => {
+  assert.equal(findSafeVehicleExitPosition({ x: 10, z: 20 }, 0, () => true), null);
+});
