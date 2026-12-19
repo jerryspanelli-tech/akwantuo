@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
+import { waitForNextFrame } from "./startupRecovery";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_REGIONS } from "../world/regions";
@@ -68,7 +69,7 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   return value;
 };
 
-export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
+export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccraWorld> {
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   const streetLights: Entity[] = [];
@@ -283,6 +284,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   };
   captureDistrictVisuals = true;
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
+    await waitForNextFrame();
     if (!neighbourhoodRegionIds.has(anchor.regionId)) continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
     const isModern = anchor.regionId === "airport-city" || anchor.regionId === "east-legon" || anchor.regionId === "tema";
@@ -358,6 +360,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Landmark footprints preserve the existing Greater Accra spatial catalogue.
   for (const landmark of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
+    await waitForNextFrame();
     const width = landmark.maxX - landmark.minX;
     const depth = landmark.maxZ - landmark.minZ;
     const height = landmark.id === "kotoka-airport" ? 16 :
@@ -639,6 +642,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // short removable-looking grate covers, bollards and zebra crossings.
   // Keep these concentrated around showcase commercial streets to control draw calls.
   for (const strip of strips) {
+    await waitForNextFrame();
     const half = 42;
     for (const side of [-1, 1]) {
       const walkZ = strip.z + side * 18;
