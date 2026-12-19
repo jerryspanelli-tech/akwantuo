@@ -200,7 +200,8 @@ async function boot() {
     eastlegon: { x: 387, y: 263 },
     dansoman: { x: 138, y: 244 },
     tema: { x: 587, y: 377 },
-    airport: { x: 300, y: 261 }
+    // Stay on the airport arterial but outside the approved Kotoka overpass deck.
+    airport: { x: 340, y: 263 }
   } as const;
   const roadAuditName = new URLSearchParams(window.location.search).get("akwantuoRoadAudit") as keyof typeof roadAuditLocations | null;
   const roadAuditPoint = roadAuditName ? roadAuditLocations[roadAuditName] : undefined;
