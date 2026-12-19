@@ -3,7 +3,8 @@ import type { LandmarkFootprint } from "../world/greaterAccraLandmarkData";
 import { GREATER_ACCRA_MAP_EXTENT } from "../world/greaterAccraLayout";
 import { findGreaterAccraRoadRoute } from "../world/greaterAccraNavigation";
 import { formatRemainingDistance } from "./navigationDistance";
-import { getMapPlayerMarkerRotation, getNavigationArrowRotation, getNavigationGuidanceTarget } from "./navigationDirection";
+import { getNavigationArrowRotation, getNavigationGuidanceTarget } from "./navigationDirection";
+import { mapScreenToWorld, panMapCenter, worldToMapScreen } from "./worldMapTransform";
 
 type Place = MapPoint & { id: string; label: string; kind: "landmark" | "pin" };
 type Options = {
@@ -21,8 +22,13 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   const close = document.querySelector<HTMLButtonElement>("#map-close");
   const canvas = document.querySelector<HTMLCanvasElement>("#world-map-canvas");
   const status = document.querySelector<HTMLElement>("#map-route-status");
+  const recenter = document.querySelector<HTMLButtonElement>("#map-recenter");
+  const zoomIn = document.querySelector<HTMLButtonElement>("#map-zoom-in");
+  const zoomOut = document.querySelector<HTMLButtonElement>("#map-zoom-out");
+  const setDestinationButton = document.querySelector<HTMLButtonElement>("#map-set-destination");
   const context = canvas?.getContext("2d") ?? null;
-  if (!toggle || !panel || !close || !canvas || !status || !context) {
+  if (!toggle || !panel || !close || !canvas || !status || !context ||
+      !recenter || !zoomIn || !zoomOut || !setDestinationButton) {
     console.warn("[AKWANTUO] World map HUD markup is incomplete.");
     return { update: () => undefined };
   }
@@ -31,37 +37,49 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     id: landmark.id, label: landmark.label.toUpperCase(), x: landmark.x, z: landmark.z, kind: "landmark"
   }));
   let selected: Place | null = null;
+  let destinationActive = false;
   let elapsed = 0;
   let guidanceElapsed = 0;
   let routePoints: readonly MapPoint[] = [];
+  let followPlayer = true;
+  let zoom = 0.85;
+  let mapCenter: MapPoint = options.getPlayerPosition();
+  let pointerId: number | null = null;
+  let pointerStart: { x: number; y: number } | null = null;
+  let lastPointer: { x: number; y: number } | null = null;
+  let pointerDragged = false;
 
-  const navHud = document.createElement("aside");
-  navHud.className = "driving-navigation";
-  navHud.setAttribute("aria-live", "polite");
-  navHud.hidden = true;
-  navHud.innerHTML = `<span class="driving-navigation-arrow" aria-hidden="true">➤</span><div><strong class="driving-navigation-name"></strong><small class="driving-navigation-distance"></small></div><b class="driving-navigation-eta"></b>`;
-  document.body.appendChild(navHud);
-  const navName = navHud.querySelector<HTMLElement>(".driving-navigation-name")!;
-  const navDistance = navHud.querySelector<HTMLElement>(".driving-navigation-distance")!;
-  const navEta = navHud.querySelector<HTMLElement>(".driving-navigation-eta")!;
-  const navArrow = navHud.querySelector<HTMLElement>(".driving-navigation-arrow")!;
-
-  const worldToMap = (point: MapPoint): { x: number; y: number } => {
-    const pad = 34;
-    const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
-    const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
-    const scale = Math.min((canvas.width - pad * 2) / worldWidth, (canvas.height - pad * 2) / worldDepth);
-    const usedWidth = worldWidth * scale, usedHeight = worldDepth * scale;
+  const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
+  const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
+  const baseScale = () => Math.min((canvas.width - 68) / worldWidth, (canvas.height - 68) / worldDepth);
+  const viewport = () => {
+    if (followPlayer) mapCenter = options.getPlayerPosition();
     return {
-      x: (canvas.width - usedWidth) / 2 + (point.x - GREATER_ACCRA_MAP_EXTENT.minX) * scale,
-      y: (canvas.height - usedHeight) / 2 + (GREATER_ACCRA_MAP_EXTENT.maxZ - point.z) * scale
+      width: canvas.width,
+      height: canvas.height,
+      centerX: mapCenter.x,
+      centerZ: mapCenter.z,
+      headingRadians: options.getPlayerHeading(),
+      scale: baseScale() * zoom
     };
   };
+  const worldToMap = (point: MapPoint) => worldToMapScreen(point, viewport());
   const mapX = (x: number) => worldToMap({ x, z: 0 }).x;
   const mapY = (z: number) => worldToMap({ x: 0, z }).y;
+  const setMapDiagnostics = (view: ReturnType<typeof viewport>) => {
+    document.documentElement.dataset.akwantuoMapFollow = String(followPlayer);
+    document.documentElement.dataset.akwantuoMapCenterX = String(view.centerX);
+    document.documentElement.dataset.akwantuoMapCenterZ = String(view.centerZ);
+    document.documentElement.dataset.akwantuoMapHeading = String(view.headingRadians);
+    document.documentElement.dataset.akwantuoMapZoom = String(zoom);
+    document.documentElement.dataset.akwantuoMapSelectedX = selected ? String(selected.x) : "";
+    document.documentElement.dataset.akwantuoMapSelectedZ = selected ? String(selected.z) : "";
+  };
 
   const draw = () => {
     const ctx = context;
+    const view = viewport();
+    setMapDiagnostics(view);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#10231f";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -69,11 +87,13 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     if (options.coastline.length > 1) {
       ctx.beginPath();
       options.coastline.forEach((point, index) => {
-        const x = mapX(point.x), y = mapY(point.z);
+        const { x, y } = worldToMap(point);
         if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
-      ctx.lineTo(mapX(GREATER_ACCRA_MAP_EXTENT.maxX), canvas.height);
-      ctx.lineTo(mapX(GREATER_ACCRA_MAP_EXTENT.minX), canvas.height);
+      ctx.lineTo(worldToMap({ x: GREATER_ACCRA_MAP_EXTENT.maxX, z: GREATER_ACCRA_MAP_EXTENT.minZ }).x,
+        worldToMap({ x: GREATER_ACCRA_MAP_EXTENT.maxX, z: GREATER_ACCRA_MAP_EXTENT.minZ }).y);
+      ctx.lineTo(worldToMap({ x: GREATER_ACCRA_MAP_EXTENT.minX, z: GREATER_ACCRA_MAP_EXTENT.minZ }).x,
+        worldToMap({ x: GREATER_ACCRA_MAP_EXTENT.minX, z: GREATER_ACCRA_MAP_EXTENT.minZ }).y);
       ctx.closePath();
       ctx.fillStyle = "#123b4b";
       ctx.fill();
@@ -97,8 +117,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // GTA-style map typography: names sit directly on the geography,
-    // with no badges or panels. Districts are larger; neighbourhoods quieter.
+    // GTA-style typography remains directly on the approved geography.
     const districtIds = new Set([
       "westhaven-district", "northridge-district", "crown-city-district",
       "golden-heights-district", "azure-coast-district"
@@ -124,6 +143,8 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       const point = worldToMap(region);
       const isDistrict = districtIds.has(region.regionId);
       ctx.save();
+      ctx.translate(point.x, point.y);
+      ctx.rotate(-view.headingRadians);
       ctx.font = isDistrict ? "800 13px system-ui" : "700 10px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -143,10 +164,9 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.shadowOffsetX = 1;
       ctx.shadowOffsetY = 1;
       ctx.fillStyle = isDistrict ? "#f3ead6" : "#e5e8e5";
-      ctx.fillText(label, point.x, point.y);
+      ctx.fillText(label, 0, 0);
       ctx.restore();
     }
-
     document.documentElement.dataset.akwantuoMapRegionLabels = String(placedLabels.length);
 
     for (const place of landmarks) {
@@ -185,17 +205,14 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.fillText("★", x, y + 5);
     }
 
-    // This marker follows the live in-game player/vehicle transform, not phone GPS.
-    const player = options.getPlayerPosition();
-    const { x: px, y: py } = worldToMap(player);
+    // With a rotating map, the player's direction is always toward the top.
     ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(getMapPlayerMarkerRotation(options.getPlayerHeading()));
+    ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.beginPath();
-    ctx.moveTo(0, -10);
-    ctx.lineTo(7, 8);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-7, 8);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(8, 9);
+    ctx.lineTo(0, 5);
+    ctx.lineTo(-8, 9);
     ctx.closePath();
     ctx.fillStyle = "#ffffff";
     ctx.fill();
@@ -207,56 +224,110 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
 
   const choosePlace = (place: Place) => {
     selected = place;
+    destinationActive = false;
     const route = findGreaterAccraRoadRoute(options.getPlayerPosition(), place, options.roads);
     routePoints = route?.points ?? [];
     status.textContent = route
-      ? `Pinned destination: ${place.label} · ${formatRemainingDistance(route.distanceM)}`
-      : `Pin placed: ${place.label}. No connected road route is mapped to this point yet.`;
+      ? `Selected destination: ${place.label} · ${formatRemainingDistance(route.distanceM)}. Press SET DESTINATION to start navigation.`
+      : `Selected map point: ${formatRemainingDistance(Math.hypot(place.x - options.getPlayerPosition().x, place.z - options.getPlayerPosition().z))} away. Press SET DESTINATION to start navigation.`;
+    setDestinationButton.disabled = false;
     draw();
-    navHud.hidden = true;
-    // Return immediately to the driving view; the compact HUD carries guidance.
-    panel.hidden = true;
-    toggle.setAttribute("aria-expanded", "false");
+  };
+
+  const canvasPoint = (event: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) / rect.width * canvas.width,
+      y: (event.clientY - rect.top) / rect.height * canvas.height
+    };
   };
 
   canvas.addEventListener("pointerdown", (event) => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const pad = 34;
-    const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
-    const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
-    const scale = Math.min((canvas.width - pad * 2) / worldWidth, (canvas.height - pad * 2) / worldDepth);
-    const usedWidth = worldWidth * scale, usedHeight = worldDepth * scale;
-    const left = (canvas.width - usedWidth) / 2, top = (canvas.height - usedHeight) / 2;
-    const canvasX = (event.clientX - rect.left) / rect.width * canvas.width;
-    const canvasY = (event.clientY - rect.top) / rect.height * canvas.height;
-    const x = Math.max(GREATER_ACCRA_MAP_EXTENT.minX, Math.min(GREATER_ACCRA_MAP_EXTENT.maxX,
-      GREATER_ACCRA_MAP_EXTENT.minX + (canvasX - left) / scale));
-    const z = Math.max(GREATER_ACCRA_MAP_EXTENT.minZ, Math.min(GREATER_ACCRA_MAP_EXTENT.maxZ,
-      GREATER_ACCRA_MAP_EXTENT.maxZ - (canvasY - top) / scale));
-    choosePlace({ id: "map-pin", label: "PINNED LOCATION", x, z, kind: "pin" });
+    const point = canvasPoint(event);
+    pointerId = event.pointerId;
+    pointerStart = point;
+    lastPointer = point;
+    pointerDragged = false;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (pointerId !== event.pointerId || !lastPointer) return;
+    const point = canvasPoint(event);
+    if (!pointerDragged && pointerStart &&
+        Math.hypot(point.x - pointerStart.x, point.y - pointerStart.y) > 6) {
+      pointerDragged = true;
+      followPlayer = false;
+    }
+    if (pointerDragged) {
+      const deltaX = point.x - lastPointer.x;
+      const deltaY = point.y - lastPointer.y;
+      mapCenter = panMapCenter(mapCenter, deltaX, deltaY, options.getPlayerHeading(), baseScale() * zoom);
+      draw();
+    }
+    lastPointer = point;
+  });
+  const finishPointer = (event: PointerEvent) => {
+    if (pointerId !== event.pointerId) return;
+    if (!pointerDragged) {
+      const point = canvasPoint(event);
+      const world = mapScreenToWorld(point, viewport());
+      const x = Math.max(GREATER_ACCRA_MAP_EXTENT.minX, Math.min(GREATER_ACCRA_MAP_EXTENT.maxX, world.x));
+      const z = Math.max(GREATER_ACCRA_MAP_EXTENT.minZ, Math.min(GREATER_ACCRA_MAP_EXTENT.maxZ, world.z));
+      choosePlace({ id: "map-pin", label: "PINNED LOCATION", x, z, kind: "pin" });
+    }
+    pointerId = null;
+    pointerStart = null;
+    lastPointer = null;
+    pointerDragged = false;
+  };
+  canvas.addEventListener("pointerup", finishPointer);
+  canvas.addEventListener("pointercancel", () => {
+    pointerId = null; pointerStart = null; lastPointer = null; pointerDragged = false;
   });
 
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
+      followPlayer = true;
+      mapCenter = options.getPlayerPosition();
       draw();
-      status.textContent = selected ? status.textContent : "Tap anywhere on the map to place a destination pin.";
+      status.textContent = selected
+        ? status.textContent
+        : "Map follows your player. Drag to explore; tap an exact point to place a destination pin.";
     }
   };
-  toggle.addEventListener("click", () => setOpen(panel.hasAttribute("hidden")));
+  toggle.addEventListener("click", () => setOpen(panel.hidden));
   close.addEventListener("click", () => setOpen(false));
+  recenter.addEventListener("click", () => {
+    followPlayer = true;
+    mapCenter = options.getPlayerPosition();
+    draw();
+    status.textContent = "Map recentered on your player.";
+  });
+  zoomIn.addEventListener("click", () => { zoom = Math.min(2.5, zoom * 1.2); draw(); });
+  zoomOut.addEventListener("click", () => { zoom = Math.max(0.45, zoom / 1.2); draw(); });
+  setDestinationButton.addEventListener("click", () => {
+    if (!selected) return;
+    destinationActive = true;
+    const route = findGreaterAccraRoadRoute(options.getPlayerPosition(), selected, options.roads);
+    routePoints = route?.points ?? [];
+    status.textContent = route
+      ? `Navigation started: ${selected.label} · ${formatRemainingDistance(route.distanceM)} remaining.`
+      : `Navigation started to pinned map point: ${selected.label}.`;
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+  });
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) setOpen(false);
   });
 
   return {
-    update: (dt: number, vehicleSpeedMps = 0, driving = false) => {
-      navHud.hidden = !driving || !selected;
-      if (selected && driving) {
+    update: (dt: number, vehicleSpeedMps = 0, _driving = false) => {
+      navHud.hidden = !destinationActive || !selected;
+      if (selected && destinationActive) {
         guidanceElapsed += Math.max(0, dt);
-        if (guidanceElapsed >= 0.25) {
+        if (guidanceElapsed >= 0.2) {
           guidanceElapsed = 0;
           const position = options.getPlayerPosition();
           const route = findGreaterAccraRoadRoute(position, selected, options.roads);
@@ -270,20 +341,23 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           const bearing = Math.atan2(bearingTarget.x - position.x, bearingTarget.z - position.z);
           navName.textContent = selected.label;
           navDistance.textContent = remainingM <= 12 ? "ARRIVED" : formatRemainingDistance(remainingM);
-          const etaMinutes = Math.max(1, Math.ceil(remainingM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
+          const speedForEta = Math.max(1.4, Math.abs(vehicleSpeedMps) || 1.4);
+          const etaMinutes = Math.max(1, Math.ceil(remainingM / speedForEta / 60));
           navEta.textContent = remainingM <= 12 ? "" : `${etaMinutes} MIN`;
           navArrow.style.transform = `rotate(${getNavigationArrowRotation(bearing, options.getPlayerHeading())}rad)`;
           if (remainingM <= 12) {
             selected = null;
+            destinationActive = false;
             routePoints = [];
             navHud.hidden = true;
+            setDestinationButton.disabled = true;
             status.textContent = "You have reached your selected map destination.";
           }
         }
       }
       if (!panel.hidden) {
         elapsed += Math.max(0, dt);
-        if (elapsed >= 0.25) { elapsed = 0; draw(); }
+        if (elapsed >= 0.12) { elapsed = 0; draw(); }
       }
     }
   };
