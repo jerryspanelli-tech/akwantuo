@@ -177,14 +177,33 @@ try {
     const mapBounds = await mapCanvas.boundingBox();
     if (!mapBounds) throw new Error(target.name + ": map canvas has no clickable bounds");
     // Dragging pans the world independently; RE-CENTER restores live player follow.
+    const centerBeforePan = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+      z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
+    }));
     await page.mouse.move(mapBounds.x + mapBounds.width * 0.4, mapBounds.y + mapBounds.height * 0.5);
     await page.mouse.down();
     await page.mouse.move(mapBounds.x + mapBounds.width * 0.44, mapBounds.y + mapBounds.height * 0.5, { steps: 4 });
     await page.mouse.up();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapFollow === "false");
+    const centerAfterPan = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+      z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
+    }));
+    if (Math.hypot(centerAfterPan.x - centerBeforePan.x, centerAfterPan.z - centerBeforePan.z) < 1) {
+      throw new Error(target.name + ": dragging did not pan the map centre.");
+    }
     await page.locator("#map-recenter").click();
     await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapFollow === "true");
-    await mapCanvas.click({ position: { x: Math.round(mapBounds.width * 0.58), y: Math.round(mapBounds.height * 0.48) } });
+    const clickX = Math.round(mapBounds.width * 0.58);
+    const clickY = Math.round(mapBounds.height * 0.48);
+    const mapTransform = await page.evaluate(() => ({
+      centerX: Number(document.documentElement.dataset.akwantuoMapCenterX),
+      centerZ: Number(document.documentElement.dataset.akwantuoMapCenterZ),
+      heading: Number(document.documentElement.dataset.akwantuoMapHeading),
+      scale: Number(document.documentElement.dataset.akwantuoMapScale)
+    }));
+    await mapCanvas.click({ position: { x: clickX, y: clickY } });
     await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected destination:") ||
       (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected map point:"));
     const selectedMapPoint = await page.evaluate(() => ({
@@ -193,12 +212,24 @@ try {
       mapStillOpen: document.querySelector("#world-map-panel")?.hidden === false,
       confirmEnabled: !(document.querySelector("#map-set-destination")?.disabled ?? true)
     }));
+    const screenX = clickX / mapBounds.width * 960 - 480;
+    const screenY = clickY / mapBounds.height * 620 - 310;
+    const expectedX = mapTransform.centerX +
+      (screenX * Math.cos(mapTransform.heading) - screenY * Math.sin(mapTransform.heading)) / mapTransform.scale;
+    const expectedZ = mapTransform.centerZ -
+      (screenX * Math.sin(mapTransform.heading) + screenY * Math.cos(mapTransform.heading)) / mapTransform.scale;
     if (!Number.isFinite(selectedMapPoint.x) || !Number.isFinite(selectedMapPoint.z) ||
+        Math.hypot(selectedMapPoint.x - expectedX, selectedMapPoint.z - expectedZ) > 0.1 ||
         !selectedMapPoint.mapStillOpen || !selectedMapPoint.confirmEnabled) {
-      throw new Error(target.name + ": exact map cursor selection did not stay on the full map: " + JSON.stringify(selectedMapPoint));
+      throw new Error(target.name + ": exact map cursor selection did not match the world coordinate beneath it: " +
+        JSON.stringify({ selectedMapPoint, expected: { x: expectedX, z: expectedZ }, mapTransform }));
     }
     await page.locator("#map-set-destination").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
+    await page.waitForFunction(() => {
+      const guidance = document.querySelector(".driving-navigation");
+      return !!guidance && !guidance.hidden;
+    });
     if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
       throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
     }
