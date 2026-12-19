@@ -212,7 +212,25 @@ async function boot() {
   let playerCharacter: Entity | null = null;
   let playerAnimationNames = { idle: "", walk: "", run: "" };
   let activePlayerAnimation = "";
+  let inVehicle = false;
+  const setPlayerCharacterVisible = (visible: boolean) => {
+    if (!playerCharacter) {
+      document.documentElement.dataset.akwantuoPlayerVisible = "false";
+      return;
+    }
+    const restoreMeshes = (node: any) => {
+      node.enabled = visible;
+      for (const mesh of node.render?.meshInstances ?? []) mesh.visible = visible;
+      for (const child of node.children ?? []) restoreMeshes(child);
+    };
+    restoreMeshes(playerCharacter);
+    playerCharacter.syncHierarchy();
+    document.documentElement.dataset.akwantuoPlayerVisible = String(
+      visible && playerCharacter.enabled
+    );
+  };
   document.documentElement.dataset.akwantuoPlayerModel = "loading";
+  document.documentElement.dataset.akwantuoPlayerVisible = "false";
 
   const markPlayerUnavailable = (reason: string, error?: unknown) => {
     document.documentElement.dataset.akwantuoPlayerModel = "3d-unavailable";
@@ -257,6 +275,7 @@ async function boot() {
       }
 
       playerCharacter = character;
+      setPlayerCharacterVisible(!inVehicle);
       document.documentElement.dataset.akwantuoPlayerModel = "3d-visible";
       console.info("[AKWANTUO] Player render entity attached to scene", {
         renderAssets: container.renders.length,
@@ -664,7 +683,7 @@ async function boot() {
   window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
-  let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
+  let vehicleSpeed = 0, vehicleYaw = 0;
   
   const worldMapHud = attachGreaterAccraWorldMap({
     roads: APPROVED_MAP_ROAD_PATHS.map((road) => ({
@@ -729,8 +748,29 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = () => {
-    if (inVehicle) { playVehicleTone(250, 0.09); if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08); inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
-    else if (canEnter()) { unlockGameAudio(); playVehicleTone(420, 0.11); inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    if (inVehicle) {
+      playVehicleTone(250, 0.09);
+      if (engineVolume && gameAudio) engineVolume.gain.setTargetAtTime(0, gameAudio.currentTime, 0.08);
+      inVehicle = false;
+      const p = vehicle.getPosition();
+      player.setPosition(p.x - 2.4, 0, p.z);
+      player.enabled = true;
+      vehicleSpeed = 0;
+      grounded = true;
+      setPlayerCharacterVisible(true);
+      showNotice("You exited the taxi");
+    }
+    else if (canEnter()) {
+      unlockGameAudio();
+      playVehicleTone(420, 0.11);
+      inVehicle = true;
+      const p = vehicle.getPosition();
+      player.setPosition(p.x, 0, p.z);
+      player.enabled = false;
+      vehicleSpeed = 0;
+      setPlayerCharacterVisible(false);
+      showNotice("Taxi entered · use accelerator, reverse and steering controls");
+    }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
@@ -943,9 +983,15 @@ async function boot() {
     // affected by the movement controller's parent transforms. Mirror the
     // controller transform every frame while the player is on foot.
     if (playerCharacter && !inVehicle) {
+      // Keep the imported character visible after every vehicle exit. A
+      // transition can occur while the GLB is still loading, so restore the
+      // complete imported hierarchy rather than toggling only its root node.
+      if (!playerCharacter.enabled) setPlayerCharacterVisible(true);
       const playerPosition = player.getPosition();
       playerCharacter.setPosition(playerPosition.x, playerPosition.y, playerPosition.z);
       playerCharacter.setEulerAngles(player.getEulerAngles());
+      playerCharacter.syncHierarchy();
+      document.documentElement.dataset.akwantuoPlayerVisible = String(playerCharacter.enabled);
     }
     const focus = inVehicle ? vehicle.getPosition() : player.getPosition();
     const yaw = cameraYaw * Math.PI / 180;
