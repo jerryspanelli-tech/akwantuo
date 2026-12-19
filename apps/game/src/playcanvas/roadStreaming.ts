@@ -10,7 +10,7 @@ import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
-import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_RENDER_OPTIONS, ROAD_SURFACE_CULL_MODE } from "./roadSurfaceConfig";
+import { ROAD_MARKING_Y, ROAD_SURFACE_CENTER_Y, ROAD_JUNCTION_SURFACE_Y, ROAD_SURFACE_RENDER_OPTIONS, ROAD_SURFACE_CULL_MODE } from "./roadSurfaceConfig";
 export { ROAD_GROUND_Y, ROAD_SURFACE_CENTER_Y, ROAD_SURFACE_THICKNESS } from "./roadSurfaceConfig";
 
 function makeMaterial(r: number, g: number, b: number): StandardMaterial {
@@ -295,7 +295,7 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
           mesh.setIndices(geometry.indices);
           mesh.update();
           const entity = new Entity("Connected road junction");
-          entity.setPosition(0, ROAD_SURFACE_CENTER_Y + 0.008, 0);
+          entity.setPosition(0, ROAD_JUNCTION_SURFACE_Y, 0);
           const meshInstance = new MeshInstance(mesh, asphalt, entity);
           meshInstance.cull = false;
           meshInstance.castShadows = false;
