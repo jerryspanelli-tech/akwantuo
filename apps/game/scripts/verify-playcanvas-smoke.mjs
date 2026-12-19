@@ -564,9 +564,17 @@ try {
     x: Number(document.documentElement.dataset.akwantuoMapCenterX),
     z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
   }));
-  await drivePage.keyboard.down("KeyW");
-  await drivePage.waitForTimeout(1000);
-  await drivePage.keyboard.up("KeyW");
+  // Use the same touch joystick that iPhone players use. Keyboard input is
+  // not a reliable proxy for the on-screen movement control in a touch context.
+  const footStick = await drivePage.locator("#stick").boundingBox();
+  if (!footStick) throw new Error("On-foot joystick is not available after exiting the taxi.");
+  const footStickX = footStick.x + footStick.width / 2;
+  const footStickY = footStick.y + footStick.height / 2;
+  await drivePage.mouse.move(footStickX, footStickY);
+  await drivePage.mouse.down();
+  await drivePage.mouse.move(footStickX, footStickY - footStick.width * 0.34, { steps: 8 });
+  await drivePage.waitForTimeout(1400);
+  await drivePage.mouse.up();
   await drivePage.waitForTimeout(250);
   const footMapAfter = await drivePage.evaluate(() => ({
     follow: document.documentElement.dataset.akwantuoMapFollow === "true",
