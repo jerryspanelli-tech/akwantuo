@@ -117,6 +117,26 @@ try {
       throw new Error(target.name + ": player vehicle did not load its detailed 3D model: " + vehicleModel +
         "; asset failures=" + JSON.stringify(failedAssetRequests) + "; console=" + JSON.stringify(consoleErrors));
     }
+    await page.waitForFunction(() => {
+      const pedestrians = document.documentElement.dataset.akwantuoPedestrianModel ?? "";
+      const traffic = Number(document.documentElement.dataset.akwantuoTrafficModels ?? "0");
+      const failures = Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0");
+      return pedestrians !== "" && pedestrians !== "loading" && traffic + failures >= 4;
+    }, undefined, { timeout: 60000 });
+    const ambientModels = await page.evaluate(() => ({
+      pedestrianState: document.documentElement.dataset.akwantuoPedestrianModel ?? "",
+      pedestrianCount: Number(document.documentElement.dataset.akwantuoPedestrianModels ?? "0"),
+      trafficCount: Number(document.documentElement.dataset.akwantuoTrafficModels ?? "0"),
+      trafficFailures: Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0")
+    }));
+    if (ambientModels.pedestrianState !== "rigged-3d" || ambientModels.pedestrianCount !== 6) {
+      throw new Error(target.name + ": all six pedestrians did not upgrade to rigged 3D models: " +
+        JSON.stringify(ambientModels) + "; console=" + JSON.stringify(consoleErrors));
+    }
+    if (ambientModels.trafficCount !== 4 || ambientModels.trafficFailures !== 0) {
+      throw new Error(target.name + ": all four ambient traffic vehicles did not load detailed 3D models: " +
+        JSON.stringify(ambientModels) + "; failed assets=" + JSON.stringify(failedAssetRequests));
+    }
     await page.waitForFunction(() => document.querySelector("#loading")?.classList.contains("done") === true, undefined, { timeout: 15000 });
 
     // Exercise free-point map pin placement and the compact map interaction on desktop and mobile.
