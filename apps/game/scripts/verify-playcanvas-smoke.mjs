@@ -373,6 +373,14 @@ try {
   await drivePage.waitForFunction(() =>
     document.querySelector("#world-map-panel")?.hidden === true,
   undefined, { timeout: 5000 });
+  const driveState = await drivePage.evaluate(() => ({
+    ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
+    vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
+    vehicleControlsVisible: document.querySelector("#vehicle-controls")?.hidden === false,
+    graphicsDeviceLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true",
+    webglContextLost: window.__akwantuoWebglContextLost === true,
+    mapClosed: document.querySelector("#world-map-panel")?.hidden === true
+  }));
   // Regression: exiting must restore the visible rigged player, not merely
   // switch the HUD back to on-foot mode.
   await drivePage.locator("#exit").click();
@@ -393,14 +401,6 @@ try {
   if (!/^(animated-3d|3d-visible)/.test(footState.playerModel) || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
     throw new Error("iPhone-sized exit-vehicle player visibility check failed: " + JSON.stringify(footState));
   }
-  const driveState = await drivePage.evaluate(() => ({
-    ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
-    vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
-    vehicleControlsVisible: document.querySelector("#vehicle-controls")?.hidden === false,
-    graphicsDeviceLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true",
-    webglContextLost: window.__akwantuoWebglContextLost === true,
-    mapClosed: document.querySelector("#world-map-panel")?.hidden === true
-  }));
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
       driveState.ready !== "true" || driveState.vehicleModel !== "sports-car-3d" ||
       !driveState.vehicleControlsVisible || driveState.graphicsDeviceLost ||
