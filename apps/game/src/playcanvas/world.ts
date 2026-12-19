@@ -9,6 +9,7 @@ import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
@@ -69,7 +70,8 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   return value;
 };
 
-export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccraWorld> {
+export async function createGreaterAccraWorld(app: AppBase, profile?: MobilePerformanceProfile): Promise<GreaterAccraWorld> {
+  const textureSize = profile?.worldTextureSize ?? 256;
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   const streetLights: Entity[] = [];
@@ -93,10 +95,10 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
   // earth and sand a material response instead of perfectly flat primitive colors.
   const surfaceTexture = (name: string, amplitude: number) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 256; canvas.height = 256;
+    canvas.width = textureSize; canvas.height = textureSize;
     const context = canvas.getContext("2d");
     if (!context) return null;
-    const pixels = context.createImageData(256, 256);
+    const pixels = context.createImageData(textureSize, textureSize);
     for (let i = 0; i < pixels.data.length; i += 4) {
       const grain = getSurfaceGrainChannel(amplitude, Math.random());
       pixels.data[i] = grain;
@@ -105,7 +107,7 @@ export async function createGreaterAccraWorld(app: AppBase): Promise<GreaterAccr
       pixels.data[i + 3] = 255;
     }
     context.putImageData(pixels, 0, 0);
-    const texture = new Texture(app.graphicsDevice, { name, width: 256, height: 256, format: PIXELFORMAT_RGBA8, mipmaps: true });
+    const texture = new Texture(app.graphicsDevice, { name, width: textureSize, height: textureSize, format: PIXELFORMAT_RGBA8, mipmaps: true });
     texture.setSource(canvas);
     return texture;
   };
