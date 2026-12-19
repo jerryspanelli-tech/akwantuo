@@ -5,6 +5,7 @@ import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS, getRoadMarkingPlan, g
 import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/railNetwork";
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
+import { waitForNextFrame } from "./startupRecovery";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
@@ -53,7 +54,7 @@ export type RoadStreaming = {
  * both layers in one manager caps combined construction at one chunk at a time
  * on mobile instead of allowing two independent queues to spike a frame.
  */
-export function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): RoadStreaming {
+export async function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): Promise<RoadStreaming> {
   const asphalt = makeMaterial(0.23, 0.24, 0.25);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
@@ -118,6 +119,8 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   const centerlineDashesByChunk = new Map<string, Array<{ roadSegmentId: string; x: number; z: number; yawDegrees: number }>>();
   const roadJunctionsByChunk = new Map<string, ReturnType<typeof findRoadJunctions>[number][]>();
   for (const path of APPROVED_MAP_ROAD_PATHS) {
+    // Let the browser paint and service input between road preparation batches.
+    await waitForNextFrame();
     const width = path.widthM;
     // Smooth the complete authored route, then assign each ribbon quad to its
     // midpoint chunk. Adjacent chunks retain identical shared boundary vertices.
