@@ -396,6 +396,28 @@ try {
   await drivePage.keyboard.up("KeyW");
   await drivePage.locator("#map-toggle").click();
   await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
+  const vehicleMapBefore = await drivePage.evaluate(() => ({
+    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
+    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+    z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
+  }));
+  await drivePage.keyboard.down("KeyW");
+  await drivePage.waitForTimeout(1600);
+  await drivePage.keyboard.up("KeyW");
+  await drivePage.waitForTimeout(250);
+  const vehicleMapAfter = await drivePage.evaluate(() => ({
+    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
+    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+    z: Number(document.documentElement.dataset.akwantuoMapCenterZ),
+    playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
+    playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
+  }));
+  const vehicleMapMoved = Math.hypot(vehicleMapAfter.x - vehicleMapBefore.x, vehicleMapAfter.z - vehicleMapBefore.z);
+  if (!vehicleMapBefore.follow || !vehicleMapAfter.follow || vehicleMapMoved < 0.1 ||
+      Math.hypot(vehicleMapAfter.x - vehicleMapAfter.playerX, vehicleMapAfter.z - vehicleMapAfter.playerZ) > 0.001) {
+    throw new Error("Vehicle movement did not keep the full world map centred on the player: " +
+      JSON.stringify({ vehicleMapBefore, vehicleMapAfter, vehicleMapMoved }));
+  }
   await drivePage.locator("#map-close").click();
   await drivePage.waitForFunction(() =>
     document.querySelector("#world-map-panel")?.hidden === true,
@@ -428,6 +450,31 @@ try {
   if (!/^(animated-3d|3d-visible)/.test(footState.playerModel) || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
     throw new Error("iPhone-sized exit-vehicle player visibility check failed: " + JSON.stringify(footState));
   }
+  await drivePage.locator("#map-toggle").click();
+  await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
+  const footMapBefore = await drivePage.evaluate(() => ({
+    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
+    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+    z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
+  }));
+  await drivePage.keyboard.down("KeyW");
+  await drivePage.waitForTimeout(1000);
+  await drivePage.keyboard.up("KeyW");
+  await drivePage.waitForTimeout(250);
+  const footMapAfter = await drivePage.evaluate(() => ({
+    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
+    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+    z: Number(document.documentElement.dataset.akwantuoMapCenterZ),
+    playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
+    playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
+  }));
+  const footMapMoved = Math.hypot(footMapAfter.x - footMapBefore.x, footMapAfter.z - footMapBefore.z);
+  if (!footMapBefore.follow || !footMapAfter.follow || footMapMoved < 0.1 ||
+      Math.hypot(footMapAfter.x - footMapAfter.playerX, footMapAfter.z - footMapAfter.playerZ) > 0.001) {
+    throw new Error("On-foot movement did not keep the full world map centred on the player: " +
+      JSON.stringify({ footMapBefore, footMapAfter, footMapMoved }));
+  }
+  await drivePage.locator("#map-close").click();
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
       driveState.ready !== "true" || driveState.vehicleModel !== "sports-car-3d" ||
       !driveState.vehicleControlsVisible || driveState.graphicsDeviceLost ||
