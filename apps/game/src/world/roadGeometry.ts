@@ -77,7 +77,64 @@ export function buildRoadRibbonGeometry(
     const left = index * 2, right = left + 1, nextLeft = left + 2, nextRight = left + 3;
     indices.push(left, nextLeft, right, right, nextLeft, nextRight);
   }
+
   return { sampledPoints, positions, indices };
+}
+
+/** Builds smooth left/right edge-line centrelines offset from the sampled road path. */
+export function buildRoadEdgeLinePaths(sampledPoints: readonly RoadGeometryPoint[], offsetM: number): [RoadGeometryPoint[], RoadGeometryPoint[]] {
+  if (sampledPoints.length < 2) throw new Error("Road edge lines require at least two points");
+  if (!(offsetM > 0) || !Number.isFinite(offsetM)) throw new Error("Road edge offset must be positive");
+  const left: RoadGeometryPoint[] = [], right: RoadGeometryPoint[] = [];
+  for (let index = 0; index < sampledPoints.length; index++) {
+    const previous = sampledPoints[Math.max(0, index - 1)], next = sampledPoints[Math.min(sampledPoints.length - 1, index + 1)];
+    const dx = next.x - previous.x, dz = next.z - previous.z, length = Math.hypot(dx, dz);
+    if (length < 1e-6) throw new Error("Road edge path contains a degenerate tangent");
+    const nx = -dz / length, nz = dx / length, point = sampledPoints[index];
+    left.push({ x: point.x + nx * offsetM, z: point.z + nz * offsetM });
+    right.push({ x: point.x - nx * offsetM, z: point.z - nz * offsetM });
+  }
+  return [left, right];
+}
+
+/** Places broken centre-line dashes by cumulative distance along the rendered curve. */
+export type RoadCenterlineDash = Readonly<{ x: number; z: number; yawDegrees: number }>;
+
+export function buildRoadCenterlineDashes(
+  sampledPoints: readonly RoadGeometryPoint[],
+  initialOffsetM = 12,
+  repeatM = 34,
+  dashLengthM = 8
+): RoadCenterlineDash[] {
+  if (sampledPoints.length < 2) return [];
+  if (!(initialOffsetM >= 0) || !(repeatM > 0) || !(dashLengthM > 0) ||
+      ![initialOffsetM, repeatM, dashLengthM].every(Number.isFinite) ||
+      dashLengthM > repeatM) {
+    throw new Error("Road centre-line dash spacing is invalid");
+  }
+  const cumulative = [0];
+  for (let index = 1; index < sampledPoints.length; index++) {
+    cumulative.push(cumulative[index - 1] + distance(sampledPoints[index - 1], sampledPoints[index]));
+  }
+  const totalLength = cumulative[cumulative.length - 1];
+  const dashes: RoadCenterlineDash[] = [];
+  // Dash targets increase monotonically, so advance through the path only once.
+  let index = 1;
+  for (let start = initialOffsetM; start + dashLengthM <= totalLength; start += repeatM) {
+    const target = start + dashLengthM / 2;
+    while (index < cumulative.length - 1 && cumulative[index] < target) index++;
+    const a = sampledPoints[index - 1], b = sampledPoints[index];
+    const segmentLength = cumulative[index] - cumulative[index - 1];
+    if (segmentLength < 1e-6) continue;
+    const t = (target - cumulative[index - 1]) / segmentLength;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    dashes.push({
+      x: a.x + dx * t,
+      z: a.z + dz * t,
+      yawDegrees: Math.atan2(dx, dz) * 180 / Math.PI
+    });
+  }
+  return dashes;
 }
 
 
@@ -119,18 +176,48 @@ function addJunctionArms(
 /** Detects true centreline crossings and shared-node joins between different roads. */
 export function findRoadJunctions(paths: readonly RoadJunctionPath[]): RoadJunction[] {
   const found: RoadJunction[] = [];
+  // Sample once per road. Index segment bounds so distant roads do not
+  // require billions of exact intersection tests during game startup.
+  const cellSize = 100;
+  const sampled = paths.map(path => sampleRoadCenterline(path.points, 4));
+  const cellsFor = (a: RoadGeometryPoint, b: RoadGeometryPoint): string[] => {
+    // Match the intersection test's endpoint tolerance on both segments.
+    const pad = Math.max(0.001, Math.hypot(b.x - a.x, b.z - a.z) * 0.00002);
+    const keys: string[] = [];
+    for (let x = Math.floor((Math.min(a.x, b.x) - pad) / cellSize);
+      x <= Math.floor((Math.max(a.x, b.x) + pad) / cellSize); x++) {
+      for (let z = Math.floor((Math.min(a.z, b.z) - pad) / cellSize);
+        z <= Math.floor((Math.max(a.z, b.z) + pad) / cellSize); z++) keys.push(x + ":" + z);
+    }
+    return keys;
+  };
+  const indexes = sampled.map(points => {
+    const cells = new Map<string, number[]>();
+    for (let i = 0; i < points.length - 1; i++) {
+      for (const key of cellsFor(points[i], points[i + 1])) {
+        const bucket = cells.get(key);
+        if (bucket) bucket.push(i); else cells.set(key, [i]);
+      }
+    }
+    return cells;
+  });
   for (let first = 0; first < paths.length; first++) {
     for (let second = first + 1; second < paths.length; second++) {
       const roadA = paths[first], roadB = paths[second];
       // Junctions must be detected against the exact smoothed centreline used
       // by buildRoadRibbonGeometry; authored control segments can miss curve
       // crossings or report intersections that disappear after smoothing.
-      const sampledA = sampleRoadCenterline(roadA.points, 4);
-      const sampledB = sampleRoadCenterline(roadB.points, 4);
+      const sampledA = sampled[first];
+      const sampledB = sampled[second];
       for (let aIndex = 0; aIndex < sampledA.length - 1; aIndex++) {
         const a = sampledA[aIndex], b = sampledA[aIndex + 1];
         const r = { x: b.x - a.x, z: b.z - a.z };
-        for (let bIndex = 0; bIndex < sampledB.length - 1; bIndex++) {
+        const candidates = new Set<number>();
+        for (const key of cellsFor(a, b)) {
+          for (const index of indexes[second].get(key) ?? []) candidates.add(index);
+        }
+        // Preserve the original traversal order for deterministic clustering.
+        for (const bIndex of [...candidates].sort((a, b) => a - b)) {
           const c = sampledB[bIndex], d = sampledB[bIndex + 1];
           const s = { x: d.x - c.x, z: d.z - c.z };
           const denominator = cross2(r, s);
@@ -206,6 +293,14 @@ export function buildRoadJunctionGeometry(
       const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
       radius = Math.max(radius, Math.min(lengthLimit, widthLimit));
     }
+    // Some valid endpoint/shared-node joins have no arm pointing into a
+    // portion of the angular sweep. A zero radius would duplicate the fan
+    // centre as a boundary vertex and create zero-area triangles (visible as
+    // cracks or alternating ground-coloured slivers on mobile GPUs). Keep a
+    // conservative central apron at least as wide as the narrowest arm.
+    if (!Number.isFinite(radius) || radius < 1e-4) {
+      radius = Math.min(...junction.arms.map(arm => arm.widthM / 2));
+    }
     boundary.push({
       x: junction.center.x + ray.x * radius,
       z: junction.center.z + ray.z * radius
@@ -222,6 +317,54 @@ export function buildRoadJunctionGeometry(
   return { positions, indices };
 }
 
+
+/** True inside the shared junction apron footprint used by the rendered patch. */
+export function isRoadPointWithinJunctionApron(
+  point: RoadGeometryPoint,
+  junction: RoadJunction,
+  marginM = 0
+): boolean {
+  if (!(marginM >= 0) || !Number.isFinite(marginM)) {
+    throw new Error("Junction clearance margin must be non-negative");
+  }
+  const dx = point.x - junction.center.x, dz = point.z - junction.center.z;
+  const distanceFromCenter = Math.hypot(dx, dz);
+  if (distanceFromCenter < 1e-6) return true;
+  const ray = { x: dx / distanceFromCenter, z: dz / distanceFromCenter };
+  let boundaryRadius = 0;
+  for (const arm of junction.arms) {
+    const along = dot2(ray, arm.direction);
+    if (along < -1e-6) continue;
+    const across = Math.abs(cross2(arm.direction, ray));
+    const crossingWidth = Math.max(0, ...junction.arms
+      .filter(other => Math.abs(dot2(arm.direction, other.direction)) < 0.94)
+      .map(other => other.widthM));
+    const extension = crossingWidth / 2 + marginM;
+    const lengthLimit = along <= 1e-6 ? Number.POSITIVE_INFINITY : extension / along;
+    const widthLimit = across < 1e-6 ? Number.POSITIVE_INFINITY : arm.widthM / 2 / across;
+    boundaryRadius = Math.max(boundaryRadius, Math.min(lengthLimit, widthLimit));
+  }
+  if (!Number.isFinite(boundaryRadius) || boundaryRadius < 1e-4) {
+    boundaryRadius = Math.min(...junction.arms.map(arm => arm.widthM / 2));
+  }
+  return distanceFromCenter <= boundaryRadius;
+}
+
+/** True when a road ribbon segment is covered by the shared junction apron. */
+export function isRoadSegmentWithinJunctionClearance(
+  a: RoadGeometryPoint,
+  b: RoadGeometryPoint,
+  junction: RoadJunction,
+  marginM = 0
+): boolean {
+  const midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  // Remove a complete quad only when both ends are also inside the apron.
+  // This prevents trimming a segment across the apron boundary and exposing
+  // a hairline gap just outside the shared junction mesh.
+  return isRoadPointWithinJunctionApron(a, junction, marginM) &&
+    isRoadPointWithinJunctionApron(midpoint, junction, marginM) &&
+    isRoadPointWithinJunctionApron(b, junction, marginM);
+}
 
 /** True inside the central junction apron, where lane markings and kerbs must stop. */
 export function isWithinRoadJunctionClearance(

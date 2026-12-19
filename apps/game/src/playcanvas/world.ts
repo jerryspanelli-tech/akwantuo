@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
+import { waitForNextFrame } from "./startupRecovery";
 import { getSurfaceGrainChannel } from "./surfaceTexture";
 import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
 import { GREATER_ACCRA_REGIONS } from "../world/regions";
@@ -8,6 +9,7 @@ import type { WorldBlocker } from "../world/worldBlocker";
 export type { WorldBlocker } from "../world/worldBlocker";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
+import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 export type DistrictVisualDescriptor = {
   kind: "box" | "plane" | "cylinder";
@@ -68,7 +70,8 @@ const material = (r: number, g: number, b: number): StandardMaterial => {
   return value;
 };
 
-export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
+export async function createGreaterAccraWorld(app: AppBase, profile?: MobilePerformanceProfile): Promise<GreaterAccraWorld> {
+  const textureSize = profile?.worldTextureSize ?? 256;
   const blockers: WorldBlocker[] = [];
   const districtVisuals: DistrictVisualDescriptor[] = [];
   const streetLights: Entity[] = [];
@@ -92,10 +95,10 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // earth and sand a material response instead of perfectly flat primitive colors.
   const surfaceTexture = (name: string, amplitude: number) => {
     const canvas = document.createElement("canvas");
-    canvas.width = 256; canvas.height = 256;
+    canvas.width = textureSize; canvas.height = textureSize;
     const context = canvas.getContext("2d");
     if (!context) return null;
-    const pixels = context.createImageData(256, 256);
+    const pixels = context.createImageData(textureSize, textureSize);
     for (let i = 0; i < pixels.data.length; i += 4) {
       const grain = getSurfaceGrainChannel(amplitude, Math.random());
       pixels.data[i] = grain;
@@ -104,7 +107,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
       pixels.data[i + 3] = 255;
     }
     context.putImageData(pixels, 0, 0);
-    const texture = new Texture(app.graphicsDevice, { name, width: 256, height: 256, format: PIXELFORMAT_RGBA8, mipmaps: true });
+    const texture = new Texture(app.graphicsDevice, { name, width: textureSize, height: textureSize, format: PIXELFORMAT_RGBA8, mipmaps: true });
     texture.setSource(canvas);
     return texture;
   };
@@ -283,6 +286,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   };
   captureDistrictVisuals = true;
   for (const anchor of GREATER_ACCRA_REGION_ANCHORS) {
+    await waitForNextFrame();
     if (!neighbourhoodRegionIds.has(anchor.regionId)) continue;
     const isMarket = anchor.regionId === "accra-central-makola" || anchor.regionId === "kaneshie";
     const isModern = anchor.regionId === "airport-city" || anchor.regionId === "east-legon" || anchor.regionId === "tema";
@@ -358,6 +362,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
 
   // Landmark footprints preserve the existing Greater Accra spatial catalogue.
   for (const landmark of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
+    await waitForNextFrame();
     const width = landmark.maxX - landmark.minX;
     const depth = landmark.maxZ - landmark.minZ;
     const height = landmark.id === "kotoka-airport" ? 16 :
@@ -639,6 +644,7 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // short removable-looking grate covers, bollards and zebra crossings.
   // Keep these concentrated around showcase commercial streets to control draw calls.
   for (const strip of strips) {
+    await waitForNextFrame();
     const half = 42;
     for (const side of [-1, 1]) {
       const walkZ = strip.z + side * 18;

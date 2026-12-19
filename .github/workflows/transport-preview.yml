@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: ["fix/**", "feat/osm-accra-reference"]
   push:
-    branches: [main, "chore/**", "fix/**"]
+    branches: [main, "chore/**"]
     paths:
       - "apps/game/**"
       - "packages/shared/**"
@@ -15,10 +15,17 @@ on:
 permissions:
   contents: read
 
+# Push and pull_request events for the same head branch share one audit slot.
+# Keep the newest run and prevent duplicate SwiftShader browser sessions.
+concurrency:
+  group: akwantuo-playcanvas-audit-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   browser-audit:
     name: Build and verify PlayCanvas runtime
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -54,8 +61,9 @@ jobs:
           mkdir -p artifacts
           node apps/game/scripts/verify-playcanvas-smoke.mjs
       - name: Upload browser screenshots
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: akwantuo-playcanvas-browser-audit
           path: artifacts/
-          if-no-files-found: error
+          if-no-files-found: warn
