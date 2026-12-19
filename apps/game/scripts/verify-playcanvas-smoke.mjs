@@ -334,10 +334,34 @@ try {
             document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
             document.documentElement.dataset.akwantuoRoadAudit === "airport",
           undefined, { timeout: 60000 });
+          // Match the normal road capture's complete loading gate before
+          // waiting for the streamed airport chunk. A ready canvas alone can
+          // still show the loading backdrop rather than the world.
           await noShadowPage.waitForFunction(() =>
-            document.documentElement.dataset.akwantuoRoadAuditChunkReady === "airport",
-          undefined, { timeout: 120000 });
-          await noShadowPage.waitForTimeout(250);
+            document.querySelector("#loading")?.classList.contains("done") === true,
+          undefined, { timeout: 30000 });
+          try {
+            await noShadowPage.waitForFunction(() =>
+              document.documentElement.dataset.akwantuoRoadAuditChunkReady === "airport",
+            undefined, { timeout: 120000 });
+          } catch (error) {
+            const diagnostics = await noShadowPage.evaluate(() => ({
+              url: location.href,
+              ready: document.documentElement.getAttribute("data-akwantuo-play-canvas-ready"),
+              auditLocation: document.documentElement.dataset.akwantuoRoadAudit ?? "",
+              chunkReady: document.documentElement.dataset.akwantuoRoadAuditChunkReady ?? "",
+              loadingDone: document.querySelector("#loading")?.classList.contains("done") ?? false,
+              loadingText: document.querySelector("#loading-message")?.textContent ?? "",
+              failures: document.documentElement.dataset.akwantuoRoadChunkFailures ?? ""
+            }));
+            await noShadowPage.screenshot({
+              path: "artifacts/akwantuo-road-audit-airport-no-shadows-timeout.png",
+              fullPage: false, timeout: 30000
+            }).catch(() => {});
+            throw new Error("Airport no-shadow road chunk did not become ready; " +
+              JSON.stringify({ diagnostics, roadPageErrors, roadConsoleErrors, original: String(error) }));
+          }
+          await noShadowPage.waitForTimeout(500);
           await noShadowPage.screenshot({
             path: "artifacts/akwantuo-road-audit-airport-no-shadows.png",
             fullPage: false, timeout: 60000
