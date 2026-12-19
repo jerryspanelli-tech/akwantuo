@@ -557,15 +557,8 @@ try {
   if (!/^(animated-3d|3d-visible)/.test(footState.playerModel) || footState.playerVisible !== "true" || !footState.vehicleControlsHidden) {
     throw new Error("iPhone-sized exit-vehicle player visibility check failed: " + JSON.stringify(footState));
   }
-  await drivePage.locator("#map-toggle").click();
-  await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
-  const footMapBefore = await drivePage.evaluate(() => ({
-    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
-    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
-    z: Number(document.documentElement.dataset.akwantuoMapCenterZ)
-  }));
-  // Use the same touch joystick that iPhone players use. Keyboard input is
-  // not a reliable proxy for the on-screen movement control in a touch context.
+  // First verify that the actual touch joystick moves the on-foot player while
+  // the map overlay is closed. The open map intentionally captures drags for panning.
   const footStick = await drivePage.locator("#stick").boundingBox();
   if (!footStick) throw new Error("On-foot joystick is not available after exiting the taxi.");
   const footStickX = footStick.x + footStick.width / 2;
@@ -573,8 +566,26 @@ try {
   await drivePage.mouse.move(footStickX, footStickY);
   await drivePage.mouse.down();
   await drivePage.mouse.move(footStickX, footStickY - footStick.width * 0.34, { steps: 8 });
-  await drivePage.waitForTimeout(1400);
+  await drivePage.waitForTimeout(1200);
   await drivePage.mouse.up();
+  await drivePage.waitForTimeout(250);
+  const footPlayerBeforeMap = await drivePage.evaluate(() => ({
+    x: Number(document.documentElement.dataset.akwantuoMapPlayerX),
+    z: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
+  }));
+  await drivePage.locator("#map-toggle").click();
+  await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
+  const footMapBefore = await drivePage.evaluate(() => ({
+    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
+    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
+    z: Number(document.documentElement.dataset.akwantuoMapCenterZ),
+    playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
+    playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
+  }));
+  // Keyboard movement keeps this map-follow check independent from map panning.
+  await drivePage.keyboard.down("ArrowUp");
+  await drivePage.waitForTimeout(1200);
+  await drivePage.keyboard.up("ArrowUp");
   await drivePage.waitForTimeout(250);
   const footMapAfter = await drivePage.evaluate(() => ({
     follow: document.documentElement.dataset.akwantuoMapFollow === "true",
@@ -584,10 +595,11 @@ try {
     playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
   }));
   const footMapMoved = Math.hypot(footMapAfter.x - footMapBefore.x, footMapAfter.z - footMapBefore.z);
-  if (!footMapBefore.follow || !footMapAfter.follow || footMapMoved < 0.1 ||
+  const footPlayerMoved = Math.hypot(footMapBefore.playerX - footPlayerBeforeMap.x, footMapBefore.playerZ - footPlayerBeforeMap.z);
+  if (footPlayerMoved < 0.1 || !footMapBefore.follow || !footMapAfter.follow || footMapMoved < 0.1 ||
       Math.hypot(footMapAfter.x - footMapAfter.playerX, footMapAfter.z - footMapAfter.playerZ) > 0.001) {
-    throw new Error("On-foot movement did not keep the full world map centred on the player: " +
-      JSON.stringify({ footMapBefore, footMapAfter, footMapMoved }));
+    throw new Error("On-foot movement/map-follow regression: " +
+      JSON.stringify({ footPlayerBeforeMap, footPlayerMoved, footMapBefore, footMapAfter, footMapMoved }));
   }
   await drivePage.locator("#map-close").click();
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
