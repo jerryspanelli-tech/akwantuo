@@ -112,9 +112,11 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       "labadi": "LABADI", "nungua": "NUNGUA"
     };
     const placedLabels: Array<{ x: number; y: number }> = [];
-    const orderedRegions = [...options.regions].sort((a, b) =>
-      districtPriority.indexOf(a.regionId) - districtPriority.indexOf(b.regionId)
-    );
+    const orderedRegions = [...options.regions].sort((a, b) => {
+      const aPriority = districtPriority.indexOf(a.regionId);
+      const bPriority = districtPriority.indexOf(b.regionId);
+      return (aPriority < 0 ? 99 : aPriority) - (bPriority < 0 ? 99 : bPriority);
+    });
     for (const region of orderedRegions) {
       const label = regionNames[region.regionId];
       if (!label) continue;
@@ -136,7 +138,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.restore();
     }
 
-    for (const place of landmarks) {
+    document.documentElement.dataset.akwantuoMapRegionLabels = String(placedLabels.length);\n\n    for (const place of landmarks) {
       const { x, y } = worldToMap(place);
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, Math.PI * 2);
