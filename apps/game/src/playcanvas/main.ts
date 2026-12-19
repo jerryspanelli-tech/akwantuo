@@ -142,7 +142,7 @@ async function boot() {
   loadingMessage && (loadingMessage.textContent = "Building Greater Accra districts, coastline and landmarks…");
   // Let Safari/iOS paint the loading state before the synchronous city build.
   await waitForNextFrame();
-  const world = createGreaterAccraWorld(app);
+  const world = await createGreaterAccraWorld(app);
   loadingMessage && (loadingMessage.textContent = "Preparing road network…");
   const roadStreaming = await createRoadStreaming(app, world.districtVisuals);
   window.addEventListener("pagehide", () => roadStreaming.dispose(), { once: true });
