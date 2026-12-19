@@ -2,6 +2,7 @@ import type { MapPoint, MapRegionAnchor, MapRoadPath, CoastlinePoint } from "../
 import type { LandmarkFootprint } from "../world/greaterAccraLandmarkData";
 import { GREATER_ACCRA_MAP_EXTENT } from "../world/greaterAccraLayout";
 import { findGreaterAccraRoadRoute } from "../world/greaterAccraNavigation";
+import { formatRemainingDistance } from "./navigationDistance";
 
 type Place = MapPoint & { id: string; label: string; kind: "landmark" | "pin" };
 type Options = {
@@ -12,12 +13,6 @@ type Options = {
   getPlayerPosition: () => MapPoint;
   getPlayerHeading: () => number;
 };
-
-export function formatRemainingDistance(distanceM: number): string {
-  if (!Number.isFinite(distanceM) || distanceM < 0) return "—";
-  if (distanceM < 1000) return `${Math.ceil(distanceM)} M REMAINING`;
-  return `${(distanceM / 1000).toFixed(1)} KM REMAINING`;
-}
 
 export function attachGreaterAccraWorldMap(options: Options): { update: (dt: number, vehicleSpeedMps?: number, driving?: boolean) => void } {
   const toggle = document.querySelector<HTMLButtonElement>("#map-toggle");
