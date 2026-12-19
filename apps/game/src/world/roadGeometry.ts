@@ -118,9 +118,10 @@ export function buildRoadCenterlineDashes(
   }
   const totalLength = cumulative[cumulative.length - 1];
   const dashes: RoadCenterlineDash[] = [];
+  // Dash targets increase monotonically, so advance through the path only once.
+  let index = 1;
   for (let start = initialOffsetM; start + dashLengthM <= totalLength; start += repeatM) {
     const target = start + dashLengthM / 2;
-    let index = 1;
     while (index < cumulative.length - 1 && cumulative[index] < target) index++;
     const a = sampledPoints[index - 1], b = sampledPoints[index];
     const segmentLength = cumulative[index] - cumulative[index - 1];
