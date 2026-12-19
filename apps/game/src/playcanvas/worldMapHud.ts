@@ -40,7 +40,7 @@ const regionLabels: Record<string, string> = {
   nungua: "NUNGUA"
 };
 
-export function attachGreaterAccraWorldMap(options: Options): { update: (dt: number) => void } {
+export function attachGreaterAccraWorldMap(options: Options): { update: (dt: number, vehicleSpeedMps?: number, driving?: boolean) => void } {
   const toggle = document.querySelector<HTMLButtonElement>("#map-toggle");
   const panel = document.querySelector<HTMLElement>("#world-map-panel");
   const close = document.querySelector<HTMLButtonElement>("#map-close");
@@ -75,6 +75,18 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   let selected: Place | null = null;
   let elapsed = 0;
   let routePoints: readonly MapPoint[] = [];
+  let routeDistanceM = 0;
+  let guidanceElapsed = 0;
+  const navHud = document.createElement("aside");
+  navHud.className = "driving-navigation";
+  navHud.setAttribute("aria-live", "polite");
+  navHud.hidden = true;
+  navHud.innerHTML = `<span class="driving-navigation-arrow" aria-hidden="true">➤</span><div><strong class="driving-navigation-name"></strong><small class="driving-navigation-distance"></small></div><b class="driving-navigation-eta"></b>`;
+  document.body.appendChild(navHud);
+  const navName = navHud.querySelector<HTMLElement>(".driving-navigation-name")!;
+  const navDistance = navHud.querySelector<HTMLElement>(".driving-navigation-distance")!;
+  const navEta = navHud.querySelector<HTMLElement>(".driving-navigation-eta")!;
+  const navArrow = navHud.querySelector<HTMLElement>(".driving-navigation-arrow")!;
 
   // One world-to-canvas transform is shared by roads, pins, labels,
   // route geometry and the live player marker to prevent map-layer drift.
@@ -189,6 +201,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     const start = options.getPlayerPosition();
     const route = findGreaterAccraRoadRoute(start, place, options.roads);
     routePoints = route?.points ?? [];
+    routeDistanceM = route?.distanceM ?? Math.hypot(place.x - start.x, place.z - start.z);
     if (route) {
       status.textContent = `Route to ${place.label}: ${(route.distanceM / 1000).toFixed(1)} km via the current road network.`;
     } else {
