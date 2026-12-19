@@ -198,7 +198,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       status.textContent = selected ? status.textContent : "Tap anywhere on the map to place a destination pin.";
     }
   };
-  toggle.addEventListener("click", () => setOpen(panel.hidden));
+  toggle.addEventListener("click", () => setOpen(panel.hasAttribute("hidden")));
   close.addEventListener("click", () => setOpen(false));
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) setOpen(false);
