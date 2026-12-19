@@ -337,9 +337,9 @@ try {
     if (frame === drivePage.mainFrame()) mainFrameNavigations++;
   });
   await drivePage.addInitScript(() => {
-    (window as any).__akwantuoWebglContextLost = false;
+    window.__akwantuoWebglContextLost = false;
     window.addEventListener("webglcontextlost", () => {
-      (window as any).__akwantuoWebglContextLost = true;
+      window.__akwantuoWebglContextLost = true;
     }, true);
   });
   await drivePage.goto(origin + "/playcanvas.html?akwantuoVehicleAudit=1", {
@@ -375,7 +375,7 @@ try {
     vehicleModel: document.documentElement.dataset.akwantuoVehicleModel ?? "",
     vehicleControlsVisible: document.querySelector("#vehicle-controls")?.hidden === false,
     graphicsDeviceLost: document.documentElement.dataset.akwantuoGraphicsDeviceLost === "true",
-    webglContextLost: (window as any).__akwantuoWebglContextLost === true,
+    webglContextLost: window.__akwantuoWebglContextLost === true,
     mapClosed: document.querySelector("#world-map-panel")?.hidden === true
   }));
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
