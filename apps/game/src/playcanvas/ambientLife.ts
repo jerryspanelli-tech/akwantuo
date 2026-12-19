@@ -29,6 +29,10 @@ type TrafficUnit = {
 };
 
 export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
+  document.documentElement.dataset.akwantuoTrafficModels = "0";
+  document.documentElement.dataset.akwantuoTrafficModelFailures = "0";
+  document.documentElement.dataset.akwantuoPedestrianModels = "0";
+  document.documentElement.dataset.akwantuoPedestrianModel = "loading";
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
     glass: makeMaterial(0.008, 0.014, 0.022),
@@ -122,15 +126,24 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
 
   // Replace the temporary traffic stand-ins with optimized, CC0 GLB vehicle assets.
   // LOD2 keeps the moving fleet light enough for mobile WebGL.
+  let detailedTrafficModels = 0;
+  const failTrafficModel = (url: string, error: unknown) => {
+    const failures = Number(document.documentElement.dataset.akwantuoTrafficModelFailures ?? "0") + 1;
+    document.documentElement.dataset.akwantuoTrafficModelFailures = String(failures);
+    console.warn("[AKWANTUO] Traffic GLB could not be loaded; keeping fallback vehicle", url, error);
+  };
   const replaceTrafficWithGlb = (unit: TrafficUnit, url: string, scale: [number, number, number]): void => {
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
-        console.warn("[AKWANTUO] Traffic GLB could not be loaded; keeping fallback vehicle", url, error);
+        failTrafficModel(url, error ?? new Error("Traffic GLB returned no resource."));
         return;
       }
       try {
         const container = asset.resource as any;
-        if (!Array.isArray(container.renders) || container.renders.length === 0) return;
+        if (!Array.isArray(container.renders) || container.renders.length === 0) {
+          failTrafficModel(url, new Error("Traffic GLB contains no render assets."));
+          return;
+        }
         const model = container.instantiateRenderEntity({ castShadows: false });
         model.name = unit.root.name + " detailed GLB";
         attachHeadlights(model, 2, 1.6, 4.5);
@@ -151,8 +164,10 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
         app.root.addChild(model);
         unit.root.destroy();
         unit.root = model;
+        detailedTrafficModels++;
+        document.documentElement.dataset.akwantuoTrafficModels = String(detailedTrafficModels);
       } catch (modelError) {
-        console.warn("[AKWANTUO] Traffic GLB could not be instantiated; keeping fallback vehicle", url, modelError);
+        failTrafficModel(url, modelError);
       }
     });
   };
@@ -194,6 +209,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   // pipeline used by the player. Each pedestrian keeps its existing route and
   // receives a real skeletal walk animation when the source model provides one.
   const upgradePedestrians = (container: any): void => {
+    let upgradedPedestrians = 0;
     const animationAssets = Array.isArray(container?.animations) ? container.animations : [];
     for (let index = 0; index < walkers.length; index++) {
       const walker = walkers[index];
@@ -207,6 +223,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
         model.syncHierarchy();
         walker.root.destroy();
         walker.root = model;
+        upgradedPedestrians++;
         // The primitive limbs were destroyed with the old root. The imported
         // skeletal animation now owns the pedestrian's movement pose.
         walker.leftLeg = null;
@@ -234,6 +251,8 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
         console.warn("[AKWANTUO] Could not upgrade pedestrian " + (index + 1) + " to the rigged GLB model", error);
       }
     }
+    document.documentElement.dataset.akwantuoPedestrianModels = String(upgradedPedestrians);
+    document.documentElement.dataset.akwantuoPedestrianModel = upgradedPedestrians === walkers.length ? "rigged-3d" : "partial";
   };
 
   // Update only the small ambient population; static streets and buildings never move.
