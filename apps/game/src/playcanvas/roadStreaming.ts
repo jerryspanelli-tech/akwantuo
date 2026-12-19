@@ -6,6 +6,7 @@ import { GREATER_ACCRA_RAIL_NODES, GREATER_ACCRA_RAIL_ROUTES } from "../world/ra
 import { WorldChunkManager } from "../world/chunkManager";
 import type { DistrictVisualDescriptor } from "./world";
 import { waitForNextFrame } from "./startupRecovery";
+import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 type RoadPoint = Readonly<{ x: number; z: number }>;
 
@@ -54,7 +55,7 @@ export type RoadStreaming = {
  * both layers in one manager caps combined construction at one chunk at a time
  * on mobile instead of allowing two independent queues to spike a frame.
  */
-export async function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = []): Promise<RoadStreaming> {
+export async function createRoadStreaming(app: AppBase, districtVisuals: readonly DistrictVisualDescriptor[] = [], profile?: MobilePerformanceProfile): Promise<RoadStreaming> {
   const asphalt = makeMaterial(0.23, 0.24, 0.25);
   const yellow = makeMaterial(0.9, 0.72, 0.28);
   const white = makeMaterial(0.82, 0.83, 0.79);
@@ -197,9 +198,9 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
 
   const manager = new WorldChunkManager({
     chunkSize: 600,
-    loadRadius: 850,
-    unloadRadius: 1250,
-    maxConcurrentLoads: 1,
+    loadRadius: profile?.roadLoadRadius ?? 850,
+    unloadRadius: profile?.roadUnloadRadius ?? 1250,
+    maxConcurrentLoads: profile?.maxConcurrentRoadLoads ?? 1,
     onChunkError: (key, error) => {
       console.warn(
         `[AKWANTUO] World chunk ${key} failed on attempt ${manager.getChunkFailureCount(key)}.`,
@@ -292,12 +293,13 @@ export async function createRoadStreaming(app: AppBase, districtVisuals: readonl
         for (const visual of districtVisualsByChunk.get(key) ?? []) {
           if (visual.kind === "box") {
             await addBox(visual.name, visual.x, visual.y, visual.z,
-              visual.sx, visual.sy, visual.sz, visual.material, visual.yaw, visual.castShadows);
+              visual.sx, visual.sy, visual.sz, visual.material, visual.yaw,
+              (profile?.castDistrictShadows ?? true) && visual.castShadows);
           } else {
             const entity = new Entity(visual.name);
             entity.addComponent("render", {
               type: visual.kind, material: visual.material,
-              castShadows: visual.castShadows, receiveShadows: true
+              castShadows: (profile?.castDistrictShadows ?? true) && visual.castShadows, receiveShadows: true
             });
             entity.setPosition(visual.x, visual.y, visual.z);
             entity.setLocalScale(visual.sx, visual.sy, visual.sz);
