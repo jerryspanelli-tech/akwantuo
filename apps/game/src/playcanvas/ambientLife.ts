@@ -2,6 +2,7 @@ import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
 import { isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 import { advanceAmbientTrafficRoute, getAmbientTrafficLanePosition, getAmbientTrafficRoutes, getAmbientTrafficSpeedFactor, sampleAmbientTrafficRoute } from "../vehicles/ambientTrafficRoutes";
+import type { MobilePerformanceProfile } from "./mobilePerformance";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -28,7 +29,7 @@ type TrafficUnit = {
   direction: 1 | -1;
 };
 
-export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
+export function createAmbientLife(app: AppBase, profile?: MobilePerformanceProfile): AmbientLifeUpgrade {
   document.documentElement.dataset.akwantuoTrafficModels = "0";
   document.documentElement.dataset.akwantuoTrafficModelFailures = "0";
   document.documentElement.dataset.akwantuoPedestrianModels = "0";
@@ -172,10 +173,17 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
       }
     });
   };
-  replaceTrafficWithGlb(traffic[0], "https://tevy.dev/models/yellow-taxi/v1/lod2.glb", [0.89, 0.87, 0.81]);
-  replaceTrafficWithGlb(traffic[1], "https://tevy.dev/models/kei-van/v1/lod2.glb", [1.45, 1.04, 1.53]);
-  replaceTrafficWithGlb(traffic[2], "https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.09, 0.81, 0.87]);
-  replaceTrafficWithGlb(traffic[3], "https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.91, 0.91, 0.91]);
+  const detailedTrafficAssets = [
+    ["https://tevy.dev/models/yellow-taxi/v1/lod2.glb", [0.89, 0.87, 0.81]],
+    ["https://tevy.dev/models/kei-van/v1/lod2.glb", [1.45, 1.04, 1.53]],
+    ["https://tevy.dev/models/city-taxi/v1/lod2.glb", [1.09, 0.81, 0.87]],
+    ["https://tevy.dev/models/pickup-truck/v1/lod2.glb", [0.91, 0.91, 0.91]]
+  ] as const;
+  const detailedTrafficLimit = Math.max(0, Math.min(traffic.length, profile?.maxDetailedTrafficModels ?? detailedTrafficAssets.length));
+  for (let index = 0; index < detailedTrafficLimit; index++) {
+    const [url, scale] = detailedTrafficAssets[index];
+    replaceTrafficWithGlb(traffic[index], url, [scale[0], scale[1], scale[2]]);
+  }
 
   function createWalker(name: string, position: Point, route: Point[], speed: number, skin: StandardMaterial, shirt: StandardMaterial, lower: StandardMaterial, phase: number): Walker {
     const root = new Entity(name);
@@ -213,8 +221,14 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     let upgradedPedestrians = 0;
     let totalPedestrianMeshes = 0;
     const animationAssets = Array.isArray(container?.animations) ? container.animations : [];
+    const pedestrianLimit = Math.max(0, Math.min(walkers.length, profile?.maxRiggedPedestrians ?? walkers.length));
     for (let index = 0; index < walkers.length; index++) {
       const walker = walkers[index];
+      if (index >= pedestrianLimit) {
+        // Keep constrained devices free of visible primitive box stand-ins.
+        walker.root.enabled = false;
+        continue;
+      }
       try {
         const model = container.instantiateRenderEntity({ castShadows: false });
         if (!model) continue;
@@ -272,7 +286,8 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
     }
     document.documentElement.dataset.akwantuoPedestrianModels = String(upgradedPedestrians);
     document.documentElement.dataset.akwantuoPedestrianMeshes = String(totalPedestrianMeshes);
-    document.documentElement.dataset.akwantuoPedestrianModel = upgradedPedestrians === walkers.length ? "rigged-3d" : "partial";
+    document.documentElement.dataset.akwantuoPedestrianModel = upgradedPedestrians === pedestrianLimit ? "rigged-3d-budgeted" : "partial";
+    document.documentElement.dataset.akwantuoPedestrianBudget = String(pedestrianLimit);
   };
 
   // Update only the small ambient population; static streets and buildings never move.
