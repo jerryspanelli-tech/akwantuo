@@ -35,3 +35,23 @@ test("navigation guides toward a distant road snap when the player is off-road",
   const target = getNavigationGuidanceTarget(position, roadPoints, 35, { x: 80, z: 0 });
   assert.deepEqual(target, { x: 35, z: 0 });
 });
+
+test("map marker cardinal headings match north, east, south and west", () => {
+  assert.equal(getMapPlayerMarkerRotation(0), 0);
+  assert.equal(getMapPlayerMarkerRotation(Math.PI / 2), Math.PI / 2);
+  assert.equal(getMapPlayerMarkerRotation(Math.PI), Math.PI);
+  assert.equal(getMapPlayerMarkerRotation(-Math.PI / 2), -Math.PI / 2);
+});
+
+test("navigation arrow points correctly to all cardinal destinations while facing north", () => {
+  assert.equal(getNavigationArrowRotation(0, 0), -Math.PI / 2); // north: up
+  assert.equal(getNavigationArrowRotation(Math.PI / 2, 0), 0); // east: right
+  assert.equal(getNavigationArrowRotation(Math.PI, 0), Math.PI / 2); // south: down
+  assert.equal(getNavigationArrowRotation(-Math.PI / 2, 0), -Math.PI); // west: left
+});
+
+test("navigation arrow remains forward for all four matching player headings", () => {
+  for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    assert.equal(getNavigationArrowRotation(heading, heading), -Math.PI / 2);
+  }
+});
