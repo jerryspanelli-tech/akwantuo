@@ -3,7 +3,7 @@ import type { LandmarkFootprint } from "../world/greaterAccraLandmarkData";
 import { GREATER_ACCRA_MAP_EXTENT } from "../world/greaterAccraLayout";
 import { findGreaterAccraRoadRoute } from "../world/greaterAccraNavigation";
 import { formatRemainingDistance } from "./navigationDistance";
-import { getMapPlayerMarkerRotation, getNavigationArrowRotation } from "./navigationDirection";
+import { getMapPlayerMarkerRotation, getNavigationArrowRotation, getNavigationGuidanceTarget } from "./navigationDirection";
 
 type Place = MapPoint & { id: string; label: string; kind: "landmark" | "pin" };
 type Options = {
@@ -264,7 +264,9 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           if (!panel.hidden) draw();
           const directDistanceM = Math.hypot(selected.x - position.x, selected.z - position.z);
           const remainingM = route?.distanceM ?? directDistanceM;
-          const bearingTarget = route?.points[1] ?? selected;
+          const bearingTarget = route
+            ? getNavigationGuidanceTarget(position, route.roadPoints, route.startSnapM, selected)
+            : selected;
           const bearing = Math.atan2(bearingTarget.x - position.x, bearingTarget.z - position.z);
           navName.textContent = selected.label;
           navDistance.textContent = remainingM <= 12 ? "ARRIVED" : formatRemainingDistance(remainingM);
