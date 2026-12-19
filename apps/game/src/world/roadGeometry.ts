@@ -357,9 +357,13 @@ export function isRoadSegmentWithinJunctionClearance(
   junction: RoadJunction,
   marginM = 0
 ): boolean {
-  return isRoadPointWithinJunctionApron(
-    { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, junction, marginM
-  );
+  const midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  // Remove a complete quad only when both ends are also inside the apron.
+  // This prevents trimming a segment across the apron boundary and exposing
+  // a hairline gap just outside the shared junction mesh.
+  return isRoadPointWithinJunctionApron(a, junction, marginM) &&
+    isRoadPointWithinJunctionApron(midpoint, junction, marginM) &&
+    isRoadPointWithinJunctionApron(b, junction, marginM);
 }
 
 /** True inside the central junction apron, where lane markings and kerbs must stop. */
