@@ -163,20 +163,41 @@ try {
         painted,
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
-        destinationList: !!document.querySelector("#map-destinations"),
+        mapControls: ["#map-recenter", "#map-zoom-in", "#map-zoom-out", "#map-set-destination"].every(selector => !!document.querySelector(selector)),
+        followsPlayer: document.documentElement.dataset.akwantuoMapFollow === "true",
         regionLabels: Number(document.documentElement.dataset.akwantuoMapRegionLabels ?? "0")
       };
     });
-    if (!worldMap.visible || !worldMap.canvas || !worldMap.painted || worldMap.regionLabels < 5) {
-      throw new Error(target.name + ": Greater Accra interactive map did not render: " + JSON.stringify(worldMap));
+    if (!worldMap.visible || !worldMap.canvas || !worldMap.painted || !worldMap.mapControls ||
+        !worldMap.followsPlayer || worldMap.regionLabels < 5) {
+      throw new Error(target.name + ": Greater Accra rotating map did not render or follow the player: " + JSON.stringify(worldMap));
     }
     await page.screenshot({ path: "artifacts/akwantuo-" + target.name + "-world-map-labels.png", fullPage: false });
     const mapCanvas = page.locator("#world-map-canvas");
     const mapBounds = await mapCanvas.boundingBox();
     if (!mapBounds) throw new Error(target.name + ": map canvas has no clickable bounds");
-    await mapCanvas.click({ position: { x: Math.round(mapBounds.width * 0.52), y: Math.round(mapBounds.height * 0.48) } });
-    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("Pin placed:") ||
-      (document.querySelector("#map-route-status")?.textContent ?? "").includes("Pinned destination:"));
+    // Dragging pans the world independently; RE-CENTER restores live player follow.
+    await page.mouse.move(mapBounds.x + mapBounds.width * 0.4, mapBounds.y + mapBounds.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(mapBounds.x + mapBounds.width * 0.44, mapBounds.y + mapBounds.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapFollow === "false");
+    await page.locator("#map-recenter").click();
+    await page.waitForFunction(() => document.documentElement.dataset.akwantuoMapFollow === "true");
+    await mapCanvas.click({ position: { x: Math.round(mapBounds.width * 0.58), y: Math.round(mapBounds.height * 0.48) } });
+    await page.waitForFunction(() => (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected destination:") ||
+      (document.querySelector("#map-route-status")?.textContent ?? "").includes("Selected map point:"));
+    const selectedMapPoint = await page.evaluate(() => ({
+      x: Number(document.documentElement.dataset.akwantuoMapSelectedX),
+      z: Number(document.documentElement.dataset.akwantuoMapSelectedZ),
+      mapStillOpen: document.querySelector("#world-map-panel")?.hidden === false,
+      confirmEnabled: !(document.querySelector("#map-set-destination")?.disabled ?? true)
+    }));
+    if (!Number.isFinite(selectedMapPoint.x) || !Number.isFinite(selectedMapPoint.z) ||
+        !selectedMapPoint.mapStillOpen || !selectedMapPoint.confirmEnabled) {
+      throw new Error(target.name + ": exact map cursor selection did not stay on the full map: " + JSON.stringify(selectedMapPoint));
+    }
+    await page.locator("#map-set-destination").click();
     await page.waitForFunction(() => document.querySelector("#world-map-panel")?.hidden === true);
     if (target.mobile && worldMap.documentWidth > worldMap.viewportWidth + 1) {
       throw new Error(target.name + ": world map panel causes horizontal overflow: " + JSON.stringify(worldMap));
