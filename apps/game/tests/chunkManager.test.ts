@@ -92,6 +92,7 @@ test("backs off failed loads and stops after the configured attempt limit", asyn
   manager.update({ x: 0, z: 0 });
   await tick();
   assert.equal(attempts, 3);
+  assert.equal(manager.getChunkFailureCount("0:0"), 3);
   manager.dispose();
 });
 

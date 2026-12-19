@@ -136,3 +136,87 @@ html.vehicle-driving .speedometer{display:flex}
 .vehicle-exit{min-width:0!important;width:clamp(58px,19vw,78px)!important;min-height:52px!important;gap:3px!important;flex-direction:column!important}
 .vehicle-exit svg{width:15px;height:15px}
 @media(max-width:390px){.vehicle-controls{gap:8px!important}.vehicle-stick{width:92px!important;height:92px!important}.vehicle-stick .stick-ring{inset:15px!important}.vehicle-stick .stick-knob{width:42px!important;height:42px!important;left:24px!important;top:24px!important}.vehicle-control.reverse-control,.vehicle-control.accelerate-control,.vehicle-exit{width:58px!important;min-height:46px!important;font-size:8px!important}.speedometer{bottom:146px;right:12px;min-width:86px;padding:8px 10px}.speedometer strong{font-size:25px}}
+
+.loading span{max-width:min(90vw,520px);text-align:center;line-height:1.5;overflow-wrap:anywhere}.loading-retry{min-height:44px;margin-top:8px;padding:0 20px;border:1px solid #e8bd70;border-radius:9px;background:#b4874b;color:#fff;font-size:11px;font-weight:900;letter-spacing:.12em;touch-action:manipulation}.loading-retry:active{transform:scale(.97);background:#946a3b}
+
+
+/* Approved consolidated HUD layout: driving-only top corners and bottom-centre speed. */
+html.vehicle-driving .top-hud{display:none!important}
+html.vehicle-driving .health-hud{top:calc(env(safe-area-inset-top,0px) + 12px)!important;left:12px!important}
+html.vehicle-driving .map-toggle{top:calc(env(safe-area-inset-top,0px) + 12px)!important;right:12px!important}
+html.vehicle-driving .speedometer{left:50%!important;right:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;transform:translateX(-50%)!important;min-width:94px!important;padding:7px 11px!important;background:rgba(15,24,23,.62)!important}
+html.vehicle-driving .touch-ui{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)!important;padding:0 12px!important}
+html.vehicle-driving .vehicle-controls{display:flex!important;align-items:flex-end!important;justify-content:space-between!important;gap:8px!important}
+html.vehicle-driving .vehicle-pedals{display:flex!important;flex-direction:row!important;align-items:flex-end!important;justify-content:flex-end!important;gap:7px!important}
+html.vehicle-driving .vehicle-control.reverse-control,
+html.vehicle-driving .vehicle-control.accelerate-control,
+html.vehicle-driving .vehicle-exit{width:clamp(54px,17vw,76px)!important;min-width:0!important;min-height:48px!important;padding:6px 4px!important;font-size:8px!important;opacity:.76!important;backdrop-filter:blur(5px)}
+html.vehicle-driving .vehicle-control.reverse-control{background:rgba(117,69,56,.68)!important}
+html.vehicle-driving .vehicle-control.accelerate-control{background:rgba(43,107,76,.68)!important}
+html.vehicle-driving .vehicle-exit{display:flex!important;flex-direction:column!important;gap:2px!important;background:rgba(23,37,31,.68)!important}
+html.vehicle-driving .vehicle-stick{width:clamp(88px,25vw,116px)!important;height:clamp(88px,25vw,116px)!important;opacity:.78!important}
+html.vehicle-driving .vehicle-stick .stick-ring{inset:18px!important}
+html.vehicle-driving .vehicle-stick .stick-knob{width:44px!important;height:44px!important;left:calc(50% - 22px)!important;top:calc(50% - 22px)!important}
+html.vehicle-driving .vehicle-stick,html.vehicle-driving .vehicle-control,html.vehicle-driving .vehicle-exit{touch-action:none}
+html.vehicle-driving .vehicle-controls,html.vehicle-driving .vehicle-pedals{pointer-events:none}
+html.vehicle-driving .vehicle-stick,html.vehicle-driving .vehicle-control,html.vehicle-driving .vehicle-exit{pointer-events:auto}
+.world-map-panel{inset:0!important;border-radius:0!important;padding:calc(env(safe-area-inset-top,0px) + 14px) max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(14px,env(safe-area-inset-left,0px))!important;background:rgba(8,17,16,.88)!important}
+.world-map-layout{grid-template-columns:minmax(0,1fr) minmax(210px,260px)!important}
+#world-map-canvas{max-height:none!important;min-height:0!important}
+@media(max-width:700px){
+ .world-map-layout{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr) auto!important}
+ #world-map-canvas{height:100%!important;max-height:none!important;min-height:0!important}
+ .map-destination-panel{min-height:0!important}
+ .map-destinations{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(32px,auto);gap:6px!important;max-height:22vh!important;overflow-y:auto!important;overflow-x:hidden!important;align-content:start;padding:2px 3px 6px 0!important}
+ .map-place-button{width:100%!important;min-width:0!important;min-height:34px!important;white-space:normal!important;text-align:left!important}
+}
+
+/* Live destination guidance while driving. */
+.driving-navigation{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 66px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;min-width:210px;max-width:min(86vw,340px);padding:9px 13px;border:1px solid #f97316aa;border-radius:12px;background:rgba(17,24,39,.88);color:#fff;box-shadow:0 5px 20px #0007;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);pointer-events:none}.driving-navigation[hidden]{display:none!important}.driving-navigation-arrow{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f97316;color:#fff;font-size:20px;transform-origin:center;flex:none}.driving-navigation div{display:grid;gap:3px;min-width:0}.driving-navigation-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;letter-spacing:.08em}.driving-navigation-distance{font-size:9px;color:#d1d5db;letter-spacing:.08em}.driving-navigation-eta{margin-left:auto;font-size:11px;color:#fdba74;white-space:nowrap}@media(max-width:390px){.driving-navigation{top:calc(env(safe-area-inset-top,0px) + 62px);min-width:190px;padding:7px 9px;gap:8px}.driving-navigation-arrow{width:30px;height:30px}}
+
+/* Free-point GTA-style map and compact turn-by-turn distance HUD. */
+.world-map-panel{inset:5vh 5vw!important;padding:14px!important;gap:10px!important;background:rgba(8,17,16,.96)!important}
+.world-map-layout{display:block!important;min-height:0!important;flex:1!important}
+#world-map-canvas{width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:fill!important;touch-action:manipulation;cursor:crosshair}
+.map-destination-panel{display:none!important}
+.map-route-status{flex:none!important;margin:0!important;padding:7px 10px!important;font-size:10px!important}
+.driving-navigation{top:calc(env(safe-area-inset-top,0px) + 12px)!important;left:50%!important;min-width:0!important;width:min(220px,68vw)!important;max-width:220px!important;padding:6px 9px!important;gap:7px!important;border-radius:10px!important;background:rgba(12,25,22,.9)!important;border-color:#64d5c188!important}
+.driving-navigation-arrow{width:25px!important;height:25px!important;font-size:15px!important;background:#247e70!important}
+.driving-navigation-name{font-size:9px!important}
+.driving-navigation-distance{font-size:10px!important;color:#fff!important;font-weight:800!important;letter-spacing:.04em!important}
+.driving-navigation-eta{font-size:9px!important;color:#9ce2d4!important}
+@media(max-width:700px){
+ .world-map-panel{inset:calc(env(safe-area-inset-top,0px) + 8px) 8px calc(env(safe-area-inset-bottom,0px) + 8px)!important;padding:10px!important}
+ .world-map-header{gap:8px!important}
+ .world-map-header h2{font-size:13px!important;letter-spacing:.04em!important}
+ #world-map-canvas{min-height:0!important;height:100%!important}
+ .map-route-status{font-size:9px!important}
+ .driving-navigation{top:calc(env(safe-area-inset-top,0px) + 8px)!important;width:min(190px,62vw)!important;padding:5px 7px!important;gap:6px!important}
+ .driving-navigation-arrow{width:22px!important;height:22px!important}
+}
+
+
+/* Full-screen GTA-style map controls: touch drag pans; selection stays exact. */
+#world-map-canvas{touch-action:none!important;cursor:grab!important}
+#world-map-canvas:active{cursor:grabbing!important}
+.world-map-layout{position:relative!important}
+.world-map-controls{position:absolute;z-index:2;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.world-map-controls button{min-height:38px;padding:8px 12px;border:1px solid #d9b66eaa;border-radius:8px;background:rgba(12,29,24,.94);color:#f6e9cf;font-size:10px;font-weight:900;letter-spacing:.08em;pointer-events:auto;touch-action:manipulation}
+.world-map-controls>div{display:flex;gap:6px}
+.world-map-controls>div button{width:42px;min-width:42px;height:42px;padding:0;font-size:22px}
+.world-map-controls #map-set-destination{background:#236e60;border-color:#7be0c7;color:#fff}
+.world-map-controls #map-set-destination:disabled{opacity:.42;background:#26352f;border-color:#ffffff33}
+@media(max-width:700px){
+ .world-map-controls{top:8px;right:8px;gap:6px}
+ .world-map-controls button{min-height:34px;padding:7px 9px;font-size:9px}
+ .world-map-controls>div button{width:38px;min-width:38px;height:38px;font-size:20px}
+}
+
+
+/* The world map is a full-screen pause-map view, never a minimap or inset card. */
+.world-map-panel{
+  inset:0!important;
+  border:0!important;
+  border-radius:0!important;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(14px,env(safe-area-inset-left,0px))!important;
+}
