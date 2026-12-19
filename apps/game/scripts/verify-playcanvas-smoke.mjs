@@ -321,18 +321,18 @@ try {
         await roadPage.close();
         // Compare the airport with the directional shadow map disabled. This
         // isolates shadows from missing or overlapping road/bridge geometry.
-        if (location === "airport") {
+        if (location === "airport" || location === "eastlegon") {
           const noShadowPage = await roadAuditContext.newPage();
           noShadowPage.on("pageerror", error => roadPageErrors.push(error.message));
           noShadowPage.on("console", message => {
             if (message.type() === "error") roadConsoleErrors.push(message.text());
           });
-          await noShadowPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=airport&akwantuoRoadAuditNoShadows=1", {
+          await noShadowPage.goto(origin + "/playcanvas.html?akwantuoRoadAudit=" + location + "&akwantuoRoadAuditNoShadows=1", {
             waitUntil: "domcontentloaded", timeout: 30000
           });
           await noShadowPage.waitForFunction(() =>
             document.documentElement.getAttribute("data-akwantuo-play-canvas-ready") === "true" &&
-            document.documentElement.dataset.akwantuoRoadAudit === "airport",
+            document.documentElement.dataset.akwantuoRoadAudit === location,
           undefined, { timeout: 60000 });
           // Match the normal road capture's complete loading gate before
           // waiting for the streamed airport chunk. A ready canvas alone can
@@ -342,7 +342,7 @@ try {
           undefined, { timeout: 30000 });
           try {
             await noShadowPage.waitForFunction(() =>
-              document.documentElement.dataset.akwantuoRoadAuditChunkReady === "airport",
+              document.documentElement.dataset.akwantuoRoadAuditChunkReady === location,
             undefined, { timeout: 120000 });
           } catch (error) {
             const diagnostics = await noShadowPage.evaluate(() => ({
@@ -355,15 +355,15 @@ try {
               failures: document.documentElement.dataset.akwantuoRoadChunkFailures ?? ""
             }));
             await noShadowPage.screenshot({
-              path: "artifacts/akwantuo-road-audit-airport-no-shadows-timeout.png",
+              path: "artifacts/akwantuo-road-audit-" + location + "-no-shadows-timeout.png",
               fullPage: false, timeout: 30000
             }).catch(() => {});
-            throw new Error("Airport no-shadow road chunk did not become ready; " +
+            throw new Error(location + " no-shadow road chunk did not become ready; " +
               JSON.stringify({ diagnostics, roadPageErrors, roadConsoleErrors, original: String(error) }));
           }
           await noShadowPage.waitForTimeout(500);
           await noShadowPage.screenshot({
-            path: "artifacts/akwantuo-road-audit-airport-no-shadows.png",
+            path: "artifacts/akwantuo-road-audit-" + location + "-no-shadows.png",
             fullPage: false, timeout: 60000
           });
           await noShadowPage.close();
