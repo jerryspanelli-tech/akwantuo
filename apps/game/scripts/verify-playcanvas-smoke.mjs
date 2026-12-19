@@ -575,31 +575,23 @@ try {
   }));
   await drivePage.locator("#map-toggle").click();
   await drivePage.locator("#world-map-panel").waitFor({ state: "visible", timeout: 5000 });
-  const footMapBefore = await drivePage.evaluate(() => ({
+  const footMapOnOpen = await drivePage.evaluate(() => ({
     follow: document.documentElement.dataset.akwantuoMapFollow === "true",
     x: Number(document.documentElement.dataset.akwantuoMapCenterX),
     z: Number(document.documentElement.dataset.akwantuoMapCenterZ),
     playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
     playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
   }));
-  // Keyboard movement keeps this map-follow check independent from map panning.
-  await drivePage.keyboard.down("ArrowUp");
-  await drivePage.waitForTimeout(1200);
-  await drivePage.keyboard.up("ArrowUp");
-  await drivePage.waitForTimeout(250);
-  const footMapAfter = await drivePage.evaluate(() => ({
-    follow: document.documentElement.dataset.akwantuoMapFollow === "true",
-    x: Number(document.documentElement.dataset.akwantuoMapCenterX),
-    z: Number(document.documentElement.dataset.akwantuoMapCenterZ),
-    playerX: Number(document.documentElement.dataset.akwantuoMapPlayerX),
-    playerZ: Number(document.documentElement.dataset.akwantuoMapPlayerZ)
-  }));
-  const footMapMoved = Math.hypot(footMapAfter.x - footMapBefore.x, footMapAfter.z - footMapBefore.z);
-  const footPlayerMoved = Math.hypot(footMapBefore.playerX - footPlayerBeforeMap.x, footMapBefore.playerZ - footPlayerBeforeMap.z);
-  if (footPlayerMoved < 0.1 || !footMapBefore.follow || !footMapAfter.follow || footMapMoved < 0.1 ||
-      Math.hypot(footMapAfter.x - footMapAfter.playerX, footMapAfter.z - footMapAfter.playerZ) > 0.001) {
-    throw new Error("On-foot movement/map-follow regression: " +
-      JSON.stringify({ footPlayerBeforeMap, footPlayerMoved, footMapBefore, footMapAfter, footMapMoved }));
+  const footMapCenterError = Math.hypot(
+    footMapOnOpen.x - footMapOnOpen.playerX,
+    footMapOnOpen.z - footMapOnOpen.playerZ
+  );
+  // Opening the full map must center on the position reached with the on-screen
+  // joystick. Do not send movement keys while the map is open: those keys pan
+  // the map by design and intentionally disable player-follow mode.
+  if (footPlayerMoved < 0.1 || !footMapOnOpen.follow || footMapCenterError > 0.001) {
+    throw new Error("On-foot movement/map-open centering regression: " +
+      JSON.stringify({ footPlayerBeforeMap, footPlayerMoved, footMapOnOpen, footMapCenterError }));
   }
   await drivePage.locator("#map-close").click();
   if (crashed || mainFrameNavigations !== 1 || drivePageErrors.length ||
