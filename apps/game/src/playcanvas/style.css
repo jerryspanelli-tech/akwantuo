@@ -166,9 +166,9 @@ html.vehicle-driving .vehicle-stick,html.vehicle-driving .vehicle-control,html.v
 @media(max-width:700px){
  .world-map-layout{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr) auto!important}
  #world-map-canvas{height:100%!important;max-height:none!important;min-height:0!important}
- .map-destinations{display:flex!important;flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;max-height:none!important;padding:2px 0 6px!important}
- .map-place-button{flex:0 0 auto!important;min-width:132px!important}
- .map-destination-panel{min-height:100px!important}
+ .map-destination-panel{min-height:0!important}
+ .map-destinations{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(32px,auto);gap:6px!important;max-height:22vh!important;overflow-y:auto!important;overflow-x:hidden!important;align-content:start;padding:2px 3px 6px 0!important}
+ .map-place-button{width:100%!important;min-width:0!important;min-height:34px!important;white-space:normal!important;text-align:left!important}
 }
 
 /* Live destination guidance while driving. */
