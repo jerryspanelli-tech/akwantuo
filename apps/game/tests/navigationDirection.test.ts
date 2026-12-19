@@ -21,3 +21,17 @@ test("navigation glyph stays aligned when player and route share a heading", () 
 test("navigation glyph points behind when route is directly behind the player", () => {
   assert.equal(getNavigationArrowRotation(Math.PI, 0), Math.PI / 2);
 });
+
+test("navigation follows the next road waypoint instead of pointing back to the nearest road snap", () => {
+  const position = { x: 0, z: 0 };
+  const roadPoints = [{ x: 0, z: -4 }, { x: 0, z: 80 }, { x: 60, z: 80 }];
+  const target = getNavigationGuidanceTarget(position, roadPoints, 4, { x: 60, z: 80 });
+  assert.deepEqual(target, { x: 0, z: 80 });
+});
+
+test("navigation guides toward a distant road snap when the player is off-road", () => {
+  const position = { x: 0, z: 0 };
+  const roadPoints = [{ x: 35, z: 0 }, { x: 80, z: 0 }];
+  const target = getNavigationGuidanceTarget(position, roadPoints, 35, { x: 80, z: 0 });
+  assert.deepEqual(target, { x: 35, z: 0 });
+});
