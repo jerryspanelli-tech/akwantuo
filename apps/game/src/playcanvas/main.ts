@@ -961,7 +961,7 @@ async function boot() {
     }
     if (elapsed > 0.10) { updateButtons(); elapsed = 0; }
     elapsed += step;
-    worldMapHud.update(step);
+    worldMapHud.update(step, Math.abs(vehicleSpeed), inVehicle);
     if (status) status.textContent = inVehicle ? "TAXI · DRIVING" : "OSU · EXPLORATION";
     if (speedValue) speedValue.textContent = formatSpeedometerKmh(vehicleSpeed);
     if (gearValue) gearValue.textContent = vehicleSpeed < -0.2 ? "R" : Math.abs(vehicleSpeed) < 0.2 ? "N" : "D";
