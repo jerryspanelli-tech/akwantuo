@@ -245,15 +245,24 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
           guidanceElapsed = 0;
           const position = options.getPlayerPosition();
           const route = findGreaterAccraRoadRoute(position, selected, options.roads);
-          const remainingM = route?.distanceM ?? Math.hypot(selected.x - position.x, selected.z - position.z);
-          const bearing = Math.atan2(selected.x - position.x, selected.z - position.z);
+          const directDistanceM = Math.hypot(selected.x - position.x, selected.z - position.z);
+          const bearingTarget = route?.points[1] ?? selected;
+          const bearing = Math.atan2(bearingTarget.x - position.x, bearingTarget.z - position.z);
           const relative = bearing - options.getPlayerHeading();
           navName.textContent = selected.label;
-          navDistance.textContent = `${(remainingM / 1000).toFixed(1)} KM REMAINING`;
-          const etaMinutes = Math.max(1, Math.ceil(remainingM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
-          navEta.textContent = `${etaMinutes} MIN`;
+          if (directDistanceM <= 12) {
+            navDistance.textContent = "ARRIVED";
+            navEta.textContent = "";
+          } else if (route) {
+            navDistance.textContent = `${(route.distanceM / 1000).toFixed(1)} KM REMAINING`;
+            const etaMinutes = Math.max(1, Math.ceil(route.distanceM / Math.max(4, Math.abs(vehicleSpeedMps) || 8) / 60));
+            navEta.textContent = `${etaMinutes} MIN`;
+          } else {
+            navDistance.textContent = "NO CONNECTED ROAD ROUTE";
+            navEta.textContent = "—";
+          }
           navArrow.style.transform = `rotate(${relative}rad)`;
-          if (remainingM <= 12) {
+          if (directDistanceM <= 12) {
             selected = null;
             routePoints = [];
             navHud.hidden = true;
