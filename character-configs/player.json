@@ -23,6 +23,5 @@
     "expression": "neutral",
     "outfit": "set_street_tee_jeans",
     "shoes": "sneakers"
-  },
-  "outputDirectory": "apps/game/dist"
+  }
 }
