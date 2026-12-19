@@ -310,7 +310,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
         : "Map follows your player. Drag to explore; tap an exact point to place a destination pin.";
     }
   };
-  toggle.addEventListener("click", () => setOpen(panel.hidden));
+  toggle.addEventListener("click", () => setOpen(panel.hasAttribute("hidden")));
   close.addEventListener("click", () => setOpen(false));
   recenter.addEventListener("click", () => {
     followPlayer = true;
