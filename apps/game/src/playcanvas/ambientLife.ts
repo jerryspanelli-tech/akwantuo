@@ -32,6 +32,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   document.documentElement.dataset.akwantuoTrafficModels = "0";
   document.documentElement.dataset.akwantuoTrafficModelFailures = "0";
   document.documentElement.dataset.akwantuoPedestrianModels = "0";
+  document.documentElement.dataset.akwantuoPedestrianMeshes = "0";
   document.documentElement.dataset.akwantuoPedestrianModel = "loading";
   const materials = {
     black: makeMaterial(0.035, 0.045, 0.045),
@@ -210,6 +211,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
   // receives a real skeletal walk animation when the source model provides one.
   const upgradePedestrians = (container: any): void => {
     let upgradedPedestrians = 0;
+    let totalPedestrianMeshes = 0;
     const animationAssets = Array.isArray(container?.animations) ? container.animations : [];
     for (let index = 0; index < walkers.length; index++) {
       const walker = walkers[index];
@@ -240,6 +242,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
         walker.root.destroy();
         walker.root = model;
         upgradedPedestrians++;
+        totalPedestrianMeshes += visibleMeshCount;
         // The primitive limbs were destroyed with the old root. The imported
         // skeletal animation now owns the pedestrian's movement pose.
         walker.leftLeg = null;
@@ -268,6 +271,7 @@ export function createAmbientLife(app: AppBase): AmbientLifeUpgrade {
       }
     }
     document.documentElement.dataset.akwantuoPedestrianModels = String(upgradedPedestrians);
+    document.documentElement.dataset.akwantuoPedestrianMeshes = String(totalPedestrianMeshes);
     document.documentElement.dataset.akwantuoPedestrianModel = upgradedPedestrians === walkers.length ? "rigged-3d" : "partial";
   };
 
