@@ -32,7 +32,7 @@ export function attachPropertySecurityPanel(): void {
   let grants: PropertyAccessGrant[] = [];
   let busy = false;
 
-  const showPanel = (show: boolean) => {
+  const showPanel = (show: boolean): void => {
     panel.hidden = !show;
     trigger.setAttribute("aria-expanded", String(show));
     if (show) void refresh();
@@ -125,7 +125,7 @@ export function attachPropertySecurityPanel(): void {
     if (!guestId) return;
     busy = true;
     try {
-      await grantPropertyAccess(session, selectedId, guestId, allowLockedEntry);
+      await grantPropertyAccess(session, selectedId, guestId, Boolean(allowLockedEntry));
       busy = false;
       await refresh("Trusted player added.");
     } catch (error) {
@@ -134,7 +134,7 @@ export function attachPropertySecurityPanel(): void {
       await refresh("Could not add that player. Check the account ID and try again.");
     }
   });
-  trigger.addEventListener("click", () => showPanel(panel.hidden));
+  trigger.addEventListener("click", () => showPanel(Boolean(panel.hidden)));
   close.addEventListener("click", () => showPanel(false));
   panel.addEventListener("keydown", (event) => { if (event.key === "Escape") showPanel(false); });
 }
