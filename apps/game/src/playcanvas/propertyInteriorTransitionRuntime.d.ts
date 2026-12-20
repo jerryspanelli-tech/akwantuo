@@ -5,7 +5,6 @@ export type PropertyTransitionPlayer = {
 };
 export type PropertyTransitionRoot = {
   enabled: boolean;
-  setEnabled(enabled: boolean): void;
 };
 export type PropertyTransitionResult =
   | { status: "entered"; propertyId: string; entranceId: string }
