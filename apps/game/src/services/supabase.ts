@@ -303,6 +303,18 @@ export async function setPropertyEntranceLocked(
   );
 }
 
+/** Load trusted-player grants for an owned property. */
+export async function loadPropertyAccessGrants(
+  session: AkwantuoSession,
+  propertyId: string
+): Promise<PropertyAccessGrant[]> {
+  return request<PropertyAccessGrant[]>(
+    `/rest/v1/property_access_grants?property_id=eq.${encodeURIComponent(propertyId)}&select=property_id,guest_id,can_enter_when_locked,granted_at&order=granted_at.desc`,
+    { method: "GET" },
+    session.access_token
+  );
+}
+
 /** Grant a trusted player entry; the locked-house override is opt-in and defaults off. */
 export async function grantPropertyAccess(
   session: AkwantuoSession,
