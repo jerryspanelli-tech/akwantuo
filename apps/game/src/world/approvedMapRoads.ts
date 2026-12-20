@@ -173,7 +173,7 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
   ]),
   defineRoad("approved-local-nungua-collector", "Nungua neighbourhood collector", "local", 8.5, [
     { x: 390, y: 456 }, { x: 392, y: 471 }, { x: 405, y: 478 }, { x: 430, y: 480 }
-  ])
+  ]),
 
   // Approved local access to the East Legon Family Villa. The model's saved
   // four-side preview confirms its frontage faces local +Z (north). The access
