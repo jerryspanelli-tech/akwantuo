@@ -119,3 +119,26 @@
   .map-place-button{font-size:9px;min-height:32px;padding:6px}
   .map-route-status{font-size:10px;padding:7px 9px}
 }
+
+
+/* Owner-only property security workspace; kept off the normal gameplay HUD. */
+.property-security-toggle{position:fixed;z-index:5;top:calc(env(safe-area-inset-top,0px) + 54px);left:16px;padding:9px 12px;border:1px solid #d9b66e99;border-radius:9px;background:#12251fe8;color:#f7e8c8;font-size:9px;font-weight:900;letter-spacing:.12em;box-shadow:0 4px 16px #0006;touch-action:manipulation}
+.property-security-panel{position:fixed;z-index:14;inset:clamp(8px,3vh,28px);display:flex;flex-direction:column;gap:12px;max-width:760px;margin:auto;padding:clamp(14px,2.5vw,24px);border:1px solid #d9b66e88;border-radius:16px;background:rgba(8,19,16,.98);box-shadow:0 18px 70px #000b;color:#f4efe3;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:auto}
+.property-security-panel[hidden]{display:none!important}
+.property-security-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.property-security-header small{color:#e6bd74;font-size:9px;font-weight:800;letter-spacing:.18em}
+.property-security-header h2{margin:4px 0 0;font-size:clamp(16px,2.5vw,22px);letter-spacing:.08em}
+.property-security-header>button{width:38px;height:38px;border:1px solid #ffffff55;border-radius:10px;background:#1b2c25;color:#fff;font-size:25px}
+.property-security-content{display:grid;gap:13px;overflow:auto;min-height:0}
+.security-empty,.security-card,.security-row{padding:13px;border:1px solid #ffffff20;border-radius:10px;background:#132720}
+.security-empty p,.security-card p,.security-muted,.security-section small{color:#aebeb4;font-size:11px;line-height:1.5}
+.security-field,.security-grant-form label{display:grid;gap:7px;color:#e5c27f;font-size:9px;font-weight:800;letter-spacing:.12em}
+.security-field select,.security-grant-form input:not([type=checkbox]){width:100%;min-height:42px;padding:9px 11px;border:1px solid #ffffff30;border-radius:8px;background:#172c24;color:#fff;font-size:13px}
+.security-card-head,.security-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.security-card-head>div{display:grid;gap:5px}.security-card-head small,.security-section h3{color:#e6bd74;font-size:9px;letter-spacing:.15em}.security-card-head strong{font-size:14px}
+.security-card button,.security-row button,.security-grant-form>button{min-height:38px;padding:8px 12px;border:1px solid #d9b66e88;border-radius:8px;background:#24483b;color:#fff;font-size:10px;font-weight:900;letter-spacing:.07em}
+.security-section{display:grid;gap:8px}.security-section h3{margin:2px 0}.security-row>div{display:grid;gap:4px;min-width:0}.security-row strong{font-size:12px;overflow-wrap:anywhere}.security-row small{font-size:10px;overflow-wrap:anywhere}.security-row button.security-danger{background:#3b2522;border-color:#d48b7c88}
+.security-grant-form{display:grid;gap:10px;padding:13px;border:1px solid #ffffff20;border-radius:10px;background:#10231e}
+.security-check{display:flex!important;align-items:center;gap:8px!important;color:#d4ddd6!important;letter-spacing:0!important;font-size:11px!important;font-weight:500!important}.security-check input{width:18px;height:18px;accent-color:#d9b66e}
+.security-message{margin:0;padding:10px;border-radius:8px;background:#254536;color:#eaf7ed;font-size:11px}
+@media(max-width:700px){.property-security-toggle{top:calc(env(safe-area-inset-top,0px) + 54px);left:12px;padding:8px 9px}.property-security-panel{inset:6px;padding:12px;gap:10px;border-radius:12px}.property-security-content{gap:10px}.security-row{padding:10px}.security-card,.security-empty{padding:11px}}
