@@ -18,7 +18,7 @@ export function createPropertyInteriorTransition() {
 
     enter({
       authorization, propertyId, entranceId, player, interiorRoot,
-      interiorSpawn, exteriorReturnPosition
+      interiorSpawn
     }) {
       const id = String(propertyId ?? "").trim();
       const entrance = String(entranceId ?? "").trim();
@@ -28,14 +28,14 @@ export function createPropertyInteriorTransition() {
           typeof player.setPosition !== "function" || !interiorRoot ||
           typeof interiorRoot.enabled !== "boolean" ||
           
-          !finitePosition(interiorSpawn) || !finitePosition(exteriorReturnPosition)) {
+          !finitePosition(interiorSpawn)) {
         return { status: "invalid_transition_data" };
       }
 
       const previousPosition = player.getPosition();
       if (!finitePosition(previousPosition)) return { status: "invalid_player_position" };
       const previousRootEnabled = interiorRoot.enabled;
-      const returnPosition = copyPosition(exteriorReturnPosition);
+      const returnPosition = copyPosition(previousPosition);
       const spawn = copyPosition(interiorSpawn);
 
       try {
