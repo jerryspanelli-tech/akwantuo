@@ -649,9 +649,14 @@ async function boot() {
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction?.property) {
       const propertyTarget = nearbyInteraction;
+      const property = propertyTarget.property;
+      if (!property) {
+        showNotice("Property entrance could not be identified. Entry blocked.");
+        return;
+      }
       const authorization = await authorizePropertyEntrance({
-        propertyId: propertyTarget.property.propertyId,
-        entranceId: propertyTarget.property.entranceId,
+        propertyId: property.propertyId,
+        entranceId: property.entranceId,
         getSession: getAkwantuoSession,
         checkAccess: checkPropertyAccess
       });
