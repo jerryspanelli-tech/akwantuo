@@ -53,6 +53,8 @@ The game must derive interaction targets from these authored transforms. It must
 
 The manifest must reject missing coordinates, non-finite coordinates, duplicate property/entrance identities, invalid radii, and collisions with existing interaction IDs. Entrance IDs must remain stable across asset updates so persisted locks continue to refer to the same door or gate.
 
+The PlayCanvas runtime now includes `createPropertyInteractablesFromAsset(root, manifest)`. It resolves each entrance from a named node in the instantiated asset hierarchy after `syncHierarchy()`, then uses that node's world position to create the interaction target. Missing node names or invalid transforms fail closed; there is no fallback to the building centre. The manifest adapter is covered by automated tests, but no existing villa/apartment GLB is registered until its actual door/gate nodes have been inspected and authored.
+
 ## Runtime access sequence
 
 1. Load the property and entrance security state from Supabase when the owned property enters the loaded world.
