@@ -1,7 +1,7 @@
 export {
   createPropertyEntranceInteractables
-} from "./propertyEntranceRegistry.js";
+} from "./propertyEntranceRegistryRuntime.js";
 export type {
   PropertyEntrancePlacement,
   PropertyEntranceInteractable
-} from "./propertyEntranceRegistry.js";
+} from "./propertyEntranceRegistryRuntime.js";
