@@ -15,26 +15,26 @@ test("East Legon villa access road joins the existing approved East Legon link",
 test("villa access road approaches the north-facing entrance from the north", () => {
   const access = APPROVED_MAP_ROAD_PATHS.find(path => path.id === "east-legon-villa-access-road");
   assert.ok(access);
-  const frontage connection = access.points.at(-1)!;
-  assert.ok(Math.abs(frontage connection.x - 4600) < 0.1);
-  assert.ok(frontage connection.z > 2300, "the approach must reach the villa's north-facing frontage");
-  assert.ok(access.points.at(-2)!.z > frontage connection.z,
+  const accessEnd = access.points.at(-1)!;
+  assert.ok(Math.abs(accessEnd.x - 4600) < 0.1);
+  assert.ok(accessEnd.z > 2300, "the approach must reach the villa's north-facing frontage");
+  assert.ok(access.points.at(-2)!.z > accessEnd.z,
     "the final approach must travel south toward the north-facing entrance");
 });
 
-test("villa driveway continues from the access-road frontage connection to the villa frontage", () => {
+test("villa driveway continues from the access-road accessEnd to the villa frontage", () => {
   const access = APPROVED_MAP_ROAD_PATHS.find(path => path.id === "east-legon-villa-access-road");
   const driveway = APPROVED_MAP_ROAD_PATHS.find(path => path.id === "east-legon-villa-driveway");
   assert.ok(access, "the access road must exist");
   assert.ok(driveway, "the property driveway must exist");
-  const frontage connection = access.points.at(-1)!;
+  const accessEnd = access.points.at(-1)!;
   const drivewayStart = driveway.points[0];
   const frontage = driveway.points.at(-1)!;
-  assert.ok(Math.hypot(frontage connection.x - drivewayStart.x, frontage connection.z - drivewayStart.z) < 0.01,
-    "the driveway must connect continuously to the access-road frontage connection");
+  assert.ok(Math.hypot(accessEnd.x - drivewayStart.x, accessEnd.z - drivewayStart.z) < 0.01,
+    "the driveway must connect continuously to the access-road accessEnd");
   assert.ok(Math.abs(frontage.x - 4600) < 0.1);
-  assert.ok(frontage.z < frontage connection.z && frontage.z > 2300,
-    "the driveway must continue south from the frontage connection but stop at the villa frontage");
+  assert.ok(frontage.z < accessEnd.z && frontage.z > 2300,
+    "the driveway must continue south from the accessEnd but stop at the villa frontage");
   assert.equal(driveway.class, "local");
   assert.equal(driveway.widthM, 5.5);
 });
