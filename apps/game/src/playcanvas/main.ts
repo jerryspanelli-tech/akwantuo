@@ -14,6 +14,9 @@ import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { getAkwantuoSession, checkPropertyAccess } from "../services/supabase";
 import { isPropertyEntryAllowed, propertyAccessNotice } from "./propertySecurityRules.js";
+import { attachPropertySecurityPanel } from "./propertySecurityPanel";
+
+attachPropertySecurityPanel();
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
