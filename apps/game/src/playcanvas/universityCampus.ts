@@ -11,3 +11,15 @@ export const UNIVERSITY_OF_GHANA_CAMPUS = Object.freeze({
 export function shouldLoadUniversityCampus(distance: number): boolean {
   return Number.isFinite(distance) && distance <= UNIVERSITY_OF_GHANA_CAMPUS.loadRadius;
 }
+
+/** Retry a failed campus download only after its cooldown, while still nearby. */
+export function canRetryUniversityCampus(
+  distance: number,
+  nowMs: number,
+  retryAfterMs: number
+): boolean {
+  return shouldLoadUniversityCampus(distance) &&
+    Number.isFinite(nowMs) &&
+    Number.isFinite(retryAfterMs) &&
+    nowMs >= retryAfterMs;
+}
