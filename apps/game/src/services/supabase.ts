@@ -250,7 +250,7 @@ export interface PropertyAccessDecision {
 /** Load the signed-in player's own properties and the security state they manage. */
 export async function loadOwnedProperties(session: AkwantuoSession): Promise<PropertySecurityRecord[]> {
   return request<PropertySecurityRecord[]>(
-    "/rest/v1/player_properties?select=property_id,owner_id,property_name,property_type,is_locked,updated_at&order=property_name",
+    `/rest/v1/player_properties?owner_id=eq.${encodeURIComponent(session.user.id)}&select=property_id,owner_id,property_name,property_type,is_locked,updated_at&order=property_name`,
     { method: "GET" },
     session.access_token
   );
