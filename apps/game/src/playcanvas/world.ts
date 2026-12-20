@@ -70,7 +70,7 @@ export type GreaterAccraWorld = {
   blockers: WorldBlocker[];
   spawn: { x: number; z: number };
   taxiSpawn: { x: number; z: number };
-  interactables: Array<{ id: string; label: string; x: number; z: number; radius: number }>;
+  interactables: Array<{ id: string; label: string; x: number; z: number; radius: number; property?: { propertyId: string; entranceId: string } }>;
   districtVisuals: DistrictVisualDescriptor[];
 };
 
