@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPropertyEntranceInteractables } from "./propertyEntranceRegistry.js";
+import { createPropertyEntranceInteractables } from "./propertyEntranceRegistryRuntime.js";
 
 test("creates a game interaction from explicit property entrance placement data", () => {
   const [target] = createPropertyEntranceInteractables([{
