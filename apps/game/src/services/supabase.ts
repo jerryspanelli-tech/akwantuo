@@ -211,3 +211,140 @@ export async function purchaseGameAsset(
     body: JSON.stringify({ p_asset_id: assetId })
   }, session.access_token);
 }
+
+
+export interface PropertySecurityRecord {
+  property_id: string;
+  owner_id: string;
+  property_name: string;
+  property_type: "house" | "apartment" | "villa" | "estate";
+  is_locked: boolean;
+  updated_at: string;
+}
+
+export interface PropertyEntranceRecord {
+  property_id: string;
+  entrance_id: string;
+  entrance_name: string;
+  is_locked: boolean;
+  updated_at: string;
+}
+
+export interface PropertyAccessGrant {
+  property_id: string;
+  guest_id: string;
+  can_enter_when_locked: boolean;
+  granted_at: string;
+}
+
+export interface PropertyAccessDecision {
+  property_id: string;
+  entrance_id: string | null;
+  allowed: boolean;
+  is_owner: boolean;
+  property_locked: boolean;
+  entrance_locked: boolean;
+  reason: "owner" | "trusted_guest" | "property_locked" | "entrance_locked" | "no_permission";
+}
+
+/** Load the signed-in player's own properties and the security state they manage. */
+export async function loadOwnedProperties(session: AkwantuoSession): Promise<PropertySecurityRecord[]> {
+  return request<PropertySecurityRecord[]>(
+    "/rest/v1/player_properties?select=property_id,owner_id,property_name,property_type,is_locked,updated_at&order=property_name",
+    { method: "GET" },
+    session.access_token
+  );
+}
+
+/** Load entrances for a property the current player owns or has been invited to. */
+export async function loadPropertyEntrances(
+  session: AkwantuoSession,
+  propertyId: string
+): Promise<PropertyEntranceRecord[]> {
+  return request<PropertyEntranceRecord[]>(
+    `/rest/v1/property_entrances?property_id=eq.${encodeURIComponent(propertyId)}&select=property_id,entrance_id,entrance_name,is_locked,updated_at&order=entrance_name`,
+    { method: "GET" },
+    session.access_token
+  );
+}
+
+/** Lock or unlock the whole property. RLS restricts this column update to its owner. */
+export async function setPropertyLocked(
+  session: AkwantuoSession,
+  propertyId: string,
+  locked: boolean
+): Promise<void> {
+  await request<unknown>(
+    `/rest/v1/player_properties?property_id=eq.${encodeURIComponent(propertyId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ is_locked: locked })
+    },
+    session.access_token
+  );
+}
+
+/** Independently lock or unlock one registered entrance. */
+export async function setPropertyEntranceLocked(
+  session: AkwantuoSession,
+  propertyId: string,
+  entranceId: string,
+  locked: boolean
+): Promise<void> {
+  await request<unknown>(
+    `/rest/v1/property_entrances?property_id=eq.${encodeURIComponent(propertyId)}&entrance_id=eq.${encodeURIComponent(entranceId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ is_locked: locked })
+    },
+    session.access_token
+  );
+}
+
+/** Grant a trusted player entry; the locked-house override is opt-in and defaults off. */
+export async function grantPropertyAccess(
+  session: AkwantuoSession,
+  propertyId: string,
+  guestId: string,
+  canEnterWhenLocked = false
+): Promise<void> {
+  await request<unknown>("/rest/v1/property_access_grants", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      property_id: propertyId,
+      guest_id: guestId,
+      can_enter_when_locked: canEnterWhenLocked
+    })
+  }, session.access_token);
+}
+
+/** Revoke a trusted player's access immediately. */
+export async function revokePropertyAccess(
+  session: AkwantuoSession,
+  propertyId: string,
+  guestId: string
+): Promise<void> {
+  await request<unknown>(
+    `/rest/v1/property_access_grants?property_id=eq.${encodeURIComponent(propertyId)}&guest_id=eq.${encodeURIComponent(guestId)}`,
+    { method: "DELETE", headers: { Prefer: "return=minimal" } },
+    session.access_token
+  );
+}
+
+/** Server-side access decision used before the game opens any property entrance. */
+export async function checkPropertyAccess(
+  session: AkwantuoSession,
+  propertyId: string,
+  entranceId?: string
+): Promise<PropertyAccessDecision> {
+  return request<PropertyAccessDecision>("/rest/v1/rpc/akwantuo_check_property_access", {
+    method: "POST",
+    body: JSON.stringify({
+      p_property_id: propertyId,
+      p_entrance_id: entranceId ?? null
+    })
+  }, session.access_token);
+}
