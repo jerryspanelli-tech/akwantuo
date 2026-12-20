@@ -362,6 +362,9 @@ export async function createGreaterAccraWorld(app: AppBase, profile?: MobilePerf
 
   // Landmark footprints preserve the existing Greater Accra spatial catalogue.
   for (const landmark of GREATER_ACCRA_LANDMARK_FOOTPRINTS) {
+    // The University of Ghana is rendered from its recovered, detailed GLB
+    // when the player approaches; do not leave the old placeholder block beneath it.
+    if (landmark.id === "university-of-ghana") continue;
     await waitForNextFrame();
     const width = landmark.maxX - landmark.minX;
     const depth = landmark.maxZ - landmark.minZ;
