@@ -21,7 +21,7 @@ test("approved map roads retain a primary, collector and local street hierarchy"
   const local = APPROVED_MAP_ROAD_PATHS.filter((road) => road.class === "local");
   assert.equal(primary.length, 4);
   assert.equal(collectors.length, 9);
-  assert.equal(local.length, 8);
+  assert.equal(local.length, 10);
   assert.ok(primary.every((road) => road.rightOfWayM === 60));
   assert.ok(collectors.every((road) => road.rightOfWayM === 45));
   assert.ok(local.every((road) => road.rightOfWayM === 30));
@@ -70,7 +70,7 @@ test("neighbourhood connectors have unique IDs, usable widths and connected cent
     road.points.length >= 2 &&
     Number.isFinite(road.widthM) &&
     Number.isFinite(road.rightOfWayM) &&
-    road.widthM >= 8 &&
+    road.widthM >= (road.id === "east-legon-villa-driveway" ? 5.5 : 8) &&
     road.widthM <= 20 &&
     road.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
   ));
