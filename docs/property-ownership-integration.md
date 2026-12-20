@@ -9,21 +9,25 @@ This contract connects the existing reusable property-security system to legitim
 - public.player_properties, public.property_entrances, and public.property_access_grants are deployed with RLS.
 - The existing public.akwantuo_purchase_asset(text) purchase RPC handles only rows in public.game_assets.
 - The current game_assets.asset_type constraint permits only private_island, boat, yacht, and jet_ski.
-- There are no residential catalogue rows, owned asset rows, property rows, entrance rows, or access-grant rows in the live project at the time this contract was prepared.
-- No Supabase Edge Functions are currently deployed in the AKWANTUO project.
+- The live `public.residential_property_catalog` table is now deployed with RLS. It contains zero active listings until actual assets and approved prices are ready.
+- `public.akwantuo_purchase_property(text)` is the authenticated purchase RPC. Its public wrapper is SECURITY INVOKER and calls a private SECURITY DEFINER transaction function; owner identity is taken from `auth.uid()`, never from client input.
+- A successful purchase locks the listing and wallet rows, checks availability and funds, debits the wallet, writes a `property_purchase` transaction, and creates the `player_properties` ownership/security row with the property locked. Any failure rolls the transaction back.
+- The purchase function does not invent or create entrance records. Entrances are registered only after the actual residential asset is placed and its authored door/gate transforms are available.
+- The existing live project currently has zero property records, entrance records, access grants, and active residential listings.
+- No Supabase Edge Functions are currently deployed in the AKWANTUO project; the purchase transaction is implemented inside Postgres.
 
 ## Ownership pathways
 
 ### 1. Residential purchase
 
-1. A player selects an active residential listing from a future residential catalogue.
+1. A player selects an active residential listing from `public.residential_property_catalog`.
 2. The authenticated client requests purchase by listing ID only. It cannot submit an owner ID, price, transaction amount, or arbitrary property metadata as trusted values.
 3. A server-authoritative database transaction locks the listing and the player's wallet, verifies listing availability and funds, debits the wallet, writes the game transaction, records ownership, and creates the security property record.
 4. The transaction must roll back completely if any step fails.
 5. A unique ownership constraint prevents duplicate ownership of a single-instance property.
 6. The server returns the authoritative purchase receipt and property ID.
 
-The residential catalogue, prices, availability rules, and single-instance versus multi-unit semantics must be agreed and authored before purchase listings are activated. Do not reuse or broaden the existing island/watercraft catalogue constraint without an explicit data migration plan.
+The residential catalogue schema is deployed but intentionally empty. Each `property_id` represents one sellable physical home or apartment unit; a multi-unit building must therefore receive distinct stable IDs for its individual units. Listings remain inactive until the actual world asset key, property type, display name, and approved in-game price are authored. Do not reuse or broaden the existing island/watercraft catalogue constraint.
 
 ### 2. Trusted assignment or transfer
 
@@ -75,4 +79,4 @@ The manifest must reject missing coordinates, non-finite coordinates, duplicate 
 
 ## Current implementation boundary
 
-The security tables, owner controls, access-check RPC, and data-driven entrance registry are already implemented. This contract does not create residential listings, prices, fake property records, or invented world coordinates. The next code/database change should implement a server-authoritative residential ownership transaction only after the residential catalogue and listing semantics are defined, then bind real placed assets to their authored entrance manifests.
+The security tables, owner controls, access-check RPC, data-driven entrance registry, empty residential catalogue, and atomic residential purchase RPC are implemented. No live listing, price, property ownership row, or entrance has been fabricated. Remaining work is to author real property catalogue entries from placed assets, connect their authored entrance transforms to the registry, and add the trusted assignment/transfer pathway.
