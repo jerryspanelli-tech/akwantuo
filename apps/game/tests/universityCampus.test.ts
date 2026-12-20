@@ -20,3 +20,11 @@ test("large campus GLB is only requested when the player approaches the campus",
   assert.equal(shouldLoadUniversityCampus(1801), false);
   assert.equal(shouldLoadUniversityCampus(Number.POSITIVE_INFINITY), false);
 });
+
+test("campus GLB retry waits for its cooldown and only retries near campus", async () => {
+  const { canRetryUniversityCampus } = await import("../src/playcanvas/universityCampus.ts");
+  assert.equal(canRetryUniversityCampus(1200, 14999, 15000), false);
+  assert.equal(canRetryUniversityCampus(1200, 15000, 15000), true);
+  assert.equal(canRetryUniversityCampus(1801, 20000, 15000), false);
+  assert.equal(canRetryUniversityCampus(1200, Number.NaN, 15000), false);
+});
