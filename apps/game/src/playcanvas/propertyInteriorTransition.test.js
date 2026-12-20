@@ -10,7 +10,7 @@ function setup() {
   };
   const interiorRoot = {
     enabled: false,
-    setEnabled(value) { this.enabled = value; }
+    
   };
   return { player, interiorRoot, transition: createPropertyInteriorTransition() };
 }
