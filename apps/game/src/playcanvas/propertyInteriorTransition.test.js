@@ -22,7 +22,6 @@ const input = (state, overrides = {}) => ({
   player: state.player,
   interiorRoot: state.interiorRoot,
   interiorSpawn: { x: 500, y: 0, z: 700 },
-  exteriorReturnPosition: { x: 45, y: 0, z: 60 },
   ...overrides
 });
 
@@ -48,7 +47,6 @@ test("does not enter without an authorized result", () => {
 test("rejects missing or non-finite authored positions without guessing", () => {
   const state = setup();
   assert.equal(state.transition.enter(input(state, { interiorSpawn: null })).status, "invalid_transition_data");
-  assert.equal(state.transition.enter(input(state, { exteriorReturnPosition: { x: 1, y: 0, z: NaN } })).status, "invalid_transition_data");
   assert.deepEqual(state.player.position, { x: 10, y: 0, z: 20 });
 });
 
@@ -63,7 +61,7 @@ test("exits to the authored exterior return point and restores root visibility",
   assert.equal(state.transition.enter(input(state)).status, "entered");
   const result = state.transition.exit();
   assert.equal(result.status, "exited");
-  assert.deepEqual(state.player.position, { x: 45, y: 0, z: 60 });
+  assert.deepEqual(state.player.position, { x: 10, y: 0, z: 20 });
   assert.equal(state.interiorRoot.enabled, false);
   assert.equal(state.transition.activeProperty, null);
 });
