@@ -187,7 +187,7 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
   ]),
   defineRoad("east-legon-villa-driveway", "East Legon villa private driveway", "local", 5.5, [
     { x: 496.6666667, y: 318.8888889 },
-    { x: 496.6666667, y: 319.4444444 }
+    { x: 496.6666667, y: 319.2962963 }
   ])
 
 ];
