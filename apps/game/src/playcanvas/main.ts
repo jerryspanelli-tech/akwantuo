@@ -12,6 +12,8 @@ import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_RO
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
+import { getAkwantuoSession, checkPropertyAccess } from "../services/supabase";
+import { isPropertyEntryAllowed, propertyAccessNotice } from "./propertySecurityRules.js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -639,9 +641,23 @@ async function boot() {
     if (jumpButton) jumpButton.hidden = inVehicle;
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
-  const enter = () => {
+  const enter = async () => {
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
+    else if (nearbyInteraction?.property) {
+      try {
+        const session = await getAkwantuoSession();
+        if (!session) showNotice("Sign in to access player-owned properties.");
+        else {
+          const decision = await checkPropertyAccess(session, nearbyInteraction.property.propertyId, nearbyInteraction.property.entranceId);
+          if (!isPropertyEntryAllowed(decision)) showNotice(propertyAccessNotice(decision));
+          else showNotice("Access verified. Interior entry is not yet connected.");
+        }
+      } catch (error) {
+        console.error("[AKWANTUO] Property access check failed; entrance remains blocked.", error);
+        showNotice("Property access could not be verified. Entry blocked.");
+      }
+    }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
   };
