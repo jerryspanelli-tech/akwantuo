@@ -13,7 +13,7 @@ import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmark
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
 import { getAkwantuoSession, checkPropertyAccess } from "../services/supabase";
-import { isPropertyEntryAllowed, propertyAccessNotice } from "./propertySecurityRules.js";
+import { authorizePropertyEntrance } from "./propertyEntryAuthorizationRuntime.js";
 import { attachPropertySecurityPanel } from "./propertySecurityPanel";
 
 attachPropertySecurityPanel();
@@ -649,18 +649,20 @@ async function boot() {
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction?.property) {
       const propertyTarget = nearbyInteraction;
-      try {
-        const session = await getAkwantuoSession();
-        if (!session) showNotice("Sign in to access player-owned properties.");
-        else {
-          const decision = await checkPropertyAccess(session, propertyTarget.property!.propertyId, propertyTarget.property!.entranceId);
-          if (!isPropertyEntryAllowed(decision)) showNotice(propertyAccessNotice(decision));
-          else showNotice("Access verified. Interior entry is not yet connected.");
-        }
-      } catch (error) {
-        console.error("[AKWANTUO] Property access check failed; entrance remains blocked.", error);
-        showNotice("Property access could not be verified. Entry blocked.");
+      const authorization = await authorizePropertyEntrance({
+        propertyId: propertyTarget.property.propertyId,
+        entranceId: propertyTarget.property.entranceId,
+        getSession: getAkwantuoSession,
+        checkAccess: checkPropertyAccess
+      });
+      if (authorization.status === "error") {
+        console.error("[AKWANTUO] Property access check failed; entrance remains blocked.", authorization.error);
       }
+      // Authorization is necessary but not sufficient: keep the player outside
+      // until a real interior/door asset and its physical transition are wired.
+      showNotice(authorization.status === "authorized"
+        ? "Access verified. Interior entry is not yet connected."
+        : authorization.notice);
     }
     else if (nearbyInteraction) { showNotice(nearbyInteraction.label === "USE BENCH" ? "Bench interaction selected" : nearbyInteraction.label); }
     updateButtons();
