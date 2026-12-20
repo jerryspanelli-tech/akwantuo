@@ -645,11 +645,12 @@ async function boot() {
     if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction?.property) {
+      const propertyTarget = nearbyInteraction;
       try {
         const session = await getAkwantuoSession();
         if (!session) showNotice("Sign in to access player-owned properties.");
         else {
-          const decision = await checkPropertyAccess(session, nearbyInteraction.property.propertyId, nearbyInteraction.property.entranceId);
+          const decision = await checkPropertyAccess(session, propertyTarget.property!.propertyId, propertyTarget.property!.entranceId);
           if (!isPropertyEntryAllowed(decision)) showNotice(propertyAccessNotice(decision));
           else showNotice("Access verified. Interior entry is not yet connected.");
         }
