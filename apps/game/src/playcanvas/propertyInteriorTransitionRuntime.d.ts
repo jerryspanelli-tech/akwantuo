@@ -20,7 +20,6 @@ export function createPropertyInteriorTransition(): {
     player: PropertyTransitionPlayer;
     interiorRoot: PropertyTransitionRoot;
     interiorSpawn: PropertyTransitionPosition;
-    exteriorReturnPosition: PropertyTransitionPosition;
   }): PropertyTransitionResult;
   exit(): PropertyTransitionResult;
 };
