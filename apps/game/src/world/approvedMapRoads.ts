@@ -174,6 +174,22 @@ export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
   defineRoad("approved-local-nungua-collector", "Nungua neighbourhood collector", "local", 8.5, [
     { x: 390, y: 456 }, { x: 392, y: 471 }, { x: 405, y: 478 }, { x: 430, y: 480 }
   ])
+
+  // Approved local access to the East Legon Family Villa. The model's saved
+  // four-side preview confirms its frontage faces local +Z (north). The access
+  // road therefore bends onto the north side and approaches the gate southbound.
+  defineRoad("east-legon-villa-access-road", "East Legon villa access road", "local", 8.5, [
+    { x: 480, y: 307 },
+    { x: 486, y: 310 },
+    { x: 491, y: 314 },
+    { x: 496.6666667, y: 318 },
+    { x: 496.6666667, y: 318.8888889 }
+  ]),
+  defineRoad("east-legon-villa-driveway", "East Legon villa private driveway", "local", 5.5, [
+    { x: 496.6666667, y: 318.8888889 },
+    { x: 496.6666667, y: 319.4444444 }
+  ])
+
 ];
 
 /** Bridge locations and crossing orientations match the three approved SVG overpass symbols. */
