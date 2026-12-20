@@ -594,7 +594,7 @@ async function boot() {
     getPlayerPosition: () => inVehicle ? vehicle.getPosition() : player.getPosition(),
     getPlayerHeading: () => inVehicle ? vehicleYaw : player.getEulerAngles().y * Math.PI / 180
   });
-  let nearbyInteraction: { id: string; label: string; x: number; z: number; radius: number } | null = null;
+  let nearbyInteraction: (typeof world.interactables)[number] | null = null;
   const overlaps = (x: number, z: number) => {
     // Test each rotated building in its own local footprint. Treating every
     // building as north-facing AABB can create invisible barriers across roads.
