@@ -19,6 +19,7 @@ import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { findLastSafePathPosition, findSafeVehicleExitPosition } from "../vehicles/vehicleCollision";
 import { getMobilePerformanceProfile } from "./mobilePerformance";
+import { shouldLoadUniversityCampus, UNIVERSITY_OF_GHANA_CAMPUS } from "./universityCampus";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -197,7 +198,9 @@ async function boot() {
   // collision remains consistent with the imported building footprints.
   blockers.push(
     { x: 4600, z: 2300, hx: 13, hz: 13, yaw: 0 }, // East Legon detached villa
-    { x: 1150, z: 1100, hx: 10, hz: 13, yaw: 0 }  // Airport City mixed-use block
+    { x: 1150, z: 1100, hx: 10, hz: 13, yaw: 0 }, // Airport City mixed-use block
+    { x: UNIVERSITY_OF_GHANA_CAMPUS.x, z: UNIVERSITY_OF_GHANA_CAMPUS.z,
+      hx: UNIVERSITY_OF_GHANA_CAMPUS.blockerHalfWidth, hz: UNIVERSITY_OF_GHANA_CAMPUS.blockerHalfDepth, yaw: 0 }
   );
   const blockerIndex = createWorldBlockerIndex(blockers);
 
@@ -899,6 +902,8 @@ async function boot() {
   let roadWetness = 0;
   roadStreaming.setRoadWetness(roadWetness);
   let diagnosticElapsed = 0;
+  let universityCampusLoadRequested = false;
+  document.documentElement.dataset.akwantuoUniversityCampus = "dormant";
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     diagnosticElapsed += step;
@@ -911,6 +916,23 @@ async function boot() {
     }
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    if (!universityCampusLoadRequested) {
+      const campusDistance = Math.hypot(
+        streamFocus.x - UNIVERSITY_OF_GHANA_CAMPUS.x,
+        streamFocus.z - UNIVERSITY_OF_GHANA_CAMPUS.z
+      );
+      if (shouldLoadUniversityCampus(campusDistance)) {
+        universityCampusLoadRequested = true;
+        loadDistrictBuilding(
+          "University of Ghana — Legon Campus",
+          UNIVERSITY_OF_GHANA_CAMPUS.assetUrl,
+          UNIVERSITY_OF_GHANA_CAMPUS.x,
+          UNIVERSITY_OF_GHANA_CAMPUS.z,
+          UNIVERSITY_OF_GHANA_CAMPUS.targetHeight,
+          "akwantuoUniversityCampus"
+        );
+      }
+    }
     if (roadAuditName && roadStreaming.isChunkLoadedAt(streamFocus.x, streamFocus.z)) {
       document.documentElement.dataset.akwantuoRoadAuditChunkReady = roadAuditName;
     }
