@@ -27,7 +27,7 @@ export function createPropertyInteriorTransition() {
       if (!id || !entrance || !player || typeof player.getPosition !== "function" ||
           typeof player.setPosition !== "function" || !interiorRoot ||
           typeof interiorRoot.enabled !== "boolean" ||
-          typeof interiorRoot.setEnabled !== "function" ||
+          
           !finitePosition(interiorSpawn) || !finitePosition(exteriorReturnPosition)) {
         return { status: "invalid_transition_data" };
       }
@@ -39,7 +39,7 @@ export function createPropertyInteriorTransition() {
       const spawn = copyPosition(interiorSpawn);
 
       try {
-        interiorRoot.setEnabled(true);
+        interiorRoot.enabled = true;
         player.setPosition(spawn.x, spawn.y, spawn.z);
         active = {
           propertyId: id,
@@ -52,7 +52,7 @@ export function createPropertyInteriorTransition() {
         return { status: "entered", propertyId: id, entranceId: entrance };
       } catch (error) {
         try { player.setPosition(previousPosition.x, previousPosition.y, previousPosition.z); } catch {}
-        try { interiorRoot.setEnabled(previousRootEnabled); } catch {}
+        try { interiorRoot.enabled = previousRootEnabled; } catch {}
         return { status: "transition_error", error };
       }
     },
@@ -61,7 +61,7 @@ export function createPropertyInteriorTransition() {
       if (!active) return { status: "not_inside" };
       const current = active;
       try {
-        current.interiorRoot.setEnabled(current.previousRootEnabled);
+        current.interiorRoot.enabled = current.previousRootEnabled;
         current.player.setPosition(
           current.returnPosition.x,
           current.returnPosition.y,
@@ -72,7 +72,7 @@ export function createPropertyInteriorTransition() {
       } catch (error) {
         // Keep the session active so the player is not left without a valid
         // retry path if the exterior restore operation fails.
-        try { current.interiorRoot.setEnabled(true); } catch {}
+        try { current.interiorRoot.enabled = true; } catch {}
         return { status: "transition_error", error };
       }
     }
