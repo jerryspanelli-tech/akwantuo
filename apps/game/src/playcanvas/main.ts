@@ -19,7 +19,7 @@ import { getLightingState } from "./lighting";
 import { formatSpeedometerKmh, isVehicleGlassMaterialName } from "./vehicleFeedback";
 import { findLastSafePathPosition, findSafeVehicleExitPosition } from "../vehicles/vehicleCollision";
 import { getMobilePerformanceProfile } from "./mobilePerformance";
-import { shouldLoadUniversityCampus, UNIVERSITY_OF_GHANA_CAMPUS } from "./universityCampus";
+import { canRetryUniversityCampus, UNIVERSITY_OF_GHANA_CAMPUS } from "./universityCampus";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
@@ -213,13 +213,15 @@ async function boot() {
     x: number,
     z: number,
     targetHeight: number,
-    datasetKey: string
+    datasetKey: string,
+    onFailure?: () => void
   ) => {
     document.documentElement.dataset[datasetKey] = "loading";
     app.assets.loadFromUrl(url, "container", (error, asset) => {
       if (error || !asset?.resource) {
         document.documentElement.dataset[datasetKey] = "failed";
         console.error(`[AKWANTUO] ${name} GLB failed to load`, error ?? "No container resource");
+        onFailure?.();
         return;
       }
       let model: Entity | null = null;
@@ -277,6 +279,7 @@ async function boot() {
         model?.destroy();
         document.documentElement.dataset[datasetKey] = "failed";
         console.error(`[AKWANTUO] ${name} could not be placed`, modelError);
+        onFailure?.();
       }
     });
   };
@@ -903,6 +906,7 @@ async function boot() {
   roadStreaming.setRoadWetness(roadWetness);
   let diagnosticElapsed = 0;
   let universityCampusLoadRequested = false;
+  let universityCampusRetryAfter = 0;
   document.documentElement.dataset.akwantuoUniversityCampus = "dormant";
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
@@ -921,7 +925,7 @@ async function boot() {
         streamFocus.x - UNIVERSITY_OF_GHANA_CAMPUS.x,
         streamFocus.z - UNIVERSITY_OF_GHANA_CAMPUS.z
       );
-      if (shouldLoadUniversityCampus(campusDistance)) {
+      if (canRetryUniversityCampus(campusDistance, performance.now(), universityCampusRetryAfter)) {
         universityCampusLoadRequested = true;
         loadDistrictBuilding(
           "University of Ghana — Legon Campus",
@@ -929,7 +933,11 @@ async function boot() {
           UNIVERSITY_OF_GHANA_CAMPUS.x,
           UNIVERSITY_OF_GHANA_CAMPUS.z,
           UNIVERSITY_OF_GHANA_CAMPUS.targetHeight,
-          "akwantuoUniversityCampus"
+          "akwantuoUniversityCampus",
+          () => {
+            universityCampusLoadRequested = false;
+            universityCampusRetryAfter = performance.now() + 15000;
+          }
         );
       }
     }
