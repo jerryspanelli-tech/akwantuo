@@ -212,6 +212,48 @@ export async function purchaseGameAsset(
   }, session.access_token);
 }
 
+export interface ResidentialPropertyListing {
+  property_id: string;
+  property_name: string;
+  property_type: "house" | "apartment" | "villa" | "estate";
+  world_asset_key: string;
+  price_pesewas: number;
+  active: boolean;
+}
+
+export interface PropertyPurchaseReceipt {
+  property_id: string;
+  property_name: string;
+  property_type: ResidentialPropertyListing["property_type"];
+  world_asset_key: string;
+  transaction_id: number;
+  price_pesewas: number;
+  balance_pesewas: number;
+  is_locked: true;
+}
+
+/** Load only live residential listings; unpublished catalogue entries remain hidden by RLS. */
+export async function loadResidentialPropertyCatalog(
+  session: AkwantuoSession
+): Promise<ResidentialPropertyListing[]> {
+  return request<ResidentialPropertyListing[]>(
+    "/rest/v1/residential_property_catalog?active=eq.true&select=property_id,property_name,property_type,world_asset_key,price_pesewas,active&order=property_name",
+    { method: "GET" },
+    session.access_token
+  );
+}
+
+/** Purchase by catalogue ID only; price, owner and property metadata are server-authoritative. */
+export async function purchaseResidentialProperty(
+  session: AkwantuoSession,
+  propertyId: string
+): Promise<PropertyPurchaseReceipt> {
+  return request<PropertyPurchaseReceipt>("/rest/v1/rpc/akwantuo_purchase_property", {
+    method: "POST",
+    body: JSON.stringify({ p_property_id: propertyId })
+  }, session.access_token);
+}
+
 
 export interface PropertySecurityRecord {
   property_id: string;
