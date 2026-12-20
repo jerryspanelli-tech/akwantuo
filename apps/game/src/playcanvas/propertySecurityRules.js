@@ -1,8 +1,9 @@
 /** Fail-closed helpers for property entrance authorization. The server RPC remains authoritative. */
 export function isPropertyEntryAllowed(decision) {
-  if (!decision || typeof decision !== "object") return false;
-  if (decision.allowed !== true) return false;
-  return decision.is_owner === true || decision.reason === "owner" || decision.reason === "trusted_guest";
+  if (!decision || typeof decision !== "object" || decision.allowed !== true) return false;
+  if (decision.is_owner === true) return decision.reason === "owner";
+  if (decision.is_owner === false) return decision.reason === "trusted_guest";
+  return false;
 }
 export function propertyAccessNotice(decision) {
   switch (decision?.reason) {
