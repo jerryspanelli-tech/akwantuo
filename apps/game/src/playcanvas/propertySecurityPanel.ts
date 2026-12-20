@@ -23,6 +23,7 @@ export function attachPropertySecurityPanel(): void {
   const close = document.querySelector<HTMLButtonElement>("#property-security-close");
   const content = document.querySelector<HTMLElement>("#property-security-content");
   if (!trigger || !panel || !close || !content) return;
+  const panelContent: HTMLElement = content;
 
   let session: AkwantuoSession | null = null;
   let properties: PropertySecurityRecord[] = [];
@@ -38,19 +39,19 @@ export function attachPropertySecurityPanel(): void {
   };
   const render = (message = "") => {
     const property = properties.find((p) => p.property_id === selectedId);
-    if (message) content.innerHTML = `<p class="security-message" role="status">${escapeHtml(message)}</p>`;
+    if (message) panelContent.innerHTML = `<p class="security-message" role="status">${escapeHtml(message)}</p>`;
     if (!session) {
-      content.innerHTML = '<p class="security-empty">Sign in to manage your properties and trusted visitors.</p>';
+      panelContent.innerHTML = '<p class="security-empty">Sign in to manage your properties and trusted visitors.</p>';
       return;
     }
     if (!properties.length) {
-      content.innerHTML = '<div class="security-empty"><strong>No registered properties yet</strong><p>Your player-owned homes will appear here once they are registered in the world. Security settings will be saved to your account.</p></div>';
+      panelContent.innerHTML = '<div class="security-empty"><strong>No registered properties yet</strong><p>Your player-owned homes will appear here once they are registered in the world. Security settings will be saved to your account.</p></div>';
       return;
     }
     const options = properties.map((p) => `<option value="${escapeHtml(p.property_id)}" ${p.property_id === selectedId ? "selected" : ""}>${escapeHtml(p.property_name)} · ${escapeHtml(p.property_type)}</option>`).join("");
     const entranceRows = entrances.length ? entrances.map((e) => `<div class="security-row"><div><strong>${escapeHtml(e.entrance_name)}</strong><small>${escapeHtml(e.entrance_id)}</small></div><button type="button" data-action="entrance-lock" data-id="${escapeHtml(e.entrance_id)}" aria-pressed="${e.is_locked}">${e.is_locked ? "UNLOCK" : "LOCK"}</button></div>`).join("") : '<p class="security-muted">No entrances registered for this property yet.</p>';
     const grantRows = grants.length ? grants.map((g) => `<div class="security-row"><div><strong>${escapeHtml(g.guest_id)}</strong><small>${g.can_enter_when_locked ? "May enter while property is locked" : "Access only while unlocked"}</small></div><button type="button" class="security-danger" data-action="revoke" data-id="${escapeHtml(g.guest_id)}">REVOKE</button></div>`).join("") : '<p class="security-muted">No trusted visitors added.</p>';
-    content.innerHTML = `
+    panelContent.innerHTML = `
       <label class="security-field">YOUR PROPERTY<select id="security-property-select">${options}</select></label>
       <div class="security-card"><div class="security-card-head"><div><small>WHOLE PROPERTY</small><strong>${property!.is_locked ? "LOCKED" : "UNLOCKED"}</strong></div><button type="button" data-action="property-lock" aria-pressed="${property!.is_locked}">${property!.is_locked ? "UNLOCK HOUSE" : "LOCK HOUSE"}</button></div><p>Controls the main property lock. Individual entrances can also be secured below.</p></div>
       <section class="security-section"><h3>ENTRANCES</h3>${entranceRows}</section>
@@ -64,7 +65,7 @@ export function attachPropertySecurityPanel(): void {
   async function refresh(message = "") {
     if (busy) return;
     busy = true;
-    content.innerHTML = '<p class="security-muted">Loading saved property settings…</p>';
+    panelContent.innerHTML = '<p class="security-muted">Loading saved property settings…</p>';
     try {
       session = await getAkwantuoSession();
       if (!session) { properties = []; render(); return; }
@@ -81,18 +82,18 @@ export function attachPropertySecurityPanel(): void {
       render(message);
     } catch (error) {
       console.error("[AKWANTUO] Could not load property security settings.", error);
-      content.innerHTML = '<p class="security-message" role="alert">Could not load your property settings. Check your connection and try again.</p><button type="button" data-action="refresh">RETRY</button>';
+      panelContent.innerHTML = '<p class="security-message" role="alert">Could not load your property settings. Check your connection and try again.</p><button type="button" data-action="refresh">RETRY</button>';
     } finally { busy = false; }
   }
 
-  content.addEventListener("change", (event) => {
+  panelContent.addEventListener("change", (event) => {
     const target = event.target as HTMLSelectElement;
     if (target.id === "security-property-select") {
       selectedId = target.value;
       void refresh();
     }
   });
-  content.addEventListener("click", async (event) => {
+  panelContent.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
     if (!button || busy || !session || !selectedId) return;
     const action = button.dataset.action;
@@ -115,16 +116,16 @@ export function attachPropertySecurityPanel(): void {
       await refresh("The change could not be saved. Please try again.");
     }
   });
-  content.addEventListener("submit", async (event) => {
+  panelContent.addEventListener("submit", async (event) => {
     const form = event.target as HTMLFormElement;
     if (form.id !== "security-grant-form" || busy || !session || !selectedId) return;
     event.preventDefault();
-    const guestId = (content.querySelector<HTMLInputElement>("#security-guest-id")?.value ?? "").trim();
-    const override = content.querySelector<HTMLInputElement>("#security-guest-override")?.checked ?? false;
+    const guestId = (panelContent.querySelector<HTMLInputElement>("#security-guest-id")?.value ?? "").trim();
+    const allowLockedEntry: boolean = Boolean(panelContent.querySelector<HTMLInputElement>("#security-guest-override")?.checked);
     if (!guestId) return;
     busy = true;
     try {
-      await grantPropertyAccess(session, selectedId, guestId, override);
+      await grantPropertyAccess(session, selectedId, guestId, allowLockedEntry);
       busy = false;
       await refresh("Trusted player added.");
     } catch (error) {
