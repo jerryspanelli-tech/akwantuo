@@ -107,6 +107,7 @@ export function attachPropertySecurityPanel(): void {
         if (entrance) await setPropertyEntranceLocked(session, selectedId, id, !entrance.is_locked);
       } else if (action === "revoke") await revokePropertyAccess(session, selectedId, id);
       else if (action === "refresh") { busy = false; await refresh(); return; }
+      busy = false;
       await refresh("Security settings saved.");
     } catch (error) {
       console.error("[AKWANTUO] Property security update failed.", error);
@@ -124,6 +125,7 @@ export function attachPropertySecurityPanel(): void {
     busy = true;
     try {
       await grantPropertyAccess(session, selectedId, guestId, override);
+      busy = false;
       await refresh("Trusted player added.");
     } catch (error) {
       console.error("[AKWANTUO] Could not grant property access.", error);
