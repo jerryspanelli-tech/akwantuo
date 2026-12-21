@@ -4,46 +4,39 @@ export type MapViewportTransform = Readonly<{
   height: number;
   centerX: number;
   centerZ: number;
-  headingRadians: number;
+  /** Retained for source compatibility; the map projection is always north-up. */
+  headingRadians?: number;
   scale: number;
 }>;
 export type MapScreenPoint = Readonly<{ x: number; y: number }>;
 
-/** Projects world coordinates into a player-up, rotating GTA-style map viewport. */
+/** Projects world coordinates into a fixed north-up map viewport. */
 export function worldToMapScreen(point: MapWorldPoint, viewport: MapViewportTransform): MapScreenPoint {
-  const dx = point.x - viewport.centerX;
-  const dz = point.z - viewport.centerZ;
-  const cosine = Math.cos(viewport.headingRadians);
-  const sine = Math.sin(viewport.headingRadians);
   return {
-    x: viewport.width / 2 + (dx * cosine - dz * sine) * viewport.scale,
-    y: viewport.height / 2 - (dx * sine + dz * cosine) * viewport.scale
+    x: viewport.width / 2 + (point.x - viewport.centerX) * viewport.scale,
+    y: viewport.height / 2 - (point.z - viewport.centerZ) * viewport.scale
   };
 }
 
 /** Resolves a screen-space cursor position to the exact world coordinate beneath it. */
 export function mapScreenToWorld(point: MapScreenPoint, viewport: MapViewportTransform): MapWorldPoint {
-  const screenX = (point.x - viewport.width / 2) / viewport.scale;
-  const screenY = (point.y - viewport.height / 2) / viewport.scale;
-  const cosine = Math.cos(viewport.headingRadians);
-  const sine = Math.sin(viewport.headingRadians);
   return {
-    x: viewport.centerX + screenX * cosine - screenY * sine,
-    z: viewport.centerZ - screenX * sine - screenY * cosine
+    x: viewport.centerX + (point.x - viewport.width / 2) / viewport.scale,
+    z: viewport.centerZ - (point.y - viewport.height / 2) / viewport.scale
   };
 }
 
-/** Pans the map beneath the finger while keeping the geographic cursor exact. */
+/** Pans a north-up map beneath the finger while keeping the geographic cursor exact. */
 export function panMapCenter(
   center: MapWorldPoint,
   screenDeltaX: number,
   screenDeltaY: number,
-  headingRadians: number,
-  scale: number
+  scaleOrLegacyHeading: number,
+  legacyScale?: number
 ): MapWorldPoint {
-  const cosine = Math.cos(headingRadians);
-  const sine = Math.sin(headingRadians);
-  const worldDeltaX = (screenDeltaX * cosine - screenDeltaY * sine) / scale;
-  const worldDeltaZ = (-screenDeltaX * sine - screenDeltaY * cosine) / scale;
-  return { x: center.x - worldDeltaX, z: center.z - worldDeltaZ };
+  const scale = legacyScale ?? scaleOrLegacyHeading;
+  return {
+    x: center.x - screenDeltaX / scale,
+    z: center.z + screenDeltaY / scale
+  };
 }
