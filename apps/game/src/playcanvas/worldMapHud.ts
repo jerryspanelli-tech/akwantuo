@@ -278,12 +278,15 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     });
   };
 
-  for (const place of places) {
+  // Districts remain visible and labelled on the full map, but are not
+  // selectable from the destination list. Keep landmark destinations selectable.
+  for (const place of places.filter((entry) => entry.kind === "landmark")) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "map-place-button";
     button.textContent = place.label;
     button.dataset.placeId = place.id;
+    button.dataset.placeKind = place.kind;
     button.addEventListener("click", () => choosePlace(place));
     list.appendChild(button);
   }
