@@ -3,6 +3,9 @@
 **A World of Your Own.**  
 A Ghana-inspired open-world life simulation, built around the places, streets, transport and everyday atmosphere of Greater Accra.
 
+**Play the game:** https://akwantuo-jerry-03e4.vercel.app/playcanvas.html  
+**Main branch:** https://github.com/jerryspanelli-tech/akwantuo/tree/main
+
 AKWANTUO is a browser-first 3D game for phones and computers. The current focus is a coherent, explorable Accra region and a reliable single-player foundation before online multiplayer expansion.
 
 ## Project principles
@@ -25,7 +28,7 @@ The default `apps/game/index.html` route redirects to `/playcanvas.html`, which 
 
 ## Current PlayCanvas work
 
-The active route includes a Greater Accra world scene, a generated player GLB, third-person movement and camera controls, touch controls, vehicle controls, a local minimap, a selectable world map and an initial exploration objective.
+The active route includes a Greater Accra world scene, a generated player GLB, third-person movement and camera controls, touch controls, vehicle controls, the full-screen world map and an initial exploration objective. The obsolete minimap has been removed.
 
 The current environment-streaming work moves authored arterial roads, neighbourhood streets, selected district visuals, schematic rail sections and coastline berms into nearby 600m chunks. A shared queue prioritises nearby chunks and unloads distant visuals. This is a first streaming slice, not complete city streaming: some world foundations, landmarks and other props still load outside that chunk lifecycle.
 
@@ -52,7 +55,7 @@ Vite opens the default route, which redirects to the PlayCanvas game. Additional
 
 ## Verification and release status
 
-GitHub Actions typecheck and production-build checks passed for the latest environment-streaming branch commit `6516206de4a96aaf8c24794d89f3c221e0dede11`. This confirms those automated build checks only. It does not establish physical-device performance, browser visual correctness, full-city streaming, multiplayer readiness or official release readiness.
+The latest PlayCanvas main-branch changes include removal of the obsolete minimap, corrected mobile movement and steering directions, and safer taxi exit placement. Automated build/deployment verification for the latest main commit is still being completed. This does not establish physical-device performance, browser visual correctness, full-city streaming, multiplayer readiness or official release readiness.
 
 Browser/mobile smoke testing, memory and frame-time profiling, save integration in the active PlayCanvas runtime, and remaining engine-migration decisions still need to be completed. Do not describe AKWANTUO as production-ready until its release acceptance checks have evidence.
 
