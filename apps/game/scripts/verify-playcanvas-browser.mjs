@@ -116,6 +116,8 @@ try {
       return {
         open: document.querySelector("#world-map-panel")?.hasAttribute("hidden") === false,
         destinations: document.querySelectorAll("#map-destinations button").length,
+        districtDestinations: document.querySelectorAll('#map-destinations button[data-place-kind="district"]').length,
+        landmarkDestinations: document.querySelectorAll('#map-destinations button[data-place-kind="landmark"]').length,
         canvasWidth: mapCanvas instanceof HTMLCanvasElement ? mapCanvas.width : 0,
         canvasHeight: mapCanvas instanceof HTMLCanvasElement ? mapCanvas.height : 0,
         expanded: document.querySelector("#map-toggle")?.getAttribute("aria-expanded") ?? "",
@@ -124,7 +126,8 @@ try {
         labelFontPx: Number(document.documentElement.dataset.akwantuoMapLabelFontPx ?? 0)
       };
     });
-    if (!mapState.open || mapState.destinations < 1 || mapState.canvasWidth < 500 ||
+    if (!mapState.open || mapState.destinations < 1 || mapState.districtDestinations !== 0 ||
+        mapState.landmarkDestinations !== mapState.destinations || mapState.canvasWidth < 500 ||
         mapState.canvasHeight < 300 || mapState.expanded !== "true" ||
         mapState.labelCount < 12 || mapState.labelCollisions !== 0 ||
         (target.isMobile && mapState.labelFontPx < 20)) {
