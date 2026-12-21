@@ -644,7 +644,31 @@ async function boot() {
     if (stick) stick.classList.toggle("sprinting", !inVehicle && Math.hypot(stickX, stickY) >= 0.84);
   };
   const enter = async () => {
-    if (inVehicle) { inVehicle = false; const p = vehicle.getPosition(); player.setPosition(p.x - 2.4, 0, p.z); player.enabled = true; vehicleSpeed = 0; grounded = true; if (playerCharacter) playerCharacter.enabled = true; showNotice("You exited the taxi"); }
+    if (inVehicle) {
+      const p = vehicle.getPosition();
+      const yaw = vehicleYaw;
+      const sideX = Math.cos(yaw), sideZ = -Math.sin(yaw);
+      const candidates = [
+        { x: p.x - sideX * 2.25, z: p.z - sideZ * 2.25 },
+        { x: p.x + sideX * 2.25, z: p.z + sideZ * 2.25 }
+      ];
+      const exitPosition = candidates.find((candidate) =>
+        candidate.x > -8000 && candidate.x < 13000 &&
+        candidate.z > -4050 && candidate.z < 8500 &&
+        !overlaps(candidate.x, candidate.z)
+      );
+      if (!exitPosition) {
+        showNotice("No safe space to exit here. Move the taxi slightly.");
+        return;
+      }
+      inVehicle = false;
+      player.setPosition(exitPosition.x, 0, exitPosition.z);
+      player.enabled = true;
+      vehicleSpeed = 0;
+      grounded = true;
+      if (playerCharacter) playerCharacter.enabled = true;
+      showNotice("You exited the taxi");
+    }
     else if (canEnter()) { inVehicle = true; const p = vehicle.getPosition(); player.setPosition(p.x, 0, p.z); player.enabled = false; vehicleSpeed = 0; if (playerCharacter) playerCharacter.enabled = false; showNotice("Taxi entered · use accelerator, reverse and steering controls"); }
     else if (nearbyInteraction?.property) {
       const propertyTarget = nearbyInteraction;
