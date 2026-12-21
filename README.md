@@ -3,7 +3,7 @@
 **A World of Your Own.**  
 A Ghana-inspired open-world life simulation, built around the places, streets, transport and everyday atmosphere of Greater Accra.
 
-**Play the game:** https://akwantuo-jerry-03e4.vercel.app/playcanvas.html  
+**Play the game:** https://akwantuo-zeta.vercel.app/playcanvas.html  
 **Main branch:** https://github.com/jerryspanelli-tech/akwantuo/tree/main
 
 AKWANTUO is a browser-first 3D game for phones and computers. The current focus is a coherent, explorable Accra region and a reliable single-player foundation before online multiplayer expansion.

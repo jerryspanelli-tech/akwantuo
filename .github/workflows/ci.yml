@@ -26,6 +26,8 @@ jobs:
         run: npm run typecheck
       - name: Property security tests
         run: npm run test:property-security --workspace @akwantuo/game
+      - name: Approved map road geometry tests
+        run: npm run test:approved-map-roads --workspace @akwantuo/game
       - name: Build
         run: npm run build
 

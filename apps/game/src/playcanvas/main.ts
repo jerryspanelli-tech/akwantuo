@@ -8,7 +8,8 @@ import {
 import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
-import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
@@ -589,7 +590,12 @@ async function boot() {
   const firstJourneyDestination = { x: 2260, z: -2380, radius: 65 };
   let firstJourneyComplete = false;
   const worldMapHud = attachGreaterAccraWorldMap({
-    roads: GREATER_ACCRA_ROAD_PATHS,
+    roads: APPROVED_MAP_ROAD_PATHS.map((road) => ({
+      roadSegmentId: road.id,
+      points: road.points,
+      playableInFirstRelease: true,
+      designNote: "Geometry transcribed from the approved Accra map."
+    })),
     coastline: GREATER_ACCRA_COASTLINE,
     regions: GREATER_ACCRA_REGION_ANCHORS,
     landmarks: GREATER_ACCRA_LANDMARK_FOOTPRINTS,

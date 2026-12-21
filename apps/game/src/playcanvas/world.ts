@@ -1,5 +1,6 @@
 import { AppBase, Color, Entity, StandardMaterial, Texture, PIXELFORMAT_RGBA8 } from "playcanvas";
-import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS, GREATER_ACCRA_ROAD_PATHS } from "../world/greaterAccraLayout";
+import { GREATER_ACCRA_MAP_EXTENT, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
+import { APPROVED_MAP_ROAD_PATHS, OSU_PLAYER_SPAWN, OSU_TAXI_SPAWN } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { buildAccraCoastalShowcase } from "./coastalShowcase";
 import { addGhanaLandmarkDetails } from "./landmarkDetails";
@@ -222,22 +223,12 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   // Precompute the same smoothed road segments used by the renderer. This
   // keeps building clearance aligned with the visible carriageways and avoids
   // repeatedly resampling every road while searching for safe building sites.
-  const roadCorridors = GREATER_ACCRA_ROAD_PATHS
-    .filter((path) => path.playableInFirstRelease)
-    .flatMap((path) => {
-      const isMotorway = /^(n1|n4|n6)-/.test(path.roadSegmentId);
-      const width = path.roadSegmentId.startsWith("n1-tema") ? 23 :
-        path.roadSegmentId.startsWith("n1") ? 19 :
-        path.roadSegmentId.startsWith("n6") ? 19 :
-        path.roadSegmentId.startsWith("n4") ? 17 :
-        path.roadSegmentId.includes("spintex") ? 14 :
-        path.roadSegmentId.includes("ring-road") ? 13 :
-        path.roadSegmentId === "la-beach-road" ? 10 : 12;
-      const points = smoothRoadCentreline(path.points);
-      return points.slice(0, -1).map((a, index) => ({
-        a, b: points[index + 1], halfRoad: width / 2 + (isMotorway ? 2 : 0)
-      }));
-    });
+  const roadCorridors = APPROVED_MAP_ROAD_PATHS.flatMap((path) => {
+    const points = path.points;
+    return points.slice(0, -1).map((a, index) => ({
+      a, b: points[index + 1], halfRoad: path.widthM / 2
+    }));
+  });
   // Road-clearance queries run repeatedly while placing procedural district
   // buildings. Index the corridor segments spatially so each candidate only
   // tests nearby roads instead of rescanning the complete Greater Accra network.
@@ -668,9 +659,9 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
     { name: "Spintex", x: 5600, z: -1150 }
   ]) {
     for (let stripe = 0; stripe < 7; stripe++) {
-      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z - 18, 1.05, 0.035, 6.5, mats.white);
+      box(crossing.name + " zebra crossing stripe", crossing.x - 6 + stripe * 2, 0.155, crossing.z, 1.05, 0.035, 6.5, mats.white);
     }
-    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 23, 18, 0.32, 0.8, mats.kerb);
+    box(crossing.name + " crossing approach kerb", crossing.x, 0.18, crossing.z - 9, 18, 0.32, 0.8, mats.kerb);
   }
 
   // A small number of roadside shade trees, with shared materials and simple crowns.
@@ -696,8 +687,8 @@ export function createGreaterAccraWorld(app: AppBase): GreaterAccraWorld {
   return {
     blockers,
     districtVisuals,
-    spawn: { x: 1180, z: -1500 },
-    taxiSpawn: { x: 1185, z: -1504 },
+    spawn: { x: OSU_PLAYER_SPAWN.x, z: OSU_PLAYER_SPAWN.z },
+    taxiSpawn: { x: OSU_TAXI_SPAWN.x, z: OSU_TAXI_SPAWN.z },
     interactables: [
       { id: "osu-bus-stop-bench", label: "USE BENCH", x: 1110, z: -1328.8, radius: 2.8 },
       { id: "circle-bus-stop-bench", label: "USE BENCH", x: -520, z: 521.2, radius: 2.8 },

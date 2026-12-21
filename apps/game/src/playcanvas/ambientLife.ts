@@ -1,4 +1,5 @@
 import { AppBase, Color, Entity, StandardMaterial } from "playcanvas";
+import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 
 type Point = { x: number; z: number };
 type Walker = {
@@ -83,20 +84,13 @@ export function createAmbientLife(app: AppBase): (container: any) => void {
     return root;
   }
 
-  const coastRoad: Point[] = [
-    { x: 1250, z: -350 }, { x: 1450, z: -700 }, { x: 1450, z: -1050 }, { x: 1450, z: -1350 },
-    { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }, { x: 1450, z: -1350 },
-    { x: 1450, z: -1050 }, { x: 1450, z: -700 }
-  ];
-  const beachRoad: Point[] = [
-    { x: 1450, z: -1350 }, { x: 1850, z: -1650 }, { x: 2300, z: -1900 }, { x: 2750, z: -2100 },
-    { x: 2300, z: -1900 }, { x: 1850, z: -1650 }
-  ];
-  const spawnRoad: Point[] = [
-    { x: 900, z: -1450 }, { x: 1180, z: -1450 }, { x: 1450, z: -1450 },
-    { x: 1450, z: -1350 }, { x: 1450, z: -1450 }, { x: 1180, z: -1450 }
-  ];
+  // Ambient traffic follows the same approved centrelines as the streamed roads.
+  const centralConnector = APPROVED_MAP_ROAD_PATHS[3].points.map((point) => ({ x: point.x, z: point.z }));
+  const coastalArterial = APPROVED_MAP_ROAD_PATHS[2].points.map((point) => ({ x: point.x, z: point.z }));
+  const spawnLeg = centralConnector.slice(-3);
+  const beachLeg = coastalArterial.slice(2, 6);
+  const spawnRoad: Point[] = [...spawnLeg, ...spawnLeg.slice(1, -1).reverse()];
+  const beachRoad: Point[] = [...beachLeg, ...beachLeg.slice(1, -1).reverse()];
   const traffic: TrafficUnit[] = [
     { root: createVehicle("Osu yellow taxi traffic", materials.taxi, 1.9, 4.1, 1.45), route: spawnRoad, segment: 0, progress: 0.15, speed: 7.2, lane: -2.2 },
     { root: createVehicle("Accra trotro traffic", materials.trotro, 2.15, 5.2, 2.1, true), route: spawnRoad.slice().reverse(), segment: 0, progress: 0.38, speed: 5.6, lane: 2.3 },

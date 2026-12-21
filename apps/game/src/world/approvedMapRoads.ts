@@ -1,0 +1,179 @@
+export type ApprovedMapPoint = Readonly<{ x: number; y: number }>;
+export type WorldRoadPoint = Readonly<{ x: number; z: number }>;
+
+export const OSU_PLAYER_SPAWN: WorldRoadPoint = { x: 1180, z: -1500 };
+export const OSU_TAXI_SPAWN: WorldRoadPoint = { x: 1178, z: -1480 };
+
+export type ApprovedMapRoadPath = Readonly<{
+  id: string;
+  name: string;
+  class: "primary" | "collector" | "local";
+  rightOfWayM: number;
+  widthM: number;
+  mapPoints: readonly ApprovedMapPoint[];
+  points: readonly WorldRoadPoint[];
+}>;
+
+
+export function getRoadMarkingPlan(roadClass: "primary" | "collector" | "local") {
+  return roadClass === "local"
+    ? { centerLine: false, edgeLines: false }
+    : { centerLine: true, edgeLines: true };
+}
+
+export function getOverpassRampPlan(deckHeightM: number, groundY = -0.22, rampLengthM = 45) {
+  const riseM = Math.max(0, deckHeightM - groundY);
+  return {
+    lengthM: rampLengthM,
+    riseM,
+    centerY: (deckHeightM + groundY) / 2,
+    pitchDegrees: Math.atan2(riseM, rampLengthM) * 180 / Math.PI
+  };
+}
+
+export type ApprovedMapOverpass = Readonly<{
+  id: string;
+  name: string;
+  mapCenter: ApprovedMapPoint;
+  center: WorldRoadPoint;
+  headingDegrees: number;
+  deckLengthM: number;
+  deckWidthM: number;
+  deckHeightM: number;
+}>;
+
+/**
+ * The approved SVG's road geometry is inside:
+ * translate(-53.125 -37.5) scale(1.125)
+ * The map is illustrative, so a uniform 26 m/map-unit scale is used to
+ * preserve its drawn proportions in the existing playable world bounds.
+ */
+// Preserve the approved SVG proportions while anchoring its Osu connector
+// to the existing player start. The scale fits the map's northern and coastal
+// road extents inside the already-approved Greater Accra playable bounds.
+const SVG_MAP_SCALE = 1.125;
+const SVG_MAP_TRANSLATE_X = -53.125;
+const SVG_MAP_TRANSLATE_Y = -37.5;
+const MAP_ANCHOR_POINT: ApprovedMapPoint = { x: 260, y: 420 };
+const WORLD_ANCHOR: WorldRoadPoint = { x: 1180, z: -1500 };
+const MAP_NORTHERN_EDGE_Y = 115;
+const MAP_TO_WORLD_SCALE = (8500 - WORLD_ANCHOR.z) / ((MAP_ANCHOR_POINT.y - MAP_NORTHERN_EDGE_Y) * SVG_MAP_SCALE);
+
+export function approvedMapPointToWorld(point: ApprovedMapPoint): WorldRoadPoint {
+  const expandedX = point.x * SVG_MAP_SCALE + SVG_MAP_TRANSLATE_X;
+  const expandedY = point.y * SVG_MAP_SCALE + SVG_MAP_TRANSLATE_Y;
+  const anchorX = MAP_ANCHOR_POINT.x * SVG_MAP_SCALE + SVG_MAP_TRANSLATE_X;
+  const anchorY = MAP_ANCHOR_POINT.y * SVG_MAP_SCALE + SVG_MAP_TRANSLATE_Y;
+  return {
+    x: WORLD_ANCHOR.x + (expandedX - anchorX) * MAP_TO_WORLD_SCALE,
+    z: WORLD_ANCHOR.z - (expandedY - anchorY) * MAP_TO_WORLD_SCALE
+  };
+}
+
+const defineRoad = (
+  id: string,
+  name: string,
+  roadClass: "primary" | "collector" | "local",
+  widthM: number,
+  mapPoints: readonly ApprovedMapPoint[]
+): ApprovedMapRoadPath => ({
+  id, name, class: roadClass, widthM,
+  rightOfWayM: roadClass === "primary" ? 60 : roadClass === "collector" ? 45 : 30,
+  mapPoints,
+  points: mapPoints.map(approvedMapPointToWorld)
+});
+
+/** Road hierarchy follows Ghana Road Design Guide right-of-way classes:
+ * urban major arterial 60m, urban collector 45m, local/access 30m.
+ * widthM is the playable asphalt surface width, not the right-of-way width.
+ * Added neighbourhood streets are gameplay extensions, not surveyed alignments. */
+export const APPROVED_MAP_ROAD_PATHS: readonly ApprovedMapRoadPath[] = [
+  defineRoad("approved-primary-west-east", "Approved west–east arterial", "primary", 20, [
+    { x: 51, y: 252 }, { x: 138, y: 244 }, { x: 219, y: 253 },
+    { x: 300, y: 261 }, { x: 387, y: 263 }, { x: 478, y: 307 }, { x: 587, y: 377 }
+  ]),
+  defineRoad("approved-primary-north-south", "Approved north–south arterial", "primary", 20, [
+    { x: 119, y: 349 }, { x: 139, y: 244 }, { x: 176, y: 176 },
+    { x: 252, y: 120 }, { x: 348, y: 115 }, { x: 440, y: 149 }, { x: 535, y: 184 }
+  ]),
+  defineRoad("approved-primary-coastal", "Approved coastal arterial", "primary", 20, [
+    { x: 70, y: 405 }, { x: 145, y: 410 }, { x: 220, y: 420 },
+    { x: 300, y: 435 }, { x: 380, y: 455 }, { x: 470, y: 465 },
+    { x: 560, y: 445 }, { x: 600, y: 420 }
+  ]),
+  defineRoad("approved-primary-central-connector", "Approved central connector", "primary", 18, [
+    { x: 300, y: 261 }, { x: 275, y: 315 }, { x: 255, y: 370 }, { x: 260, y: 420 }
+  ]),
+  defineRoad("approved-local-west-connector", "Approved west local connector", "collector", 12, [
+    { x: 138, y: 244 }, { x: 111, y: 214 }
+  ]),
+  defineRoad("approved-local-kaneshie-central", "Approved Kaneshie–central connector", "collector", 12, [
+    { x: 219, y: 253 }, { x: 228, y: 308 }, { x: 273, y: 342 }
+  ]),
+  defineRoad("approved-local-east-legon-link", "Approved East Legon link", "collector", 12, [
+    { x: 387, y: 263 }, { x: 440, y: 223 }, { x: 480, y: 307 }
+  ]),
+  defineRoad("approved-local-north-east-link", "Approved north-east link", "collector", 12, [
+    { x: 387, y: 263 }, { x: 440, y: 149 }
+  ]),
+  defineRoad("approved-local-spintex-osu-link", "Approved Spintex–Osu link", "collector", 12, [
+    { x: 397, y: 235 }, { x: 480, y: 308 }, { x: 451, y: 398 }
+  ]),
+  defineRoad("approved-local-central-coast-link", "Approved central–coast link", "collector", 12, [
+    { x: 331, y: 298 }, { x: 350, y: 390 }, { x: 380, y: 455 }
+  ]),
+  defineRoad("approved-local-dansoman-link", "Approved Dansoman link", "collector", 12, [
+    { x: 255, y: 370 }, { x: 220, y: 420 }
+  ]),
+  defineRoad("approved-local-south-east-link", "Approved south-east local link", "collector", 12, [
+    { x: 470, y: 465 }, { x: 500, y: 445 }, { x: 560, y: 445 }
+  ]),
+  defineRoad("approved-local-tema-link", "Tema collector link", "collector", 12, [
+    { x: 587, y: 377 }, { x: 600, y: 420 }
+  ]),
+  defineRoad("approved-local-achimota-neighbourhood", "Achimota neighbourhood street", "local", 8.5, [
+    { x: 53, y: 145 }, { x: 85, y: 155 }, { x: 125, y: 160 }, { x: 160, y: 155 }, { x: 176, y: 176 }
+  ]),
+  defineRoad("approved-local-kaneshie-east-access", "Kaneshie east neighbourhood street", "local", 9, [
+    { x: 55, y: 190 }, { x: 80, y: 170 }, { x: 115, y: 175 }, { x: 150, y: 190 }, { x: 190, y: 235 }
+  ]),
+  defineRoad("approved-local-madina-neighbourhood", "Madina neighbourhood street", "local", 9, [
+    { x: 440, y: 149 }, { x: 470, y: 132 }, { x: 505, y: 145 }, { x: 535, y: 184 }
+  ]),
+  defineRoad("approved-local-nima-mamobi-grid", "Nima–Mamobi neighbourhood street", "local", 8.5, [
+    { x: 175, y: 275 }, { x: 205, y: 265 }, { x: 245, y: 275 }, { x: 275, y: 315 }
+  ]),
+  defineRoad("approved-local-kaneshie-grid", "Kaneshie neighbourhood street", "local", 8.5, [
+    { x: 55, y: 190 }, { x: 85, y: 205 }, { x: 111, y: 214 }
+  ]),
+  defineRoad("approved-local-dansoman-grid", "Dansoman neighbourhood street", "local", 8.5, [
+    { x: 70, y: 405 }, { x: 95, y: 380 }, { x: 135, y: 385 }, { x: 170, y: 405 }, { x: 220, y: 420 }
+  ]),
+  defineRoad("approved-local-spintex-grid", "Spintex neighbourhood street", "local", 9, [
+    { x: 520, y: 335 }, { x: 545, y: 355 }, { x: 560, y: 385 }, { x: 560, y: 420 }
+  ]),
+  defineRoad("approved-local-nungua-collector", "Nungua neighbourhood collector", "local", 8.5, [
+    { x: 380, y: 455 }, { x: 410, y: 470 }, { x: 430, y: 480 }
+  ])
+];
+
+/** Bridge locations and crossing orientations match the three approved SVG overpass symbols. */
+const defineOverpass = (
+  id: string, name: string, mapA: ApprovedMapPoint, mapB: ApprovedMapPoint,
+  deckLengthM: number, deckWidthM: number, deckHeightM: number
+): ApprovedMapOverpass => ({
+  id, name,
+  mapCenter: { x: (mapA.x + mapB.x) / 2, y: (mapA.y + mapB.y) / 2 },
+  center: approvedMapPointToWorld({ x: (mapA.x + mapB.x) / 2, y: (mapA.y + mapB.y) / 2 }),
+  headingDegrees: Math.atan2(mapB.x - mapA.x, -(mapB.y - mapA.y)) * 180 / Math.PI,
+  deckLengthM, deckWidthM, deckHeightM
+});
+
+export const APPROVED_MAP_OVERPASSES: readonly ApprovedMapOverpass[] = [
+  defineOverpass("approved-overpass-1", "Kotoka Airport central junction overpass",
+    { x: 276, y: 261 }, { x: 324, y: 261 }, 100, 16, 5.5),
+  defineOverpass("approved-overpass-2", "East Legon–Spintex junction overpass",
+    { x: 456, y: 294 }, { x: 503, y: 319 }, 110, 16, 5.5),
+  defineOverpass("approved-overpass-3", "Tema approach junction overpass",
+    { x: 545, y: 372 }, { x: 566, y: 340 }, 90, 16, 5.5)
+];
