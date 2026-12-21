@@ -534,7 +534,7 @@ async function boot() {
     const length = Math.hypot(dx, dy);
     const scale = length > radius ? radius / length : 1;
     const x = dx * scale, y = dy * scale;
-    vehicleStickX = Math.abs(x / radius) < 0.06 ? 0 : clamp(-x / radius, -1, 1);
+    vehicleStickX = Math.abs(x / radius) < 0.06 ? 0 : clamp(x / radius, -1, 1);
     if (vehicleStickKnob) vehicleStickKnob.style.transform = `translate(${x}px,${y}px)`;
   };
   vehicleStick?.addEventListener("pointerdown", (event) => {
@@ -569,11 +569,11 @@ async function boot() {
     const length = Math.hypot(dx, dy);
     const scale = length > radius ? radius / length : 1;
     const x = dx * scale, y = dy * scale;
-    stickX = Math.abs(x / radius) < 0.12 ? 0 : -x / radius;
+    stickX = Math.abs(x / radius) < 0.12 ? 0 : x / radius;
     stickY = Math.abs(y / radius) < 0.12 ? 0 : y / radius;
     stickKnob!.style.transform = `translate(${x}px,${y}px)`;
   };
-  stick?.addEventListener("pointerdown", (event) => { stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
+  stick?.addEventListener("pointerdown", (event) => { event.preventDefault(); stickPointer = event.pointerId; stick!.setPointerCapture(event.pointerId); updateStick(event); });
   stick?.addEventListener("pointermove", (event) => { if (event.pointerId === stickPointer) updateStick(event); });
   const resetStick = (event: PointerEvent) => { if (event.pointerId !== stickPointer) return; stickPointer = null; stickX = stickY = 0; stickKnob!.style.transform = ""; };
   stick?.addEventListener("pointerup", resetStick); stick?.addEventListener("pointercancel", resetStick); stick?.addEventListener("lostpointercapture", resetStick);
@@ -582,6 +582,7 @@ async function boot() {
   canvas.addEventListener("pointerdown", (event) => { dragPointer = event.pointerId; lastX = event.clientX; lastY = event.clientY; });
   window.addEventListener("pointermove", (event) => { if (dragPointer !== event.pointerId) return; cameraYaw -= (event.clientX - lastX) * 0.22; cameraPitch = clamp(cameraPitch + (event.clientY - lastY) * 0.12, -2, 30); lastX = event.clientX; lastY = event.clientY; });
   window.addEventListener("pointerup", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
+  window.addEventListener("pointercancel", (event) => { if (dragPointer === event.pointerId) dragPointer = null; });
 
   const walkSpeed = 4.6, sprintSpeed = 8.2;
   let inVehicle = false, vehicleSpeed = 0, vehicleYaw = 0;
@@ -830,7 +831,6 @@ async function boot() {
         if (!overlaps(nx, p.z)) player.setPosition(nx, p.y, p.z);
         if (!overlaps(player.getPosition().x, nz)) player.setPosition(player.getPosition().x, p.y, nz);
         player.setEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
-      } else {
       }
       const desiredAnimation = magnitude <= 0.04
         ? playerAnimationNames.idle
