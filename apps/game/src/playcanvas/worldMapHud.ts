@@ -293,9 +293,8 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     if (pointerId !== event.pointerId) return;
     if (!pointerDragged) {
       const point = canvasPoint(event);
-      // Capture the exact transform used for this pointer-up before choosePlace()
-      // redraws the live-follow map. The player may still be moving in a vehicle,
-      // so a transform sampled by an external test just before the tap can be stale.
+      // Capture the exact north-up transform used for this pointer-up before
+      // choosePlace() redraws the map, so the destination remains under the tapped point.
       const clickView = viewport();
       const world = mapScreenToWorld(point, clickView);
       document.documentElement.dataset.akwantuoMapClickScreenX = String(point.x);
