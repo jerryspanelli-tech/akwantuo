@@ -46,6 +46,7 @@ function subdividePolyline(points: readonly RoadPoint[], maxLength = 100): RoadP
 
 export type RoadStreaming = {
   update(position: { x: number; z: number }): void;
+  getLoadedChunkCount(): number;
   setRoadWetness(wetness: number): void;
   dispose(): void;
 };
@@ -334,6 +335,9 @@ export function createRoadStreaming(app: AppBase, districtVisuals: readonly Dist
   return {
     update(position) {
       if (!disposed) manager.update(position);
+    },
+    getLoadedChunkCount() {
+      return disposed ? 0 : manager.getLoadedChunkKeys().length;
     },
     setRoadWetness(wetness) {
       if (!disposed) setRoadWetness(wetness);

@@ -9,7 +9,7 @@ import "./style.css";
 import { createGreaterAccraWorld, createWorldBlockerIndex } from "./world";
 import { createAmbientLife } from "./ambientLife";
 import { GREATER_ACCRA_COASTLINE, GREATER_ACCRA_REGION_ANCHORS } from "../world/greaterAccraLayout";
-import { APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
+import { APPROVED_MAP_OVERPASSES, APPROVED_MAP_ROAD_PATHS } from "../world/approvedMapRoads";
 import { GREATER_ACCRA_LANDMARK_FOOTPRINTS } from "../world/greaterAccraLandmarkData";
 import { attachGreaterAccraWorldMap } from "./worldMapHud";
 import { createRoadStreaming } from "./roadStreaming";
@@ -22,6 +22,10 @@ attachPropertySecurityPanel();
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
 const loadingMessage = document.querySelector<HTMLElement>("#loading-message");
+document.documentElement.dataset.akwantuoRoadGeometrySource = "approved-map";
+document.documentElement.dataset.akwantuoApprovedRoadPathCount = String(APPROVED_MAP_ROAD_PATHS.length);
+document.documentElement.dataset.akwantuoApprovedOverpassCount = String(APPROVED_MAP_OVERPASSES.length);
+document.documentElement.dataset.akwantuoRoadChunksLoaded = "0";
 const status = document.querySelector<HTMLElement>("#world-status");
 const objective = document.querySelector<HTMLElement>("#objective");
 const hint = document.querySelector<HTMLElement>("#hint");
@@ -711,11 +715,17 @@ async function boot() {
   let elapsed = 0;
   let weatherMaterialElapsed = 0;
   let roadWetness = 0;
+  let lastReportedRoadChunkCount = -1;
   roadStreaming.setRoadWetness(roadWetness);
   app.on("update", (dt: number) => {
     const step = Math.min(dt, 0.05);
     const streamFocus = inVehicle ? vehicle.getPosition() : player.getPosition();
     roadStreaming.update({ x: streamFocus.x, z: streamFocus.z });
+    const loadedRoadChunkCount = roadStreaming.getLoadedChunkCount();
+    if (loadedRoadChunkCount !== lastReportedRoadChunkCount) {
+      lastReportedRoadChunkCount = loadedRoadChunkCount;
+      document.documentElement.dataset.akwantuoRoadChunksLoaded = String(loadedRoadChunkCount);
+    }
     worldClock = (worldClock + step * 60) % 86400;
     const hourOfDay = worldClock / 3600;
     // Accra sunrise/sunset and twilight transitions, accelerated so one full
