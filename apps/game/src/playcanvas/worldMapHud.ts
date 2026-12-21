@@ -301,7 +301,7 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       document.documentElement.dataset.akwantuoMapClickScreenY = String(point.y);
       document.documentElement.dataset.akwantuoMapClickCenterX = String(clickView.centerX);
       document.documentElement.dataset.akwantuoMapClickCenterZ = String(clickView.centerZ);
-      document.documentElement.dataset.akwantuoMapClickHeading = String(clickView.headingRadians);
+      document.documentElement.dataset.akwantuoMapClickHeading = "0";
       document.documentElement.dataset.akwantuoMapClickScale = String(clickView.scale);
       const x = Math.max(GREATER_ACCRA_MAP_EXTENT.minX, Math.min(GREATER_ACCRA_MAP_EXTENT.maxX, world.x));
       const z = Math.max(GREATER_ACCRA_MAP_EXTENT.minZ, Math.min(GREATER_ACCRA_MAP_EXTENT.maxZ, world.z));
