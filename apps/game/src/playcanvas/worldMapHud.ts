@@ -41,9 +41,11 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   let elapsed = 0;
   let guidanceElapsed = 0;
   let routePoints: readonly MapPoint[] = [];
-  let followPlayer = true;
   let zoom = 0.85;
-  let mapCenter: MapPoint = options.getPlayerPosition();
+  let mapCenter: MapPoint = {
+    x: (GREATER_ACCRA_MAP_EXTENT.minX + GREATER_ACCRA_MAP_EXTENT.maxX) / 2,
+    z: (GREATER_ACCRA_MAP_EXTENT.minZ + GREATER_ACCRA_MAP_EXTENT.maxZ) / 2
+  };
   let pointerId: number | null = null;
   let pointerStart: { x: number; y: number } | null = null;
   let lastPointer: { x: number; y: number } | null = null;
@@ -63,26 +65,26 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
   const worldWidth = GREATER_ACCRA_MAP_EXTENT.maxX - GREATER_ACCRA_MAP_EXTENT.minX;
   const worldDepth = GREATER_ACCRA_MAP_EXTENT.maxZ - GREATER_ACCRA_MAP_EXTENT.minZ;
   const baseScale = () => Math.min((canvas.width - 68) / worldWidth, (canvas.height - 68) / worldDepth);
-  const viewport = () => {
-    if (followPlayer) mapCenter = options.getPlayerPosition();
-    return {
-      width: canvas.width,
-      height: canvas.height,
-      centerX: mapCenter.x,
-      centerZ: mapCenter.z,
-      headingRadians: options.getPlayerHeading(),
-      scale: baseScale() * zoom
-    };
-  };
+  const viewport = () => ({
+    width: canvas.width,
+    height: canvas.height,
+    centerX: mapCenter.x,
+    centerZ: mapCenter.z,
+    scale: baseScale() * zoom
+  });
   const worldToMap = (point: MapPoint) => worldToMapScreen(point, viewport());
   const setMapDiagnostics = (view: ReturnType<typeof viewport>) => {
-    document.documentElement.dataset.akwantuoMapFollow = String(followPlayer);
+    document.documentElement.dataset.akwantuoMapFollow = "false";
+    document.documentElement.dataset.akwantuoMapOrientation = "north-up";
     document.documentElement.dataset.akwantuoMapCenterX = String(view.centerX);
     document.documentElement.dataset.akwantuoMapCenterZ = String(view.centerZ);
     const playerPosition = options.getPlayerPosition();
     document.documentElement.dataset.akwantuoMapPlayerX = String(playerPosition.x);
     document.documentElement.dataset.akwantuoMapPlayerZ = String(playerPosition.z);
-    document.documentElement.dataset.akwantuoMapHeading = String(view.headingRadians);
+    document.documentElement.dataset.akwantuoMapHeading = String(options.getPlayerHeading());
+    const marker = worldToMapScreen(playerPosition, view);
+    document.documentElement.dataset.akwantuoMapMarkerScreenX = String(marker.x);
+    document.documentElement.dataset.akwantuoMapMarkerScreenY = String(marker.y);
     document.documentElement.dataset.akwantuoMapZoom = String(zoom);
     document.documentElement.dataset.akwantuoMapScale = String(view.scale);
     document.documentElement.dataset.akwantuoMapSelectedX = selected ? String(selected.x) : "";
@@ -157,7 +159,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       const isDistrict = districtIds.has(region.regionId);
       ctx.save();
       ctx.translate(point.x, point.y);
-      ctx.rotate(-view.headingRadians);
       ctx.font = isDistrict ? "800 13px system-ui" : "700 10px system-ui";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -218,14 +219,24 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.fillText("★", x, y + 5);
     }
 
-    // With a rotating map, the player's direction is always toward the top.
+    // The geography stays north-up; only the player's marker moves and turns.
+    const playerPosition = options.getPlayerPosition();
+    const playerScreen = worldToMap(playerPosition);
     ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.translate(playerScreen.x, playerScreen.y);
+    ctx.rotate(options.getPlayerHeading());
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(8, 9);
-    ctx.lineTo(0, 5);
-    ctx.lineTo(-8, 9);
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#10231f";
+    ctx.fill();
+    ctx.strokeStyle = "#64d5c1";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(8, 8);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-8, 8);
     ctx.closePath();
     ctx.fillStyle = "#ffffff";
     ctx.fill();
@@ -269,12 +280,11 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     if (!pointerDragged && pointerStart &&
         Math.hypot(point.x - pointerStart.x, point.y - pointerStart.y) > 6) {
       pointerDragged = true;
-      followPlayer = false;
     }
     if (pointerDragged) {
       const deltaX = point.x - lastPointer.x;
       const deltaY = point.y - lastPointer.y;
-      mapCenter = panMapCenter(mapCenter, deltaX, deltaY, options.getPlayerHeading(), baseScale() * zoom);
+      mapCenter = panMapCenter(mapCenter, deltaX, deltaY, baseScale() * zoom);
       draw();
     }
     lastPointer = point;
@@ -312,21 +322,18 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
-      followPlayer = true;
-      mapCenter = options.getPlayerPosition();
       draw();
       status.textContent = selected
         ? status.textContent
-        : "Map follows your player. Drag to explore; tap an exact point to place a destination pin.";
+        : "North stays up. Your player marker moves live; drag to explore and tap an exact point to pin a destination.";
     }
   };
   toggle.addEventListener("click", () => setOpen(panel.hasAttribute("hidden")));
   close.addEventListener("click", () => setOpen(false));
   recenter.addEventListener("click", () => {
-    followPlayer = true;
     mapCenter = options.getPlayerPosition();
     draw();
-    status.textContent = "Map recentered on your player.";
+    status.textContent = "Map centered on your current position. North stays up; the marker continues moving with you.";
   });
   zoomIn.addEventListener("click", () => { zoom = Math.min(2.5, zoom * 1.2); draw(); });
   zoomOut.addEventListener("click", () => { zoom = Math.max(0.45, zoom / 1.2); draw(); });
