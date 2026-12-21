@@ -118,11 +118,16 @@ try {
         destinations: document.querySelectorAll("#map-destinations button").length,
         canvasWidth: mapCanvas instanceof HTMLCanvasElement ? mapCanvas.width : 0,
         canvasHeight: mapCanvas instanceof HTMLCanvasElement ? mapCanvas.height : 0,
-        expanded: document.querySelector("#map-toggle")?.getAttribute("aria-expanded") ?? ""
+        expanded: document.querySelector("#map-toggle")?.getAttribute("aria-expanded") ?? "",
+        labelCount: Number(document.documentElement.dataset.akwantuoMapLabelCount ?? 0),
+        labelCollisions: Number(document.documentElement.dataset.akwantuoMapLabelCollisionCount ?? -1),
+        labelFontPx: Number(document.documentElement.dataset.akwantuoMapLabelFontPx ?? 0)
       };
     });
     if (!mapState.open || mapState.destinations < 1 || mapState.canvasWidth < 500 ||
-        mapState.canvasHeight < 300 || mapState.expanded !== "true") {
+        mapState.canvasHeight < 300 || mapState.expanded !== "true" ||
+        mapState.labelCount < 12 || mapState.labelCollisions !== 0 ||
+        (target.isMobile && mapState.labelFontPx < 20)) {
       throw new Error(target.name + ": full-screen map did not open correctly: " + JSON.stringify(mapState));
     }
     await page.screenshot({

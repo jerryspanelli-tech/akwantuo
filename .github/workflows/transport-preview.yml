@@ -138,7 +138,7 @@ jobs:
             echo "World slice: Osu–Labadi exploration prototype"
             echo "Approved road hierarchy: 4 primary routes, 9 collector routes, 8 local streets"
             echo "Overpasses: 3 approved elevated crossings with decks, ramps, barriers and support piers"
-            echo "Browser validation: desktop and mobile-sized Chromium startup, player/vehicle GLB visibility, initial streamed road chunks, full-screen world map, destination buttons, canvas viewport sizing, and absence of the retired minimap."
+            echo "Browser validation: desktop and mobile-sized Chromium startup, player/vehicle GLB visibility, initial streamed road chunks, full-screen world map, destination buttons, collision-free district labels with mobile-readable text, canvas viewport sizing, and absence of the retired minimap."
             echo "Screenshots: artifacts/akwantuo-playcanvas-preview.png, artifacts/akwantuo-desktop-playcanvas-game.png, artifacts/akwantuo-mobile-playcanvas-game.png, artifacts/akwantuo-desktop-greater-accra-map.png, artifacts/akwantuo-mobile-greater-accra-map.png"
             echo "Supplemental map: the separate Greater Accra transport design preview remains a planning aid and is not the active PlayCanvas game scene."
             echo "Limitations: the playable world is still the Osu–Labadi prototype, not full Greater Accra coverage. Road and overpass geometry is a first integration pass, not surveyed engineering/GIS alignment. Full-city streaming, detailed junction traffic, completed rail operations, multiplayer authority, and physical iPhone/Android performance are not yet verified."

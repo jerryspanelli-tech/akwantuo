@@ -124,15 +124,6 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.stroke();
     }
 
-    // District labels keep the geography readable at a glance.
-    ctx.font = "600 13px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    for (const region of options.regions) {
-      if (region.regionId === "greater-accra") continue;
-      ctx.fillStyle = "#b8c7bd";
-      ctx.fillText(regionLabels[region.regionId] ?? region.regionId.toUpperCase(), mapX(region.x), mapY(region.z) - 12);
-    }
-
     if (routePoints.length > 1) {
       ctx.beginPath();
       routePoints.forEach((point, index) => {
@@ -156,6 +147,100 @@ export function attachGreaterAccraWorldMap(options: Options): { update: (dt: num
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+
+    // Keep every district label legible on phones and prevent text collisions
+    // without moving the approved district anchors or changing map geometry.
+    const displayScale = canvas.clientWidth > 0 ? canvas.clientWidth / canvas.width : 1;
+    const fontSize = Math.round(Math.max(13, Math.min(28, 13 / Math.max(0.25, displayScale))));
+    const lineHeight = fontSize * 1.4;
+    const priorityOrder = [
+      "accra-central-makola", "airport-city", "osu", "labadi", "east-legon",
+      "legon", "madina-adenta", "achimota", "kaneshie", "dansoman", "spintex", "tema"
+    ];
+    const labels = options.regions
+      .filter((region) => region.regionId !== "greater-accra")
+      .map((region) => ({
+        regionId: region.regionId,
+        text: regionLabels[region.regionId] ?? region.regionId.toUpperCase(),
+        anchorX: mapX(region.x),
+        anchorY: mapY(region.z)
+      }))
+      .sort((a, b) => {
+        const aPriority = priorityOrder.indexOf(a.regionId);
+        const bPriority = priorityOrder.indexOf(b.regionId);
+        return (aPriority < 0 ? priorityOrder.length : aPriority) -
+          (bPriority < 0 ? priorityOrder.length : bPriority);
+      });
+    const labelRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+    const overlaps = (
+      a: { left: number; top: number; right: number; bottom: number },
+      b: { left: number; top: number; right: number; bottom: number }
+    ) => a.left < b.right + 4 && a.right > b.left - 4 &&
+      a.top < b.bottom + 4 && a.bottom > b.top - 4;
+    const candidateOffsets = [
+      [0, -1.2], [0, 1.2], [1.8, -0.3], [-1.8, -0.3],
+      [1.8, 1.2], [-1.8, 1.2], [0, -2.5], [0, 2.5],
+      [2.8, 0], [-2.8, 0], [2.8, -1.2], [-2.8, -1.2],
+      [2.8, 1.2], [-2.8, 1.2], [0, -3.8], [0, 3.8],
+      [4, 0], [-4, 0], [4, -1.2], [-4, -1.2],
+      [4, 1.2], [-4, 1.2], [0, -5], [0, 5]
+    ];
+    let labelCollisionCount = 0;
+    ctx.save();
+    ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const label of labels) {
+      const textWidth = ctx.measureText(label.text).width + fontSize * 0.8;
+      const labelHeight = lineHeight;
+      const candidateRects = candidateOffsets.map(([offsetX, offsetY]) => {
+        const x = label.anchorX + offsetX * lineHeight;
+        const y = label.anchorY + offsetY * lineHeight;
+        return {
+          x, y,
+          rect: {
+            left: x - textWidth / 2,
+            right: x + textWidth / 2,
+            top: y - labelHeight / 2,
+            bottom: y + labelHeight / 2
+          }
+        };
+      });
+      const inBounds = (rect: typeof labelRects[number]) =>
+        rect.left >= 10 && rect.right <= canvas.width - 10 &&
+        rect.top >= 10 && rect.bottom <= canvas.height - 10;
+      let chosen = candidateRects.find((candidate) =>
+        inBounds(candidate.rect) && !labelRects.some((existing) => overlaps(candidate.rect, existing))
+      );
+      if (!chosen) {
+        const valid = candidateRects.filter((candidate) => inBounds(candidate.rect));
+        const pool = valid.length ? valid : candidateRects;
+        chosen = pool.reduce((best, candidate) => {
+          const score = labelRects.filter((existing) => overlaps(candidate.rect, existing)).length;
+          const bestScore = labelRects.filter((existing) => overlaps(best.rect, existing)).length;
+          return score < bestScore ? candidate : best;
+        });
+        labelCollisionCount += labelRects.filter((existing) => overlaps(chosen!.rect, existing)).length;
+      }
+      labelRects.push(chosen.rect);
+      if (Math.hypot(chosen.x - label.anchorX, chosen.y - label.anchorY) > lineHeight * 0.8) {
+        ctx.beginPath();
+        ctx.moveTo(label.anchorX, label.anchorY);
+        ctx.lineTo(chosen.x, chosen.y);
+        ctx.strokeStyle = "rgba(184, 199, 189, 0.42)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.lineWidth = Math.max(2, fontSize * 0.18);
+      ctx.strokeStyle = "#0b1714";
+      ctx.strokeText(label.text, chosen.x, chosen.y);
+      ctx.fillStyle = "#d8e2db";
+      ctx.fillText(label.text, chosen.x, chosen.y);
+    }
+    ctx.restore();
+    document.documentElement.dataset.akwantuoMapLabelCount = String(labels.length);
+    document.documentElement.dataset.akwantuoMapLabelCollisionCount = String(labelCollisionCount);
+    document.documentElement.dataset.akwantuoMapLabelFontPx = String(fontSize);
 
     const player = options.getPlayerPosition();
     const px = mapX(player.x), py = mapY(player.z);
