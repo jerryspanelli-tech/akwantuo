@@ -16,7 +16,7 @@ Future work should add measured LOD, asset budgets, cancellation-safe asynchrono
 
 ## Persistent services
 
-Supabase schema, database functions and client service modules exist in the repository. Some existing account, profile, save and economy flows belong to the legacy client. The active PlayCanvas entry does not yet import those service adapters; PlayCanvas save/profile/economy integration must be treated as a distinct migration and verified end to end.
+Supabase schema, database functions and client service modules exist in the repository. The active PlayCanvas entry now includes an account panel for sign-in, registration, password recovery and confirmation-email resend. It reads the existing player profile and economy summary (wallet, inventory and owned assets) through the same Supabase session used by the property-security panel. Session refresh is coordinated within the tab, and sign-out ends only the current device session. The account panel does not yet apply the saved character appearance to the PlayCanvas player or migrate all legacy gameplay save, shop and purchase flows; those remain separate work and must be verified before being described as complete.
 
 Use only a public/publishable browser key with row-level security. Service-role keys and other private credentials must remain on trusted servers.
 
