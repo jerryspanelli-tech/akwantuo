@@ -10,6 +10,7 @@ import {
   completeAkwantuoPasswordRecovery,
   type AkwantuoSession
 } from "../services/supabase";
+import { validateAccountCredentials, validateAccountRegistration } from "./accountValidation";
 
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -105,8 +106,9 @@ export function attachAccountPanel(): void {
     if (busy) return;
     const email = emailInput.value.trim();
     const password = passwordInput.value;
-    if (!email || password.length < 8) {
-      setStatus("Enter a valid email and a password of at least 8 characters.", true);
+    const validationError = validateAccountCredentials(email, password);
+    if (validationError) {
+      setStatus(validationError, true);
       return;
     }
     setBusy(true);
@@ -127,8 +129,9 @@ export function attachAccountPanel(): void {
     const email = emailInput.value.trim();
     const password = passwordInput.value;
     const displayName = nameInput.value.trim();
-    if (!email || !displayName || password.length < 8) {
-      setStatus("Enter your email, player name and a password of at least 8 characters.", true);
+    const validationError = validateAccountRegistration(email, password, displayName);
+    if (validationError) {
+      setStatus(validationError, true);
       return;
     }
     setBusy(true);
