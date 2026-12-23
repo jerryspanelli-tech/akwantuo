@@ -98,7 +98,7 @@ export function attachAccountPanel(): void {
     }
   };
 
-  trigger.addEventListener("click", () => showPanel(panel.hidden));
+  trigger.addEventListener("click", () => showPanel(panel.hidden === true));
   close.addEventListener("click", () => showPanel(false));
 
   form.addEventListener("submit", async (event) => {
