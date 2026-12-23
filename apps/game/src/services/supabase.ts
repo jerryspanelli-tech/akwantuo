@@ -26,6 +26,8 @@ export interface PlayerProfile {
   game_save: Record<string, unknown>;
 }
 
+let sessionRefreshPromise: Promise<AkwantuoSession | null> | null = null;
+
 function readStoredSession(): AkwantuoSession | null {
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
@@ -78,20 +80,34 @@ export async function getAkwantuoSession(): Promise<AkwantuoSession | null> {
     storeSession(null);
     return null;
   }
-  try {
-    const refreshed = await request<Omit<AkwantuoSession, "user"> & { user?: AkwantuoUser }>(
-      "/auth/v1/token?grant_type=refresh_token",
-      { method: "POST", body: JSON.stringify({ refresh_token: session.refresh_token }) }
-    );
-    const nextSession = { ...refreshed, user: refreshed.user ?? session.user };
-    storeSession(nextSession);
-    return nextSession;
-  } catch {
-    storeSession(null);
-    return null;
-  }
-}
 
+  // Supabase refresh tokens rotate on use. Share one refresh request across
+  // concurrent callers so HUD and property panels cannot invalidate each other.
+  if (!sessionRefreshPromise) {
+    sessionRefreshPromise = (async () => {
+      const latest = readStoredSession();
+      if (!latest) return null;
+      if (latest.expires_at && latest.expires_at > Math.floor(Date.now() / 1000) + 60) return latest;
+      if (!latest.refresh_token) {
+        storeSession(null);
+        return null;
+      }
+      try {
+        const refreshed = await request<Omit<AkwantuoSession, "user"> & { user?: AkwantuoUser }>(
+          "/auth/v1/token?grant_type=refresh_token",
+          { method: "POST", body: JSON.stringify({ refresh_token: latest.refresh_token }) }
+        );
+        const nextSession = { ...refreshed, user: refreshed.user ?? latest.user };
+        storeSession(nextSession);
+        return nextSession;
+      } catch {
+        storeSession(null);
+        return null;
+      }
+    })().finally(() => { sessionRefreshPromise = null; });
+  }
+  return sessionRefreshPromise;
+}
 export async function signInAkwantuo(email: string, password: string): Promise<AkwantuoSession> {
   const session = await request<AkwantuoSession>(
     "/auth/v1/token?grant_type=password",
@@ -123,11 +139,54 @@ export async function signOutAkwantuo(): Promise<void> {
   const session = readStoredSession();
   try {
     if (session?.access_token) {
-      await request<unknown>("/auth/v1/logout", { method: "POST" }, session.access_token);
+      // Keep other signed-in devices active; this is a device-local logout.
+      await request<unknown>("/auth/v1/logout?scope=local", { method: "POST" }, session.access_token);
     }
   } finally {
     storeSession(null);
   }
+}
+
+/** Send a Supabase password-recovery email back to the active game route. */
+export async function sendAkwantuoPasswordReset(email: string): Promise<void> {
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  await request<unknown>(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim() })
+  });
+}
+
+/** Resend the signup confirmation email without exposing account existence in the UI. */
+export async function resendAkwantuoConfirmation(email: string): Promise<void> {
+  await request<unknown>("/auth/v1/resend", {
+    method: "POST",
+    body: JSON.stringify({ type: "signup", email: email.trim() })
+  });
+}
+
+/** Complete the password-reset redirect created by Supabase Auth. */
+export async function completeAkwantuoPasswordRecovery(password: string): Promise<AkwantuoSession> {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  const expiresIn = Number(params.get("expires_in") || 3600);
+  if (params.get("type") !== "recovery" || !accessToken || !refreshToken) {
+    throw new Error("This password-reset link is missing or has expired. Request a new one.");
+  }
+  const user = await request<AkwantuoUser>("/auth/v1/user", { method: "GET" }, accessToken);
+  await request<AkwantuoUser>("/auth/v1/user", {
+    method: "PUT",
+    body: JSON.stringify({ password })
+  }, accessToken);
+  const session: AkwantuoSession = {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+    user
+  };
+  storeSession(session);
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  return session;
 }
 
 export async function loadPlayerProfile(session: AkwantuoSession): Promise<PlayerProfile | null> {
