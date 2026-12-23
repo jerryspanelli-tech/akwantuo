@@ -16,8 +16,10 @@ import { createRoadStreaming } from "./roadStreaming";
 import { getAkwantuoSession, checkPropertyAccess } from "../services/supabase";
 import { authorizePropertyEntrance } from "./propertyEntryAuthorizationRuntime.js";
 import { attachPropertySecurityPanel } from "./propertySecurityPanel";
+import { attachAccountPanel } from "./accountPanel";
 
 attachPropertySecurityPanel();
+attachAccountPanel();
 
 const canvas = document.querySelector<HTMLCanvasElement>("#application")!;
 const loading = document.querySelector<HTMLElement>("#loading");
