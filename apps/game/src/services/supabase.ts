@@ -93,11 +93,11 @@ export async function getAkwantuoSession(): Promise<AkwantuoSession | null> {
         return null;
       }
       try {
-        const refreshed = await request<Omit<AkwantuoSession, "user"> & { user?: AkwantuoUser }>(
+        const refreshed = await request<Omit<AkwantuoSession, "user"> & { user?: AkwantuoUser; expires_in?: number }>(
           "/auth/v1/token?grant_type=refresh_token",
           { method: "POST", body: JSON.stringify({ refresh_token: latest.refresh_token }) }
         );
-        const nextSession = { ...refreshed, user: refreshed.user ?? latest.user };
+        const nextSession = { ...refreshed, expires_at: refreshed.expires_at ?? Math.floor(Date.now() / 1000) + (refreshed.expires_in ?? 3600), user: refreshed.user ?? latest.user };
         storeSession(nextSession);
         return nextSession;
       } catch {
@@ -109,16 +109,17 @@ export async function getAkwantuoSession(): Promise<AkwantuoSession | null> {
   return sessionRefreshPromise;
 }
 export async function signInAkwantuo(email: string, password: string): Promise<AkwantuoSession> {
-  const session = await request<AkwantuoSession>(
+  const result = await request<AkwantuoSession & { expires_in?: number }>(
     "/auth/v1/token?grant_type=password",
     { method: "POST", body: JSON.stringify({ email: email.trim(), password }) }
   );
+  const session: AkwantuoSession = { ...result, expires_at: result.expires_at ?? Math.floor(Date.now() / 1000) + (result.expires_in ?? 3600) };
   storeSession(session);
   return session;
 }
 
 export async function signUpAkwantuo(email: string, password: string, displayName: string): Promise<{ session: AkwantuoSession | null; confirmationRequired: boolean }> {
-  const result = await request<{ access_token?: string; refresh_token?: string; expires_at?: number; user: AkwantuoUser }>(
+  const result = await request<{ access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number; user: AkwantuoUser }>(
     "/auth/v1/signup",
     { method: "POST", body: JSON.stringify({ email: email.trim(), password, data: { display_name: displayName.trim() } }) }
   );
@@ -128,7 +129,7 @@ export async function signUpAkwantuo(email: string, password: string, displayNam
   const session: AkwantuoSession = {
     access_token: result.access_token,
     refresh_token: result.refresh_token,
-    expires_at: result.expires_at,
+    expires_at: result.expires_at ?? Math.floor(Date.now() / 1000) + (result.expires_in ?? 3600),
     user: result.user
   };
   storeSession(session);
