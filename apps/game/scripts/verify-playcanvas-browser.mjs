@@ -139,6 +139,14 @@ try {
       timeout: 30000
     });
 
+    // Close the full-screen map before opening the account overlay.
+    await page.locator("#map-toggle").click({ timeout: 10000 });
+    await page.waitForFunction(() =>
+      document.querySelector("#world-map-panel")?.hasAttribute("hidden") === true,
+      null,
+      { timeout: 5000 }
+    );
+
     // Exercise the new account UI without using real credentials or changing
     // any player data. Authentication round-trips are verified separately.
     await page.locator("#account-toggle").click({ timeout: 10000 });
