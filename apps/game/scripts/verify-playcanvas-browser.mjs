@@ -139,9 +139,38 @@ try {
       timeout: 30000
     });
 
-    if (failures.length) throw new Error(failures.join("\n"));
-    console.log(target.name + ": PlayCanvas startup, approved roads, overpasses, streamed chunks, player/vehicle assets and world map passed " +
-      JSON.stringify({ state, mapState }));
+    // Exercise the new account UI without using real credentials or changing
+    // any player data. Authentication round-trips are verified separately.
+    await page.locator("#account-toggle").click({ timeout: 10000 });
+    await page.waitForFunction(() =>
+      document.querySelector("#account-panel")?.hasAttribute("hidden") === false,
+      null,
+      { timeout: 5000 }
+    );
+    const accountState = await page.evaluate(() => ({
+      open: document.querySelector("#account-panel")?.hasAttribute("hidden") === false,
+      email: document.querySelector("#account-email") instanceof HTMLInputElement,
+      password: document.querySelector("#account-password") instanceof HTMLInputElement,
+      playerName: document.querySelector("#account-display-name") instanceof HTMLInputElement,
+      signIn: document.querySelector('#account-form button[type="submit"]') !== null,
+      createAccount: document.querySelector("#account-signup") !== null,
+      passwordReset: document.querySelector("#account-reset") !== null,
+      signOut: document.querySelector("#account-signout") !== null
+    }));
+    if (!accountState.open || !accountState.email || !accountState.password ||
+        !accountState.playerName || !accountState.signIn || !accountState.createAccount ||
+        !accountState.passwordReset || !accountState.signOut) {
+      throw new Error(target.name + ": account panel controls are missing or not visible: " + JSON.stringify(accountState));
+    }
+    await page.screenshot({
+      path: "artifacts/akwantuo-" + target.name + "-account-panel.png",
+      fullPage: false,
+      timeout: 30000
+    });
+
+    if (failures.length) throw new Error(failures.join("\\n"));
+    console.log(target.name + ": PlayCanvas startup, approved roads, overpasses, streamed chunks, player/vehicle assets, world map and account panel passed " +
+      JSON.stringify({ state, mapState, accountState }));
     await context.close();
   }
 } finally {
