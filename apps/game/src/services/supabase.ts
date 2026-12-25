@@ -179,7 +179,10 @@ export async function signUpAkwantuo(email: string, password: string, displayNam
       { method: "POST", body: JSON.stringify({ email: email.trim(), password, data: { display_name: displayName.trim() } }) }
     );
   } catch (error) {
-    if (error instanceof SupabaseAuthError && error.status === 429) storeAuthEmailCooldown();
+    if (error instanceof SupabaseAuthError && error.status === 429) {
+      storeAuthEmailCooldown();
+      throw new Error("AKWANTUO email sending is temporarily rate-limited. Wait at least 60 seconds before trying again. Supabase may keep the project-wide email limit active longer.");
+    }
     throw error;
   }
   if (!result.access_token || !result.refresh_token) {
