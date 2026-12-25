@@ -8,6 +8,7 @@ import {
   signOutAkwantuo,
   signUpAkwantuo,
   completeAkwantuoPasswordRecovery,
+  completeAkwantuoEmailConfirmation,
   type AkwantuoSession
 } from "../services/supabase";
 import { validateAccountCredentials, validateAccountRegistration } from "./accountValidation";
@@ -231,7 +232,26 @@ export function attachAccountPanel(): void {
     }
   });
 
-  if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
+  const callbackParams = new URLSearchParams(window.location.hash.slice(1));
+  const callbackType = callbackParams.get("type");
+  if (callbackType === "signup" || callbackType === "invite") {
+    panel.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    setBusy(true);
+    setStatus("Confirming your email and connecting your AKWANTUO account…");
+    void (async () => {
+      try {
+        const active = await completeAkwantuoEmailConfirmation();
+        if (!active) throw new Error("This confirmation link is missing or has expired. Request a new one.");
+        await showSignedIn(active);
+        setStatus("Email confirmed. Your AKWANTUO account is connected and ready.");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Email confirmation failed. Request a new confirmation email.", true);
+      } finally {
+        setBusy(false);
+      }
+    })();
+  } else if (callbackType === "recovery") {
     form.hidden = true;
     recoveryForm.hidden = false;
     showPanel(true);
