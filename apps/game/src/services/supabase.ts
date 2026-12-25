@@ -1,4 +1,5 @@
 import type { CharacterAppearance } from "../character/appearance";
+import { AKWANTUO_AUTH_REDIRECT_URL, parseEmailConfirmationHash } from "./authRedirect";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://zqdxorjlmwaqyxtguqpb.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_gjoKeAb488wlfNVywbG36Q_GtoUjdAQ";
@@ -120,7 +121,7 @@ export async function signInAkwantuo(email: string, password: string): Promise<A
 
 export async function signUpAkwantuo(email: string, password: string, displayName: string): Promise<{ session: AkwantuoSession | null; confirmationRequired: boolean }> {
   const result = await request<{ access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number; user: AkwantuoUser }>(
-    "/auth/v1/signup",
+    `/auth/v1/signup?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`,
     { method: "POST", body: JSON.stringify({ email: email.trim(), password, data: { display_name: displayName.trim() } }) }
   );
   if (!result.access_token || !result.refresh_token) {
@@ -150,7 +151,7 @@ export async function signOutAkwantuo(): Promise<void> {
 
 /** Send a Supabase password-recovery email back to the active game route. */
 export async function sendAkwantuoPasswordReset(email: string): Promise<void> {
-  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const redirectTo = AKWANTUO_AUTH_REDIRECT_URL;
   await request<unknown>(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: "POST",
     body: JSON.stringify({ email: email.trim() })
@@ -159,10 +160,27 @@ export async function sendAkwantuoPasswordReset(email: string): Promise<void> {
 
 /** Resend the signup confirmation email without exposing account existence in the UI. */
 export async function resendAkwantuoConfirmation(email: string): Promise<void> {
-  await request<unknown>("/auth/v1/resend", {
+  await request<unknown>(`/auth/v1/resend?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`, {
     method: "POST",
     body: JSON.stringify({ type: "signup", email: email.trim() })
   });
+}
+
+/** Complete the signup/invite confirmation redirect and persist the new session. */
+export async function completeAkwantuoEmailConfirmation(): Promise<AkwantuoSession | null> {
+  const tokens = parseEmailConfirmationHash(window.location.hash);
+  if (!tokens) return null;
+
+  const user = await request<AkwantuoUser>("/auth/v1/user", { method: "GET" }, tokens.accessToken);
+  const session: AkwantuoSession = {
+    access_token: tokens.accessToken,
+    refresh_token: tokens.refreshToken,
+    expires_at: Math.floor(Date.now() / 1000) + tokens.expiresIn,
+    user
+  };
+  storeSession(session);
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  return session;
 }
 
 /** Complete the password-reset redirect created by Supabase Auth. */
