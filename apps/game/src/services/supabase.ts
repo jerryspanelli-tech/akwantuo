@@ -4,6 +4,16 @@ import { AKWANTUO_AUTH_REDIRECT_URL, parseEmailConfirmationHash } from "./authRe
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://zqdxorjlmwaqyxtguqpb.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_gjoKeAb488wlfNVywbG36Q_GtoUjdAQ";
 const SESSION_KEY = "akwantuo.auth.session.v1";
+const SIGNIN_COOLDOWN_KEY = "akwantuo.auth.signin.cooldown.v1";
+const SIGNIN_TAB_GUARD_KEY = "akwantuo.auth.signin.last-attempt.v1";
+let signInPromise: Promise<AkwantuoSession> | null = null;
+
+class SupabaseAuthError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+    this.name = "SupabaseAuthError";
+  }
+}
 
 export interface AkwantuoUser {
   id: string;
@@ -64,7 +74,9 @@ async function request<T>(path: string, init: RequestInit = {}, accessToken?: st
       : typeof payload.error_description === "string" ? payload.error_description
       : typeof payload.error === "string" ? payload.error
       : `Supabase request failed (${response.status})`;
-    throw new Error(message);
+    const code = typeof payload.error_code === "string" ? payload.error_code
+      : typeof payload.code === "string" ? payload.code : undefined;
+    throw new SupabaseAuthError(message, response.status, code);
   }
   return payload as T;
 }
@@ -110,13 +122,48 @@ export async function getAkwantuoSession(): Promise<AkwantuoSession | null> {
   return sessionRefreshPromise;
 }
 export async function signInAkwantuo(email: string, password: string): Promise<AkwantuoSession> {
-  const result = await request<AkwantuoSession & { expires_in?: number }>(
-    "/auth/v1/token?grant_type=password",
-    { method: "POST", body: JSON.stringify({ email: email.trim(), password }) }
-  );
-  const session: AkwantuoSession = { ...result, expires_at: result.expires_at ?? Math.floor(Date.now() / 1000) + (result.expires_in ?? 3600) };
-  storeSession(session);
-  return session;
+  if (signInPromise) return signInPromise;
+
+  const now = Date.now();
+  try {
+    const cooldownUntil = Number(window.localStorage.getItem(SIGNIN_COOLDOWN_KEY) || 0);
+    if (cooldownUntil > now) {
+      const seconds = Math.ceil((cooldownUntil - now) / 1000);
+      throw new Error(`Too many sign-in attempts. Please wait about ${Math.ceil(seconds / 60)} minute(s) before trying again.`);
+    }
+    const lastAttempt = Number(window.localStorage.getItem(SIGNIN_TAB_GUARD_KEY) || 0);
+    if (now - lastAttempt < 3000) {
+      throw new Error("Sign-in is already being submitted. Please wait a moment.");
+    }
+    window.localStorage.setItem(SIGNIN_TAB_GUARD_KEY, String(now));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Too many sign-in attempts")) throw error;
+    if (error instanceof Error && error.message.includes("already being submitted")) throw error;
+    // If browser storage is unavailable, continue with the in-tab request guard.
+  }
+
+  signInPromise = (async () => {
+    try {
+      const result = await request<AkwantuoSession & { expires_in?: number }>(
+        "/auth/v1/token?grant_type=password",
+        { method: "POST", body: JSON.stringify({ email: email.trim(), password }) }
+      );
+      const session: AkwantuoSession = { ...result, expires_at: result.expires_at ?? Math.floor(Date.now() / 1000) + (result.expires_in ?? 3600) };
+      storeSession(session);
+      try { window.localStorage.removeItem(SIGNIN_COOLDOWN_KEY); } catch { /* storage may be unavailable */ }
+      return session;
+    } catch (error) {
+      if (error instanceof SupabaseAuthError && error.status === 429) {
+        const retryUntil = Date.now() + 5 * 60 * 1000;
+        try { window.localStorage.setItem(SIGNIN_COOLDOWN_KEY, String(retryUntil)); } catch { /* storage may be unavailable */ }
+        throw new Error("Supabase has temporarily limited sign-in requests from this connection. Wait 5 minutes before trying again; repeated taps will not clear the limit.");
+      }
+      throw error;
+    } finally {
+      signInPromise = null;
+    }
+  })();
+  return signInPromise;
 }
 
 export async function signUpAkwantuo(email: string, password: string, displayName: string): Promise<{ session: AkwantuoSession | null; confirmationRequired: boolean }> {
