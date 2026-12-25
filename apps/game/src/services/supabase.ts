@@ -6,6 +6,10 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY |
 const SESSION_KEY = "akwantuo.auth.session.v1";
 const SIGNIN_COOLDOWN_KEY = "akwantuo.auth.signin.cooldown.v1";
 const SIGNIN_TAB_GUARD_KEY = "akwantuo.auth.signin.last-attempt.v1";
+const EMAIL_COOLDOWN_KEY = "akwantuo.auth.email.cooldown.v1";
+const EMAIL_LAST_ATTEMPT_KEY = "akwantuo.auth.email.last-attempt.v1";
+let emailRequestPromise: Promise<void> | null = null;
+
 let signInPromise: Promise<AkwantuoSession> | null = null;
 
 class SupabaseAuthError extends Error {
@@ -196,20 +200,63 @@ export async function signOutAkwantuo(): Promise<void> {
   }
 }
 
+/**
+ * Serialize all outgoing auth-email requests and apply one shared cooldown.
+ * Supabase email quotas are project-wide, so reset and confirmation emails
+ * must not independently hammer the same project limit.
+ */
+async function sendAuthEmail(path: string, body: Record<string, string>): Promise<void> {
+  if (emailRequestPromise) return emailRequestPromise;
+
+  const now = Date.now();
+  try {
+    const cooldownUntil = Number(window.localStorage.getItem(EMAIL_COOLDOWN_KEY) || 0);
+    if (cooldownUntil > now) {
+      const seconds = Math.ceil((cooldownUntil - now) / 1000);
+      throw new Error(`Email requests are temporarily paused. Please wait ${seconds} seconds before requesting another email.`);
+    }
+    const lastAttempt = Number(window.localStorage.getItem(EMAIL_LAST_ATTEMPT_KEY) || 0);
+    if (now - lastAttempt < 60 * 1000) {
+      const seconds = Math.ceil((60 * 1000 - (now - lastAttempt)) / 1000);
+      throw new Error(`Please wait ${seconds} seconds before requesting another AKWANTUO email.`);
+    }
+    window.localStorage.setItem(EMAIL_LAST_ATTEMPT_KEY, String(now));
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes("Email requests are temporarily paused") ||
+      error.message.includes("Please wait"))) throw error;
+    // Continue if browser storage is unavailable; the in-tab promise still prevents duplicate taps.
+  }
+
+  emailRequestPromise = (async () => {
+    try {
+      await request<unknown>(path, { method: "POST", body: JSON.stringify(body) });
+    } catch (error) {
+      if (error instanceof SupabaseAuthError && error.status === 429) {
+        const retryUntil = Date.now() + 60 * 1000;
+        try { window.localStorage.setItem(EMAIL_COOLDOWN_KEY, String(retryUntil)); } catch { /* storage may be unavailable */ }
+        throw new Error("Supabase has temporarily limited AKWANTUO email requests. Wait at least 60 seconds before trying again. The provider's limit may last longer.");
+      }
+      throw error;
+    } finally {
+      emailRequestPromise = null;
+    }
+  })();
+  return emailRequestPromise;
+}
+
 /** Send a Supabase password-recovery email back to the active game route. */
 export async function sendAkwantuoPasswordReset(email: string): Promise<void> {
   const redirectTo = AKWANTUO_AUTH_REDIRECT_URL;
-  await request<unknown>(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
-    method: "POST",
-    body: JSON.stringify({ email: email.trim() })
+  await sendAuthEmail(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    email: email.trim()
   });
 }
 
 /** Resend the signup confirmation email without exposing account existence in the UI. */
 export async function resendAkwantuoConfirmation(email: string): Promise<void> {
-  await request<unknown>(`/auth/v1/resend?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`, {
-    method: "POST",
-    body: JSON.stringify({ type: "signup", email: email.trim() })
+  await sendAuthEmail(`/auth/v1/resend?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`, {
+    type: "signup",
+    email: email.trim()
   });
 }
 
