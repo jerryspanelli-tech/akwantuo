@@ -154,9 +154,9 @@ export async function signInAkwantuo(email: string, password: string): Promise<A
       return session;
     } catch (error) {
       if (error instanceof SupabaseAuthError && error.status === 429) {
-        const retryUntil = Date.now() + 5 * 60 * 1000;
+        const retryUntil = Date.now() + 60 * 1000;
         try { window.localStorage.setItem(SIGNIN_COOLDOWN_KEY, String(retryUntil)); } catch { /* storage may be unavailable */ }
-        throw new Error("Supabase has temporarily limited sign-in requests from this connection. Wait 5 minutes before trying again; repeated taps will not clear the limit.");
+        throw new Error("Supabase has temporarily limited sign-in requests from this connection. Wait 60 seconds before trying again. Repeated taps will not clear the limit.");
       }
       throw error;
     } finally {
