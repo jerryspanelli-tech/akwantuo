@@ -171,10 +171,17 @@ export async function signInAkwantuo(email: string, password: string): Promise<A
 }
 
 export async function signUpAkwantuo(email: string, password: string, displayName: string): Promise<{ session: AkwantuoSession | null; confirmationRequired: boolean }> {
-  const result = await request<{ access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number; user: AkwantuoUser }>(
-    `/auth/v1/signup?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`,
-    { method: "POST", body: JSON.stringify({ email: email.trim(), password, data: { display_name: displayName.trim() } }) }
-  );
+  reserveAuthEmailAttempt();
+  let result: { access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number; user: AkwantuoUser };
+  try {
+    result = await request<{ access_token?: string; refresh_token?: string; expires_at?: number; expires_in?: number; user: AkwantuoUser }>(
+      `/auth/v1/signup?redirect_to=${encodeURIComponent(AKWANTUO_AUTH_REDIRECT_URL)}`,
+      { method: "POST", body: JSON.stringify({ email: email.trim(), password, data: { display_name: displayName.trim() } }) }
+    );
+  } catch (error) {
+    if (error instanceof SupabaseAuthError && error.status === 429) storeAuthEmailCooldown();
+    throw error;
+  }
   if (!result.access_token || !result.refresh_token) {
     return { session: null, confirmationRequired: true };
   }
@@ -200,14 +207,7 @@ export async function signOutAkwantuo(): Promise<void> {
   }
 }
 
-/**
- * Serialize all outgoing auth-email requests and apply one shared cooldown.
- * Supabase email quotas are project-wide, so reset and confirmation emails
- * must not independently hammer the same project limit.
- */
-async function sendAuthEmail(path: string, body: Record<string, string>): Promise<void> {
-  if (emailRequestPromise) return emailRequestPromise;
-
+function reserveAuthEmailAttempt(): void {
   const now = Date.now();
   try {
     const cooldownUntil = Number(window.localStorage.getItem(EMAIL_COOLDOWN_KEY) || 0);
@@ -224,16 +224,30 @@ async function sendAuthEmail(path: string, body: Record<string, string>): Promis
   } catch (error) {
     if (error instanceof Error && (error.message.includes("Email requests are temporarily paused") ||
       error.message.includes("Please wait"))) throw error;
-    // Continue if browser storage is unavailable; the in-tab promise still prevents duplicate taps.
+    // Continue if browser storage is unavailable.
   }
+}
+
+function storeAuthEmailCooldown(): void {
+  try { window.localStorage.setItem(EMAIL_COOLDOWN_KEY, String(Date.now() + 60 * 1000)); } catch { /* storage may be unavailable */ }
+}
+
+/**
+ * Serialize all outgoing auth-email requests and apply one shared cooldown.
+ * Supabase email quotas are project-wide, so reset and confirmation emails
+ * must not independently hammer the same project limit.
+ */
+async function sendAuthEmail(path: string, body: Record<string, string>): Promise<void> {
+  if (emailRequestPromise) return emailRequestPromise;
+
+  reserveAuthEmailAttempt();
 
   emailRequestPromise = (async () => {
     try {
       await request<unknown>(path, { method: "POST", body: JSON.stringify(body) });
     } catch (error) {
       if (error instanceof SupabaseAuthError && error.status === 429) {
-        const retryUntil = Date.now() + 60 * 1000;
-        try { window.localStorage.setItem(EMAIL_COOLDOWN_KEY, String(retryUntil)); } catch { /* storage may be unavailable */ }
+        storeAuthEmailCooldown();
         throw new Error("Supabase has temporarily limited AKWANTUO email requests. Wait at least 60 seconds before trying again. The provider's limit may last longer.");
       }
       throw error;
