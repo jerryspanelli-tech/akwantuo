@@ -1,0 +1,40 @@
+/* HUD declutter (CEO request, after a phone screenshot showed the top-left stacked on the health bar).
+   Loaded after the main HUD styles, so these rules win. Nothing here changes game code.
+
+   1. The "First Journey" objective card is hidden.
+   2. The "My Properties" launcher is hidden. It is an owner-only panel and there are no registered properties yet.
+      To bring it back, delete the .property-security-toggle rule below.
+   3. The Account button stays on the page, because it is how players sign in and save, and the browser test clicks it.
+      It becomes a small round icon under the World Map button, with no text. Its label is still there for screen readers. */
+
+.mission { display: none !important; }
+
+.property-security-toggle { display: none !important; }
+
+.account-toggle {
+  top: calc(env(safe-area-inset-top, 0px) + 98px) !important;
+  right: 16px !important;
+  left: auto !important;
+  transform: none !important;
+  width: 40px;
+  height: 40px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  font-size: 0 !important;
+  line-height: 0;
+  background-color: #12251fe8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7e8c8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1.5-4.5 14.5-4.5 16 0'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22px 22px;
+}
+
+.account-toggle small { display: none !important; }
+
+@media (max-width: 700px) {
+  .account-toggle {
+    top: calc(env(safe-area-inset-top, 0px) + 98px) !important;
+    right: 12px !important;
+    left: auto !important;
+  }
+}
